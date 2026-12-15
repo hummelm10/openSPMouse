@@ -3,4 +3,7 @@
     <Project Path="src/OpenSPMouse.App/OpenSPMouse.App.csproj" />
     <Project Path="src/OpenSPMouse.Core/OpenSPMouse.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpenSPMouse.Tests/OpenSPMouse.Tests.csproj" />
+  </Folder>
 </Solution>
