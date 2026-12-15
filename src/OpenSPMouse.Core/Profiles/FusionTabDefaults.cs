@@ -1,8 +1,9 @@
 namespace OpenSPMouse.Core.Profiles;
 
 /// <summary>
-/// Starter tool pages for the Design workspace tabs observed through Fusion's
-/// public toolbar API. IDs are the lowercase toolbar IDs sent by the add-in.
+/// Starter tool pages for Fusion tabs observed through its public toolbar API,
+/// including the separate 3D PCB workspace. IDs are lowercase toolbar IDs
+/// sent by the add-in.
 /// A tool slug is resolved to a fixed native command ID by the private add-in.
 /// </summary>
 internal static class FusionTabDefaults
@@ -51,6 +52,14 @@ internal static class FusionTabDefaults
             ("Create PCB", "create-pcb"), ("PCB Profile", "pcb-profile"),
             ("Edit EAGLE Profile", "edit-eagle-profile"),
             ("Move Components", "move-pcb-components"), ("PCB Status", "pcb-status"))),
+        // PCB3DEnvironment is a separate Fusion workspace. Its visible PCB3DTab
+        // must not reuse the hidden Design workspace's PCBTab mappings.
+        new("pcb3dtab", "3D PCB", Tools(
+            ("Edit Board Outline", "pcb3d-edit-outline"),
+            ("Define Board", "pcb3d-define-board"),
+            ("Create PCB Sketch", "pcb3d-create-sketch"),
+            ("PCB Hole", "pcb3d-hole"),
+            ("Move Component", "pcb3d-move-component"))),
         new("package3dtab", "Package", Tools(
             ("Move/Copy", "move"), ("Measure", "measure"),
             ("Package Generator", "package-generator"))),
@@ -181,6 +190,11 @@ internal static class FusionTabDefaults
             ("Flip Component", "pcb-flip-component"),
             ("UCS", "ucs"), ("Offset Plane", "offset-plane"),
             ("Measure", "measure")),
+        "pcb3dtab" => ToolsAsHolds(
+            ("Flip Component", "pcb3d-flip-component"),
+            ("Link to 2D PCB", "pcb3d-link-2d"),
+            ("3D PCB Settings", "pcb3d-settings"),
+            ("Measure", "measure"), ("Interference", "interference")),
         "package3dtab" => ToolsAsHolds(
             ("Axial Generator", "package-axial"), ("BGA Generator", "package-bga"),
             ("Chip Generator", "package-chip"), ("SOIC Generator", "package-soic"),

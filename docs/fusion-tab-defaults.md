@@ -19,6 +19,7 @@ exposes them when their corresponding editor or document state is active.
 | `ManageTab` | Manage | Bill of Materials | — | — | — | — |
 | `ToolsTab` | Utilities | 3D Print | Manage Materials | Compute All | Measure | Interference |
 | `PCBTab` | PCB | Create PCB | PCB Profile | Edit EAGLE Profile | Move Components | PCB Status |
+| `PCB3DTab` (`PCB3DEnvironment`) | 3D PCB | Edit Board Outline | Define Board | Create PCB Sketch | PCB Hole | Move Component |
 | `Package3DTab` | Package | Move/Copy | Measure | Package Generator | — | — |
 | `BasefeatureSolidTab` | Base Feature Solid | Create Sketch | Extrude | Revolve | Fillet | Hole |
 | `BasefeatureSurfaceTab` | Base Feature Surface | Extrude | Revolve | Sweep | Loft | Patch |
@@ -41,6 +42,7 @@ The smaller LCD icons show these **hold** defaults for the same five keys:
 | Manage | Undo | Redo | Copy | Paste | Cut |
 | Utilities | Modeling Tools | Nest Preparation | Save | Undo | Redo |
 | PCB | Copy EAGLE Profile | Flip Component | UCS | Offset Plane | Measure |
+| 3D PCB | Flip Component | Link to 2D PCB | 3D PCB Settings | Measure | Interference |
 | Package | Axial Generator | BGA Generator | Chip Generator | SOIC Generator | QFN Generator |
 | Sketch | 3-Point Arc | Center-to-Center Slot | Trim | Offset | Mirror |
 | Position | Edit Face | Chamfer | Draft | Scale | Combine |
@@ -70,7 +72,9 @@ happen in memory until the profile is saved. Schema 6 loads do not reseed keys
 removed to use an inherited mapping. Schema 7 adds the held actions and icons
 only to exact, unedited schema 6 stock bindings. Schema 8 corrects the Direct
 Mesh Editing F1 hold from Tessellate to Measure for exact schema 7 stock
-bindings. Both migrations preserve customized and removed keys.
+bindings. Schema 9 adds the separately observed 3D PCB workspace page to
+existing Fusion profiles without changing the older Design PCB page or edited
+keys. These migrations preserve customized and removed keys.
 
 The sketch shortcuts have been exercised in Fusion. The new Solid tools and
 other tab pages, especially commands in hidden Assembly and PCB contexts,

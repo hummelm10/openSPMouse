@@ -8,7 +8,7 @@ public sealed class FusionTabProfileTests
     private static readonly string[] ToolbarIds =
     [
         "solidtab", "surfacetab", "parameshoutertab", "formtab", "sheetmetaltab",
-        "plastictab", "assemblytab", "managetab", "toolstab", "pcbtab",
+        "plastictab", "assemblytab", "managetab", "toolstab", "pcbtab", "pcb3dtab",
         "package3dtab", "basefeaturesolidtab", "basefeaturesurfacetab",
         "sketchtab", "editsnapshottab", "parameshbasefeaturetab"
     ];
@@ -30,6 +30,24 @@ public sealed class FusionTabProfileTests
             "fusion.tab.assemblytab")?.ShortAction.Value);
         Assert.Equal("tool:pcb-profile", document.ResolveButton(fusion, 14,
             "fusion.tab.pcbtab")?.ShortAction.Value);
+        var pcb3dTaps = new[]
+        {
+            "pcb3d-edit-outline", "pcb3d-define-board", "pcb3d-create-sketch",
+            "pcb3d-hole", "pcb3d-move-component"
+        };
+        var pcb3dHolds = new[]
+        {
+            "pcb3d-flip-component", "pcb3d-link-2d", "pcb3d-settings",
+            "measure", "interference"
+        };
+        for (var index = 0; index < 5; index++)
+        {
+            var button = document.ResolveButton(fusion, 13 + index, "fusion.tab.pcb3dtab");
+            Assert.Equal("tool:" + pcb3dTaps[index], button?.ShortAction.Value);
+            Assert.Equal("tool:" + pcb3dHolds[index], button?.LongAction.Value);
+            Assert.Equal("builtin:fusion-tool-" + pcb3dTaps[index], button?.ShortIconPath);
+            Assert.Equal("builtin:fusion-tool-" + pcb3dHolds[index], button?.LongIconPath);
+        }
         Assert.Equal("L", document.ResolveButton(fusion, 13, "fusion.tab.sketchtab")?.ShortAction.Value);
         Assert.Equal("tool:measure", document.ResolveButton(fusion, 13,
             "fusion.tab.parameshbasefeaturetab")?.LongAction.Value);
@@ -91,7 +109,7 @@ public sealed class FusionTabProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             var fusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(8, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(88, loaded.LcdBrightnessPercent);
             Assert.Equal("tool:create-sketch", loaded.ResolveButton(fusion, 13)?.ShortAction.Value);
@@ -155,7 +173,7 @@ public sealed class FusionTabProfileTests
             var loaded = store.Load();
             var binding = loaded.ResolveButton(loaded.ForExecutable("Fusion360.exe"), 13,
                 "fusion.tab.parameshbasefeaturetab");
-            Assert.Equal(8, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.Equal(67, loaded.LcdBrightnessPercent);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal("tool:insert-mesh", binding?.ShortAction.Value);
@@ -196,7 +214,7 @@ public sealed class FusionTabProfileTests
             var loadedDirect = loaded.ForExecutable("Fusion360.exe").Contexts.Single(context =>
                 context.Id == "fusion.tab.parameshbasefeaturetab");
             var result = loadedDirect.Buttons.FirstOrDefault(button => button.Key == 13);
-            Assert.Equal(8, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             if (variant == "removed") Assert.Null(result);
             else
             {
@@ -206,6 +224,54 @@ public sealed class FusionTabProfileTests
                 Assert.Equal(variant == "icon" ? "my-mesh-icon.png" :
                     "builtin:fusion-tool-mesh-tessellate", result?.LongIconPath);
             }
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SchemaEightAddsOnlyNew3DPcbPageAndPreservesEditedDesignPcbPage()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-pcb3d-v8-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var old = new ProfileDocument { SchemaVersion = 8, LcdBrightnessPercent = 81 };
+            var fusion = old.ForExecutable("Fusion360.exe");
+            fusion.Contexts.RemoveAll(context => context.Id == "fusion.tab.pcb3dtab");
+            fusion.Contexts.Single(context => context.Id == "fusion.tab.pcbtab")
+                .Buttons.Single(button => button.Key == 13).ShortLabel = "My PCB";
+            old.GlobalProfile.Buttons.Single(button => button.Key == 14).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+R" };
+            fusion.Buttons.Single(button => button.Key == 15).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+Q" };
+            var original = JsonSerializer.Serialize(old);
+            File.WriteAllText(path, original);
+
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            var upgradedFusion = loaded.ForExecutable("Fusion360.exe");
+            var newPage = Assert.Single(upgradedFusion.Contexts,
+                context => context.Id == "fusion.tab.pcb3dtab");
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Equal(81, loaded.LcdBrightnessPercent);
+            Assert.Equal("My PCB", upgradedFusion.Contexts.Single(context =>
+                context.Id == "fusion.tab.pcbtab").Buttons.Single(button =>
+                button.Key == 13).ShortLabel);
+            Assert.DoesNotContain(newPage.Buttons, button => button.Key is 14 or 15);
+            Assert.Equal("tool:pcb3d-edit-outline", loaded.ResolveButton(upgradedFusion, 13,
+                newPage.Id)?.ShortAction.Value);
+            Assert.Equal("Ctrl+R", loaded.GlobalProfile.Buttons.Single(button =>
+                button.Key == 14).ShortAction.Value);
+            Assert.Equal("tool:extrude", loaded.ResolveButton(upgradedFusion, 14,
+                newPage.Id)?.ShortAction.Value);
+            Assert.Equal("Ctrl+Q", loaded.ResolveButton(upgradedFusion, 15,
+                newPage.Id)?.ShortAction.Value);
+            Assert.Equal("tool:pcb3d-flip-component", loaded.ResolveButton(upgradedFusion, 13,
+                newPage.Id)?.LongAction.Value);
+            Assert.Equal(original, File.ReadAllText(path));
+
+            store.Save(loaded);
+            Assert.False(store.Load().HasUnsavedProfileMigration);
         }
         finally { File.Delete(path); }
     }

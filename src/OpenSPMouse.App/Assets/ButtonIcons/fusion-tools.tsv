@@ -72,6 +72,14 @@ move-pcb-components	Move Components
 pcb-status	PCB Status
 pcb-copy-eagle-profile	Copy EAGLE Profile
 pcb-flip-component	Flip PCB Component
+pcb3d-edit-outline	Edit Board Outline
+pcb3d-define-board	Define Board
+pcb3d-create-sketch	Create PCB Sketch
+pcb3d-hole	PCB Hole
+pcb3d-move-component	Move Component
+pcb3d-flip-component	Flip Component
+pcb3d-link-2d	Link to 2D PCB
+pcb3d-settings	3D PCB Settings
 ucs	User Coordinate System
 offset-plane	Offset Plane
 package-generator	Package Generator

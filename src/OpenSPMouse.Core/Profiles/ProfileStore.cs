@@ -27,7 +27,8 @@ public sealed class ProfileStore
             ?? throw new InvalidDataException("The profile file is empty.");
         // Schema 6 adds generic Global keys. Earlier schemas also need Fusion
         // tool pages. Schema 7 adds stock numbered-key holds. Schema 8 corrects
-        // one Direct Mesh hold. Seed Fusion first so its app/context tools
+        // one Direct Mesh hold. Schema 9 adds the separate 3D PCB page.
+        // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
         if (document.SchemaVersion is >= 1 and < ProfileDocument.CurrentSchemaVersion)
@@ -46,6 +47,7 @@ public sealed class ProfileStore
             if (previousSchema < 6) document.EnsureGlobalStarterButtons();
             if (previousSchema < 7) document.MigrateStockNumberedHoldsFromSchemaSix();
             if (previousSchema == 7) document.MigrateDirectMeshStockHoldFromSchemaSeven();
+            if (previousSchema < 9) document.EnsureFusion3DPcbContext();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }

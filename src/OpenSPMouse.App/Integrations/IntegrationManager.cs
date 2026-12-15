@@ -43,13 +43,35 @@ public sealed class IntegrationManager : IAsyncDisposable
                         ? "MitCad: native motion/buttons (enable its device input); OpenSPMouse LCD/custom overrides"
                         : _mitCad.Status,
                     IntegrationTarget.Fusion => _fusionStartError ?? (_fusion.IsConnected
-                        ? _fusion.Context == "fusion.sketch" ? "Fusion add-in connected (Sketch)" : "Fusion add-in connected (Design)"
+                        ? $"Fusion add-in connected ({FusionContextName(_fusion.Context)})"
                         : "Fusion: install and run the private OpenSPMouse add-in"),
                     _ => "Generic button profile; native 6-axis navigation is unavailable"
                 };
             }
         }
     }
+
+    internal static string FusionContextName(string context) => context switch
+    {
+        "fusion.sketch" or "fusion.tab.sketchtab" => "Sketch",
+        "fusion.tab.solidtab" => "Solid",
+        "fusion.tab.surfacetab" => "Surface",
+        "fusion.tab.parameshoutertab" => "Mesh",
+        "fusion.tab.formtab" => "Form",
+        "fusion.tab.sheetmetaltab" => "Sheet Metal",
+        "fusion.tab.plastictab" => "Plastic",
+        "fusion.tab.assemblytab" => "Assembly",
+        "fusion.tab.managetab" => "Manage",
+        "fusion.tab.toolstab" => "Utilities",
+        "fusion.tab.pcbtab" => "PCB",
+        "fusion.tab.pcb3dtab" => "3D PCB",
+        "fusion.tab.package3dtab" => "Package",
+        "fusion.tab.basefeaturesolidtab" => "Base Feature Solid",
+        "fusion.tab.basefeaturesurfacetab" => "Base Feature Surface",
+        "fusion.tab.editsnapshottab" => "Position",
+        "fusion.tab.parameshbasefeaturetab" => "Direct Mesh Editing",
+        _ => "Design"
+    };
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {

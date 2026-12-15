@@ -1,9 +1,9 @@
 # Fusion completion checks
 
 Check one physical behavior at a time on the attached SpacePilot Pro. The
-current Windows 11 candidate uses core app code at `c0424f0`, private Fusion
-add-in code at `2ec7573`, and saved
-profile schema 8 at 100% brightness. The
+current Windows 11 candidate uses the latest core and private Fusion checkouts,
+with saved profile schema 9 at 100% brightness. The exact release commit IDs
+will be recorded in the private bundle. The
 legacy 3DxWare and Logitech LCD suite were removed from this test computer.
 
 | Check | Result |
@@ -40,8 +40,9 @@ catalog; that check does not establish whether a command runs in a live tab.
 | Base Feature Surface | Passed: page changed and all five taps and five holds matched and started once; exiting the base feature restored the ordinary Design page and smooth single motion. |
 | Direct Mesh Editing | Passed: the opt-in probe observed `ParaMeshEnvironment`/`ParaMeshBaseFeatureTab`; after the exact-match fix, the LCD showed Direct Mesh Editing, all five taps and five holds worked with matching icons, and exit restored the ordinary Mesh page and smooth single motion. |
 | Assembly | Passed: a disposable Assembly design exposed `FusionSolidEnvironment`/`AssemblyTab`; all five taps and five holds matched and started once with two test components. Fusion stayed responsive. |
-| Position | Partial live check through Fusion's local MCP server: in a new unsaved test document, an API-created component was moved and captured as `Position1`; selecting that snapshot and running Fusion's `SnapshotActivate` entered `FusionSolidEnvironment`/`EditSnapshotTab`. The running add-in's context probe observed the same tab. `MeasureCommand` and `FusionPressPullCommand` started through Fusion MCP. Physical LCD output and numbered-key actions remain unverified. |
-| PCB, Package | Hidden or conditional at capture; live behavior unverified. These require separate Electronics design contexts. |
+| Position | Native-command pass through Fusion's local MCP server: in a new unsaved test document, an API-created component was moved and captured as `Position1`; selecting that snapshot and running Fusion's `SnapshotActivate` entered `FusionSolidEnvironment`/`EditSnapshotTab`. The running add-in's context probe observed the same tab. All five tap and five hold command IDs started in this context; each was canceled without changing the test design. `SnapshotEditAccept` returned to Solid. Physical LCD output and numbered-key actions remain unverified. |
+| 3D PCB | Native-command pass in a disposable independent PCB: its actual workspace/tab were `PCB3DEnvironment`/`PCB3DTab`. The installed add-in reported that context, the desktop preview showed the dedicated 3D PCB page, and all ten mapped command IDs started. Edit Board Outline entered `PCBSketchTab` and returned after Finish Sketch; Create PCB Sketch waited for a plane and was canceled with Esc; Link to 2D PCB opened the expected picker and was canceled. Other commands were canceled from their palettes. Input and LCD were connected. Physical numbered-key presses and the LCD image remain unverified. |
+| Package | Native-command pass in an unsaved disposable Electronics library and Package document: `NewElectronLbrDocumentCommand` followed by `Package3DCreateCmd` opened `Package3DEnvironment`/`Package3DTab` without saving a cloud library. The installed add-in reported that context, the desktop preview showed Package, and all eight assigned tap/hold command IDs started and were canceled. Physical numbered-key presses and the LCD image remain unverified. |
 
 Record unavailable tabs as unverified rather than treating catalog presence as
 a live pass. After the physical checks, rebuild the private personal bundle,
@@ -54,4 +55,5 @@ at `http://127.0.0.1:27182/mcp` can create
 disposable test documents, query context, and start native commands. Its script
 tool will not run a normal script while a modal command dialog is open, so
 automated command checks need a separate dialog-dismissal step. Do not run
-these tests against a user's design.
+these tests against a user's design. The Position, 3D PCB, and Package test
+documents were all closed without saving.

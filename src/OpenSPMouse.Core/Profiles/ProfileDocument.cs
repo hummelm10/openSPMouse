@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 8;
+    public const int CurrentSchemaVersion = 9;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
@@ -234,6 +234,29 @@ public sealed class ProfileDocument
             allowStockGenericFunctions: SchemaVersion >= 6);
         if (changed) HasUnsavedProfileMigration = true;
         return changed;
+    }
+
+    /// <summary>
+    /// Schema 9 adds the independently discovered 3D PCB workspace page. Only
+    /// the new context is added; existing Design PCB pages and edited mappings
+    /// are left as saved.
+    /// </summary>
+    public bool EnsureFusion3DPcbContext()
+    {
+        var fusion = FindFusionProfile();
+        if (fusion is null) return false;
+        var tab = FusionTabDefaults.Tabs.Single(item => item.ToolbarId == "pcb3dtab");
+        if (fusion.Contexts.Any(item => string.Equals(item.Id, tab.ContextId,
+                StringComparison.OrdinalIgnoreCase))) return false;
+        fusion.Contexts.Add(new ProfileContextDefinition
+        {
+            Id = tab.ContextId,
+            Name = tab.Name,
+            Buttons = EligibleFusionToolButtons(GlobalProfile, fusion,
+                FusionTabDefaults.ButtonsFor(tab), allowStockGenericFunctions: true)
+        });
+        HasUnsavedProfileMigration = true;
+        return true;
     }
 
     private static bool AddFusionTabContexts(ProfileDefinition fusion, ProfileDefinition global,

@@ -69,7 +69,7 @@ public sealed class GlobalStarterProfileTests
             var loaded = store.Load();
             var upgradedGlobal = loaded.GlobalProfile;
             var upgradedFusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(8, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(ButtonActionKind.MouseLeftClick,
                 loaded.ResolveButton(upgradedGlobal, 13)?.ShortAction.Kind);
@@ -137,7 +137,7 @@ public sealed class GlobalStarterProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             var loadedFusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(8, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.Equal(73, loaded.LcdBrightnessPercent);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal("Ctrl+Z", loaded.ResolveButton(loaded.GlobalProfile, 13)?.LongAction.Value);

@@ -102,6 +102,79 @@ function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$l
                 $graphics.DrawLine($amber, 55, 23, 48, 30)
                 break
             }
+            '^pcb3d-edit-outline$' {
+                $outline = New-Pen '#FFAF32' 4
+                $outline.DashPattern = [single[]]@(3, 2)
+                try { $graphics.DrawRectangle($outline, 16, 24, 64, 49) }
+                finally { $outline.Dispose() }
+                foreach ($point in @(@(16, 24), @(80, 24), @(16, 73), @(80, 73))) {
+                    $graphics.FillEllipse($tealBrush, $point[0] - 4, $point[1] - 4, 8, 8)
+                }
+                break
+            }
+            '^pcb3d-define-board$' {
+                $graphics.FillRectangle($navyBrush, 14, 25, 68, 48)
+                $graphics.DrawRectangle($white, 14, 25, 68, 48)
+                $graphics.DrawLine($teal, 21, 34, 75, 34)
+                $graphics.DrawLine($teal, 21, 64, 75, 64)
+                $graphics.FillEllipse($tealBrush, 20, 42, 12, 12)
+                $graphics.FillEllipse($tealBrush, 65, 42, 12, 12)
+                break
+            }
+            '^pcb3d-create-sketch$' {
+                $graphics.DrawRectangle($white, 15, 21, 66, 55)
+                $grid = New-Pen '#6388A7' 2
+                try {
+                    foreach ($x in @(37, 59)) { $graphics.DrawLine($grid, $x, 24, $x, 73) }
+                    foreach ($y in @(39, 57)) { $graphics.DrawLine($grid, 18, $y, 78, $y) }
+                } finally { $grid.Dispose() }
+                $graphics.DrawLine($teal, 25, 66, 65, 30)
+                $graphics.FillEllipse($tealBrush, 21, 62, 9, 9)
+                $graphics.FillEllipse($tealBrush, 61, 26, 9, 9)
+                break
+            }
+            '^pcb3d-hole$' {
+                $graphics.DrawRectangle($white, 16, 23, 64, 50)
+                $graphics.DrawEllipse($teal, 34, 35, 28, 28)
+                $graphics.DrawEllipse($amber, 43, 44, 10, 10)
+                break
+            }
+            '^pcb3d-move-component$' {
+                $graphics.DrawRectangle($white, 17, 32, 39, 32)
+                $graphics.DrawRectangle($teal, 27, 23, 39, 32)
+                $graphics.DrawLine($amber, 56, 69, 78, 69)
+                $graphics.DrawLine($amber, 68, 60, 78, 69)
+                $graphics.DrawLine($amber, 68, 78, 78, 69)
+                break
+            }
+            '^pcb3d-flip-component$' {
+                $graphics.DrawRectangle($white, 26, 38, 44, 28)
+                $graphics.DrawArc($teal, 16, 12, 64, 67, 185, 180)
+                $graphics.DrawLine($amber, 22, 44, 17, 31)
+                $graphics.DrawLine($amber, 22, 44, 34, 36)
+                break
+            }
+            '^pcb3d-link-2d$' {
+                $graphics.DrawRectangle($white, 11, 28, 31, 40)
+                $graphics.DrawRectangle($teal, 54, 28, 31, 40)
+                $graphics.DrawLine($amber, 34, 45, 62, 54)
+                $graphics.DrawLine($amber, 34, 54, 62, 45)
+                break
+            }
+            '^pcb3d-settings$' {
+                $graphics.DrawRectangle($white, 13, 23, 70, 51)
+                $graphics.DrawEllipse($teal, 34, 33, 29, 29)
+                $graphics.DrawEllipse($amber, 44, 43, 9, 9)
+                foreach ($angle in @(0, 45, 90, 135, 180, 225, 270, 315)) {
+                    $radians = [Math]::PI * $angle / 180
+                    $x1 = 48 + 18 * [Math]::Cos($radians)
+                    $y1 = 48 + 18 * [Math]::Sin($radians)
+                    $x2 = 48 + 25 * [Math]::Cos($radians)
+                    $y2 = 48 + 25 * [Math]::Sin($radians)
+                    $graphics.DrawLine($teal, [single]$x1, [single]$y1, [single]$x2, [single]$y2)
+                }
+                break
+            }
             '^sketch-arc$' {
                 $graphics.DrawArc($teal, 16, 19, 65, 61, 185, 170)
                 $graphics.FillEllipse($whiteBrush, 12, 46, 10, 10)

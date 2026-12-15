@@ -62,6 +62,14 @@ internal static class ActionPresetCatalog
         edit-eagle-profile|Edit EAGLE Profile
         move-pcb-components|Move Components
         pcb-status|PCB Status
+        pcb3d-edit-outline|Edit Board Outline
+        pcb3d-define-board|Define Board
+        pcb3d-create-sketch|Create PCB Sketch
+        pcb3d-hole|PCB Hole
+        pcb3d-move-component|Move Component
+        pcb3d-flip-component|Flip Component
+        pcb3d-link-2d|Link to 2D PCB
+        pcb3d-settings|3D PCB Settings
         package-generator|Package Generator
         press-pull|Press Pull
         """;
