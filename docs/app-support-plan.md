@@ -11,13 +11,13 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 
 ## 1. Autodesk Fusion — current focus
 
-**Verified:** the private add-in and desktop bridge provide smooth six-axis motion on this Windows 11 machine; Fusion remained responsive during a sustained live test. View buttons reach Fusion, but their transitions currently jump. The add-in is kept in the separate private repository.
+**Verified:** the private add-in and desktop bridge provide smooth six-axis motion on this Windows 11 machine; Fusion remained responsive during a sustained live test. The physical LCD switches between the Design and Sketch pages with the bundled original icons, numbered key 1 starts Line in a sketch, and leaving the sketch restores Design. Fit animates smoothly. Directional view transitions still jumped in the last live test. The add-in is kept in the separate private repository.
 
 **Finish in this pass:**
 
-1. Seed an editable Fusion profile and a design LCD page: F1 Fit, F2 Top (hold Bottom), F3 Front (hold Back), F4 Right (hold Left), F5 Isometric. Bundle original default icons for these actions. Keep user mappings and images when upgrading an existing profile.
-2. Detect an active sketch through Fusion's [active edit object](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/core_Application_activeEditObject.htm). Switch F1–F5 to Line, Rectangle, Circle, Dimension, and Project using [Autodesk's documented shortcuts](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-F0491540-0324-470A-B651-2238D0EFAC30.htm), with original default icons. Restore the design page when sketch editing ends; expose both pages in the mapping GUI and LCD preview.
-3. Finish the view-key behavior: smooth view transitions, Fit that frames the model and recenters as expected, and secondary long-hold actions. Preserve the smooth cap response and keep Fusion clickable.
+1. **Implemented, live page verified:** seed an editable Fusion profile and a design LCD page: F1 Fit, F2 Top (hold Bottom), F3 Front (hold Back), F4 Right (hold Left), F5 Isometric. Bundle original default icons for these actions. Keep user mappings and images when upgrading an existing profile.
+2. **Implemented, context and Line verified:** detect an active sketch through Fusion's [active edit object](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/core_Application_activeEditObject.htm). Switch F1–F5 to Line, Rectangle, Circle, Dimension, and Project using [Autodesk's documented shortcuts](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-F0491540-0324-470A-B651-2238D0EFAC30.htm), with original default icons. Restore the design page when sketch editing ends; expose both pages in the mapping GUI and LCD preview.
+3. **In progress:** finish the view-key behavior: smooth view transitions, Fit that frames the model and recenters as expected, and secondary long-hold actions. Preserve the smooth cap response and keep Fusion clickable.
 4. Test entering and leaving a sketch repeatedly, all five keys on both pages, all axes, reconnects, and sustained navigation with the legacy integration absent. Verify installed private add-in and bundle hashes against their source commits.
 
 **Exit:** the user confirms the design and sketch pages on the physical LCD, the matching commands in Fusion, and stable viewport behavior.
