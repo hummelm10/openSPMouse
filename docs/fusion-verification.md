@@ -2,7 +2,7 @@
 
 Check one physical behavior at a time on the attached SpacePilot Pro. The
 current Windows 11 candidate uses core app code at `c0424f0`, private Fusion
-add-in code at `56f3ee3`, and saved
+add-in code at `2ec7573`, and saved
 profile schema 8 at 100% brightness. The
 legacy 3DxWare and Logitech LCD suite were removed from this test computer.
 
@@ -36,7 +36,10 @@ catalog; that check does not establish whether a command runs in a live tab.
 | Manage | Passed for assigned defaults: F1 Bill of Materials and all five generic holds worked once and matched the LCD icons. F2–F5 taps are intentionally unassigned. Fusion stayed responsive. |
 | Utilities | Passed: page changed and all five taps and five holds matched their LCD labels/icons and worked once. Fusion stayed responsive. |
 | Form | Passed: the opt-in probe observed `TSplineEnvironment`/`FormTab`; the exact-match fix switched the LCD to Form, all five taps and five holds worked once with matching icons, and exiting Form restored the normal Design page and smooth single motion. |
-| Base Feature Solid/Surface, Direct Mesh Editing, Assembly, Position, PCB, Package | Hidden or conditional at capture; live behavior unverified. Sketch contextual editing was tested separately. |
+| Base Feature Solid | Passed: page changed while editing a base feature; all five taps and five holds matched and started once with Fusion responsive. |
+| Base Feature Surface | Passed: page changed and all five taps and five holds matched and started once; exiting the base feature restored the ordinary Design page and smooth single motion. |
+| Direct Mesh Editing | The opt-in probe observed `ParaMeshEnvironment`/`ParaMeshBaseFeatureTab` after selecting the mesh body. An exact-match page/tool fix is installed and pending a live retest. |
+| Assembly, Position, PCB, Package | Hidden or conditional at capture; live behavior unverified. Sketch contextual editing was tested separately. |
 
 Record unavailable tabs as unverified rather than treating catalog presence as
 a live pass. After the physical checks, rebuild the private personal bundle,
