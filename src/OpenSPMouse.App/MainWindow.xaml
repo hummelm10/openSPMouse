@@ -92,7 +92,7 @@
                         </StackPanel></ScrollViewer></TabItem>
                         <TabItem Header="Buttons" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Button mappings" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="Press a button to select it. Function keys 13–17 have separate held actions." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <TextBlock Text="Press a button to select it. The five numbered function keys use 13–17 for a tap and 18–22 for their second action; edit both under physical keys 13–17." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,12"/>
                             <StackPanel x:Name="ButtonContextPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,12">
                                 <TextBlock Text="Mapping context" Width="110" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="ButtonContextCombo" Width="180" DisplayMemberPath="Name"

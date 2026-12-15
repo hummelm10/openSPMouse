@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _longHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private readonly Stopwatch _buttonClock = Stopwatch.StartNew();
     private readonly ButtonGestureTracker _buttonGestures = new();
+    private readonly HashSet<int> _dedicatedFunctionHolds = [];
     private readonly HashSet<int> _forwardedButtons = [];
     private readonly Dictionary<int, string> _heldModifiers = [];
     private SpacePilotProInput? _input;
@@ -214,6 +215,7 @@ public partial class MainWindow : Window
         foreach (var key in _forwardedButtons)
             _integrations.ForwardButton(new ButtonEvent(key, false));
         _forwardedButtons.Clear();
+        _dedicatedFunctionHolds.Clear();
         foreach (var modifier in _heldModifiers.Values) ShortcutSender.KeyUp(modifier);
         _heldModifiers.Clear();
         _buttonGestures.CancelAll();
@@ -226,16 +228,26 @@ public partial class MainWindow : Window
 
     private void OnButton(ButtonEvent edge)
     {
+        var dedicatedHold = SpacePilotProFunctionKeyMap.TryGetPhysicalKeyForHold(edge.Key,
+            out var physicalKey);
+        var editingKey = dedicatedHold ? physicalKey : edge.Key;
         if (edge.Down)
         {
-            LastPressedText.Text = "Last pressed: " + edge.Key;
-            if (edge.Key is >= 1 and <= 64) ButtonKeyCombo.SelectedItem = edge.Key;
+            LastPressedText.Text = dedicatedHold
+                ? $"Last pressed: {edge.Key} (function key {physicalKey - 12} held)"
+                : "Last pressed: " + edge.Key;
+            if (editingKey is >= 1 and <= 64) ButtonKeyCombo.SelectedItem = editingKey;
             UpdateForegroundProfile();
         }
         // Presses in the editor identify keys for mapping, without executing the
         // mapping against the editor or the previously focused CAD application.
         if (IsActive) return;
-        if (DelegateButtonToNativeMitCad(_activeProfile, _activeExecutable, edge.Key)) return;
+        if (DelegateButtonToNativeMitCad(_activeProfile, _activeExecutable, editingKey)) return;
+        if (dedicatedHold)
+        {
+            OnDedicatedFunctionHold(edge, physicalKey);
+            return;
+        }
         if (edge.Down)
         {
             var pressedBinding = _profiles.ResolveButton(_activeProfile, edge.Key, _activeContext);
@@ -276,6 +288,27 @@ public partial class MainWindow : Window
         if (decision.LongAlreadySent) return;
         var action = decision.RunLongOnRelease ? decision.Binding.LongAction : decision.Binding.ShortAction;
         _ = ExecuteActionAsync(action);
+    }
+
+    private void OnDedicatedFunctionHold(ButtonEvent edge, int physicalKey)
+    {
+        if (edge.Down)
+        {
+            if (!_dedicatedFunctionHolds.Add(edge.Key)) return;
+            var action = SpacePilotProFunctionKeyMap.ResolveHoldAction(_profiles,
+                _activeProfile, edge.Key, _activeContext);
+            if (action is not null)
+            {
+                MessageStatus.Text = $"Button {physicalKey} held";
+                _ = ExecuteActionAsync(action);
+                return;
+            }
+            _forwardedButtons.Add(edge.Key);
+            _integrations.ForwardButton(edge);
+            return;
+        }
+        if (!_dedicatedFunctionHolds.Remove(edge.Key)) return;
+        if (_forwardedButtons.Remove(edge.Key)) _integrations.ForwardButton(edge);
     }
 
     private void LongHoldTimer_Tick(object? sender, EventArgs e)

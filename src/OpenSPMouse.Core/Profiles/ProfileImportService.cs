@@ -44,6 +44,9 @@ public static class ProfileImportService
             .Where(a => !string.IsNullOrEmpty(a.Id))
             .GroupBy(a => a.Id!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Element, StringComparer.OrdinalIgnoreCase);
+        if (actionCatalog.Values.Any(action => action.Descendants().Any(element =>
+            element.Name.LocalName is "Image" or "Icon")))
+            warnings.Add("Icons referenced by this XML were not imported; choose original or user-supplied images.");
         var seen = new HashSet<(int Key, bool IsLong)>();
 
         foreach (var button in document.Descendants().Where(e => e.Name.LocalName == "Button"))
@@ -54,9 +57,10 @@ public static class ProfileImportService
             var isLong = logicalKey is >= 18 and <= 22;
             var key = isLong ? logicalKey - 5 : logicalKey;
             if (key < 1 || key > 128) continue;
+            var slot = isLong ? $"Button {key} hold (HID {logicalKey})" : $"Button {key}";
             if (!seen.Add((key, isLong)))
             {
-                warnings.Add($"Button {logicalKey} occurs in multiple application contexts; only the first mapping was imported.");
+                warnings.Add($"{slot} occurs in multiple application contexts; only the first mapping was imported.");
                 continue;
             }
             var outputId = FindChild(FindChild(button, "Output"), "ActionID")?.Value.Trim() ?? string.Empty;
@@ -67,7 +71,7 @@ public static class ProfileImportService
             if (isLong) binding.LongLabel = label;
             else binding.ShortLabel = label;
 
-            var action = ConvertAction(outputId, actionElement, executable, logicalKey, warnings);
+            var action = ConvertAction(outputId, actionElement, executable, slot, warnings);
             if (isLong) binding.LongAction = action;
             else binding.ShortAction = action;
             if (action.Kind != ButtonActionKind.None) imported++;
@@ -97,7 +101,7 @@ public static class ProfileImportService
     }
 
     private static ButtonAction ConvertAction(string outputId, XElement? catalogEntry, string executable,
-        int logicalKey, List<string> warnings)
+        string slot, List<string> warnings)
     {
         if (catalogEntry is not null && string.Equals(catalogEntry.Attribute("Type")?.Value, "AppCommand", StringComparison.OrdinalIgnoreCase))
         {
@@ -111,7 +115,7 @@ public static class ProfileImportService
                 return new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = supportedView };
         }
         if (!string.IsNullOrWhiteSpace(outputId))
-            warnings.Add($"Button {logicalKey}: '{outputId}' needs manual remapping; its label was imported.");
+            warnings.Add($"{slot}: '{outputId}' needs manual remapping; its label was imported.");
         return new ButtonAction();
     }
 

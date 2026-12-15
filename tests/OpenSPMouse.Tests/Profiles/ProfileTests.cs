@@ -375,6 +375,7 @@ public sealed class ProfileTests
             Assert.Null(binding.ShortIconPath);
             Assert.Equal(1, preview.ImportedActions);
             Assert.Contains(preview.Warnings, w => w.Contains("Extrude", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(preview.Warnings, w => w.Contains("Icons referenced", StringComparison.Ordinal));
             Assert.Equal(xml, File.ReadAllText(path));
         }
         finally { File.Delete(path); }
@@ -394,6 +395,34 @@ public sealed class ProfileTests
             var preview = ProfileImportService.Preview(path);
             Assert.Equal(ButtonActionKind.None, preview.Profile.Buttons[0].ShortAction.Kind);
             Assert.Contains(preview.Warnings, w => w.Contains("manual remapping", StringComparison.OrdinalIgnoreCase));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void XmlPreviewIdentifiesNumberedHoldAsThePhysicalKeysLongAction()
+    {
+        const string xml = """
+            <AppCfg><AppInfo><Signature><Name>Fusion</Name><ExecutableName>Fusion360.exe</ExecutableName></Signature></AppInfo>
+              <Button><Input><ActionID>HIDButton_14</ActionID></Input><Output><ActionID>AppCommand_Top</ActionID></Output></Button>
+              <Button><Input><ActionID>HIDButton_19</ActionID></Input><Output><ActionID>Vendor_Unknown</ActionID></Output></Button>
+              <ButtonActions><ButtonAction Type="AppCommand"><ID>AppCommand_Top</ID><AppCmdID>Top</AppCmdID><Name>Top</Name></ButtonAction></ButtonActions>
+            </AppCfg>
+            """;
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-import-test-" + Guid.NewGuid() + ".xml");
+        try
+        {
+            File.WriteAllText(path, xml);
+            var preview = ProfileImportService.Preview(path);
+            var physicalKey = Assert.Single(preview.Profile.Buttons);
+            Assert.Equal(14, physicalKey.Key);
+            Assert.Equal("top", physicalKey.ShortAction.Value);
+            Assert.Equal("Vendor_Unknown", physicalKey.LongLabel);
+            Assert.Equal(ButtonActionKind.None, physicalKey.LongAction.Kind);
+            Assert.Equal(1, preview.ImportedActions);
+            Assert.Contains(preview.Warnings, warning =>
+                warning.Contains("Button 14 hold (HID 19)", StringComparison.Ordinal));
+            Assert.Equal(xml, File.ReadAllText(path));
         }
         finally { File.Delete(path); }
     }
