@@ -40,10 +40,18 @@ catalog; that check does not establish whether a command runs in a live tab.
 | Base Feature Surface | Passed: page changed and all five taps and five holds matched and started once; exiting the base feature restored the ordinary Design page and smooth single motion. |
 | Direct Mesh Editing | Passed: the opt-in probe observed `ParaMeshEnvironment`/`ParaMeshBaseFeatureTab`; after the exact-match fix, the LCD showed Direct Mesh Editing, all five taps and five holds worked with matching icons, and exit restored the ordinary Mesh page and smooth single motion. |
 | Assembly | Passed: a disposable Assembly design exposed `FusionSolidEnvironment`/`AssemblyTab`; all five taps and five holds matched and started once with two test components. Fusion stayed responsive. |
-| Position, PCB, Package | Hidden or conditional at capture; live behavior unverified. Sketch contextual editing was tested separately. |
+| Position | Partial live check through Fusion's local MCP server: in a new unsaved test document, an API-created component was moved and captured as `Position1`; selecting that snapshot and running Fusion's `SnapshotActivate` entered `FusionSolidEnvironment`/`EditSnapshotTab`. The running add-in's context probe observed the same tab. `MeasureCommand` and `FusionPressPullCommand` started through Fusion MCP. Physical LCD output and numbered-key actions remain unverified. |
+| PCB, Package | Hidden or conditional at capture; live behavior unverified. These require separate Electronics design contexts. |
 
 Record unavailable tabs as unverified rather than treating catalog presence as
 a live pass. After the physical checks, rebuild the private personal bundle,
 record both repository commit IDs and hashes, and test that exact installed
 copy. Windows 10 hardware and the final signed WinUSB installer are separate
 release checks.
+
+Fusion's [opt-in local MCP server](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-FusionDesktopMcp/files/ADSKMCP_FusionDesktopMcp_connecting_to_the_fusion_mcp_server_html.html)
+at `http://127.0.0.1:27182/mcp` can create
+disposable test documents, query context, and start native commands. Its script
+tool will not run a normal script while a modal command dialog is open, so
+automated command checks need a separate dialog-dismissal step. Do not run
+these tests against a user's design.
