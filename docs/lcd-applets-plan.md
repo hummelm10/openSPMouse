@@ -60,8 +60,10 @@ follow after the first version works on the physical display.
 
 ## Implementation order and checks
 
-Finish the Fusion, MitCad, and SolidCraft application gates first. Then add a
-display-mode state machine, the on-device chooser, Picture Viewer, and Clock.
+Finish the Fusion gate first. Before MitCad and SolidCraft, add a display-mode
+state machine, the on-device chooser, Picture Viewer, and Clock. Keep this
+controller independent of foreground application identity so a later browser
+profile such as Onshape can use the same LCD pages.
 Keep LCD frame writes serialized with the existing preview and reconnect path.
 Test key press edges, chooser selection, image advance, pause/resume, idle
 start/return, foreground changes, unplug/replug, settings persistence, and the

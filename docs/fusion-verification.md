@@ -1,8 +1,8 @@
 # Fusion completion checks
 
 Check one physical behavior at a time on the attached SpacePilot Pro. The
-current Windows 11 candidate uses core app code through the LCD reconnect
-resynchronization change, private Fusion add-in code at `ee90142`, and saved
+current Windows 11 candidate uses core app code at `601a4f6`, private Fusion
+add-in code at `ee90142`, and saved
 profile schema 8 at 100% brightness. The
 legacy 3DxWare and Logitech LCD suite were removed from this test computer.
 

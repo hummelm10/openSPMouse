@@ -1,6 +1,6 @@
 # Application support plan
 
-Finish one application before expanding the next. The order is **Autodesk Fusion → MitCad → SolidCraft**. A profile and its LCD function page are developed and tested together. Generic keyboard and mouse profiles remain available for other applications; six-axis navigation needs a named adapter.
+Finish each stage before expanding the next. The order is **Autodesk Fusion → LCD applets → MitCad → SolidCraft**. Explore Onshape's integration path now, but defer its implementation until after SolidCraft. A profile and its LCD function page are developed and tested together. Generic keyboard and mouse profiles remain available for other applications; six-axis navigation needs a named adapter.
 
 ## Completion gate for each application
 
@@ -20,10 +20,16 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 1. **Implemented; remaining tabs need live command checks:** seed editable tap and hold tool pages for all 16 detected Design tabs. The Solid tab begins with Create Sketch, Extrude, Revolve, Fillet, and Hole on taps and Press Pull, Sweep, Loft, Chamfer, and Shell on holds. Bundled icons are original, and schema migration keeps user mappings and images. Nine tabs were hidden during the toolbar capture, so their commands need a context and license check before they count as live verified.
 2. **Implemented and live verified:** detect an active sketch through Fusion's [active edit object](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/core_Application_activeEditObject.htm). Switch F1–F5 to Line, Rectangle, Circle, Dimension, and Project using [Autodesk's documented shortcuts](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-F0491540-0324-470A-B651-2238D0EFAC30.htm), with original default icons. Restore the design page when sketch editing ends; expose both pages in the mapping GUI and LCD preview.
 3. **Implemented and live verified:** all numbered Design view actions were verified before replacement by tool pages. Their smooth camera behavior remains on the dedicated base keys. The physical clockwise and counterclockwise 90° roll keys (HID 9 and 10) each moved the Fusion view smoothly once, with Fusion responsive afterward.
-4. **Editor preview and restart live verified; remaining endurance checks pending:** the selected app/context page appears on the physical LCD while editing and refreshes automatically; foreground routing resumes on return to Fusion. After saving and restarting, the current page, 100% brightness, and smooth motion returned. Repeat sketch entry/exit, device and bridge reconnects, and sustained navigation with the legacy integration absent. Verify the installed private add-in and personal bundle hashes against their source commits.
+4. **Editor preview, restart, and device reconnect live verified; remaining endurance checks pending:** the selected app/context page appears on the physical LCD while editing and refreshes automatically; foreground routing resumes on return to Fusion. After saving and restarting, the current page, 100% brightness, and smooth motion returned. On repeated device reconnects, input and LCD statuses recovered, Fusion motion resumed smoothly, and a delayed full-frame resend corrected an occasional split first LCD image without a button press. Repeat sketch entry/exit and bridge reconnects, then verify sustained navigation with the legacy integration absent. Verify the installed private add-in and personal bundle hashes against their source commits.
 5. **Implemented; wider live checks pending:** all five numbered keys have held defaults and smaller original icons on every stock Fusion page, including Sketch. The Solid page's Press Pull, Sweep, Loft, Chamfer, and Shell holds each started once with Fusion responsive; all five smaller icons appeared on the physical LCD. Sketch holds for 3-Point Arc and Trim and Surface holds for Ruled and Offset also started once, with their context pages visible. Camera views stay on the dedicated base keys. Schema 7 upgraded exact stock bindings, and schema 8 corrected the Direct Mesh Editing F1 hold to Measure; both preserve customized or removed mappings. Generic Global holds are Undo, Redo, Copy, Paste, and Cut; MitCad and SolidCraft inherit those until their own application passes.
 
 **Exit:** the user confirms the design and sketch pages on the physical LCD, the matching commands in Fusion, and stable viewport behavior.
+
+The [Fusion verification log](fusion-verification.md) records the remaining live checks one at a time.
+
+## LCD applets — after Fusion, before MitCad
+
+Add a bezel-driven Function Page / Picture Viewer / Clock chooser before expanding the application adapters. Keep display selection independent of foreground CAD profile and motion routing. Picture Viewer will rotate through a user-selected folder; Clock will show local time and date. The [LCD applet plan](lcd-applets-plan.md) defines key behavior, idle settings, screen protection choices, and acceptance checks.
 
 ## 2. MitCad
 
@@ -50,11 +56,11 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 
 **Exit:** the physical device and LCD pass the completion gate in a live SolidCraft model.
 
-## Personal release and later LCD applet
+## Personal release and later Onshape research
 
-The personal release needs all three application gates, the core button/profile/import/LCD tests, and a private Fusion bundle that records both commit IDs. The Global page now has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
+The personal release needs all three application gates, the LCD applets, the core button/profile/import/LCD tests, and a private Fusion bundle that records both commit IDs. The Global page now has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
-After the application gates, add an on-device LCD applet chooser, **Picture Viewer**, and **Clock**. The bezel menu will select LCD applets while CAD profiles continue to follow the foreground program. Picture Viewer will rotate through a user-selected image folder; Clock will show time and date. Timed image changes or small position shifts, plus optional dimming/blanking after inactivity, reduce static display content. Keep the saved brightness preference, including 100% at launch when chosen. Use original or user-supplied images; do not ship vendor applets or artwork. The [LCD applet plan](lcd-applets-plan.md) defines the bezel keys and acceptance checks.
+Onshape is a later integration candidate. Its [feasibility note](onshape-feasibility.md) records the browser-profile architecture needed now and the unresolved native six-axis input path. Do not claim working Onshape navigation until a supported path passes a live test.
 
 ## Contributor integration guide — final milestone
 
