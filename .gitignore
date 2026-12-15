@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+*.tmp
+*.log
+artifacts/
+local-data/
+captures/raw/
+fusion-private/
+.env
+
