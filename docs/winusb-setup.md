@@ -9,7 +9,7 @@ This first release uses a guided manual binding rather than a signed installer. 
 1. In Device Manager, find **3Dconnexion SpacePilot PRO** under **Logitech LCDs**. Open **Properties → Details → Hardware Ids** and confirm the selected device contains `VID_046D&PID_C629&MI_00`.
 2. Note its current driver provider/version and original INF file from **Properties → Details → Inf name**. On the development machine the LCD uses Logitech `LGPBTDD` and `oem109.inf`; your INF number may differ.
 3. Back up your user profile folders `%APPDATA%\3Dconnexion\3DxWare\Cfg` and `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg`. OpenSPMouse's importer reads them without modifying them.
-4. Close the 3Dconnexion LCD applets and stop 3DxWare before using OpenSPMouse, so both applications do not handle the same buttons.
+4. Close the 3Dconnexion LCD applets and stop 3DxWare before using OpenSPMouse, so both applications do not handle the same buttons. Check Task Manager for Logitech LCD Manager (`LCDMon.exe`) and close it too; it remained active on the development machine after 3DxWare stopped.
 
 ## Bind the LCD interface
 

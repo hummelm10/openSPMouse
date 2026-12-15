@@ -74,6 +74,15 @@ public sealed class SpacePilotProProtocolTests
     }
 
     [Fact]
+    public void BrightnessPacketPlacesLevelInNineByteDataStage()
+    {
+        Assert.Equal([0x00, 0xE2, 0x12, 0x00, 0x8C, 0x11, 0x00, 0x10, 0x00],
+            SpacePilotProDisplay.BuildBrightnessPayload(0));
+        Assert.Equal(75, SpacePilotProDisplay.BuildBrightnessPayload(75)[0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpacePilotProDisplay.BuildBrightnessPayload(101));
+    }
+
+    [Fact]
     public void DisconnectNotifiesBeforeSyntheticButtonRelease()
     {
         using var input = new SpacePilotProInput();

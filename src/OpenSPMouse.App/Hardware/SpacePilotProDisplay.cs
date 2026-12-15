@@ -140,8 +140,7 @@ public sealed class SpacePilotProDisplay : IDisposable
 
     public async Task SetBrightnessAsync(byte level, CancellationToken cancellationToken = default)
     {
-        if (level > 100)
-            throw new ArgumentOutOfRangeException(nameof(level), "Brightness must be 0-100.");
+        byte[] payload = BuildBrightnessPayload(level);
         EnsureConnected();
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -154,11 +153,12 @@ public sealed class SpacePilotProDisplay : IDisposable
                 {
                     RequestType = 0x41,
                     Request = 0x0A,
-                    Value = level,
+                    Value = 0,
                     Index = 0,
-                    Length = 0
+                    Length = (ushort)payload.Length
                 };
-                if (!WinUsb_ControlTransfer(_interface, setup, [], 0, out _, IntPtr.Zero))
+                if (!WinUsb_ControlTransfer(_interface, setup, payload, (uint)payload.Length,
+                        out uint transferred, IntPtr.Zero) || transferred != payload.Length)
                 {
                     int error = Marshal.GetLastWin32Error();
                     MarkLost(error);
@@ -170,6 +170,14 @@ public sealed class SpacePilotProDisplay : IDisposable
         {
             _writeLock.Release();
         }
+    }
+
+    /// <summary>The first data byte is the backlight level; the remaining bytes are device protocol constants.</summary>
+    public static byte[] BuildBrightnessPayload(byte level)
+    {
+        if (level > 100)
+            throw new ArgumentOutOfRangeException(nameof(level), "Brightness must be 0-100.");
+        return [level, 0xE2, 0x12, 0x00, 0x8C, 0x11, 0x00, 0x10, 0x00];
     }
 
     /// <summary>The controller expects a 512-byte header followed by portrait, mirrored scan order.</summary>
@@ -200,7 +208,8 @@ public sealed class SpacePilotProDisplay : IDisposable
 
     private void ReadBezelLoop(CancellationToken cancellationToken)
     {
-        byte[] buffer = new byte[16];
+        // This endpoint reports exactly one little-endian 16-bit key mask.
+        byte[] buffer = new byte[2];
         while (!cancellationToken.IsCancellationRequested && IsConnected)
         {
             if (WinUsb_ReadPipe(_interface, BezelPipe, buffer, (uint)buffer.Length,

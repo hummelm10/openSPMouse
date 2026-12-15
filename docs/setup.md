@@ -7,7 +7,7 @@ These steps change only the USB display interface of a SpacePilot Pro. Read the 
 1. Build with the .NET 10 SDK: `dotnet build OpenSPMouse.slnx -c Release`.
 2. Copy your existing profile folder (`%APPDATA%\3Dconnexion\3DxWare\Cfg`) to a private backup location. Keep those XML files out of this Git repository.
 3. In Device Manager, verify the display child has hardware ID `USB\VID_046D&PID_C629&MI_00`. Verify the input child is `USB\VID_046D&PID_C629&MI_01` (and its HID collection). Record the current display driver's name and INF path. On the development machine it is Logitech `LGPBTDD`; the INF name may differ on other PCs.
-4. Stop or uninstall 3DxWare when switching to OpenSPMouse so both programs do not issue button actions. Keep its installer or exported driver package for rollback. Confirm Windows still exposes the input HID collection.
+4. Stop or uninstall 3DxWare when switching to OpenSPMouse so both programs do not issue button actions. Also close Logitech LCD Manager (`LCDMon.exe`) if it remains active. Keep the 3DxWare installer or exported driver package for rollback. Confirm Windows still exposes the input HID collection.
 
 ## Bind the display to WinUSB
 
