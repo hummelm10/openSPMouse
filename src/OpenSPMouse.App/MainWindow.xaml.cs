@@ -668,6 +668,8 @@ public partial class MainWindow : Window
         DeadZoneValue.Text = DeadZoneSlider.Value.ToString("F2");
         _dirty = true;
         RequestDisplayRefresh();
+        if (sender == TranslationEnabledCheck || sender == RotationEnabledCheck || sender == DominantAxisCheck)
+            SaveProfiles();
     }
 
     private void ButtonKeyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
