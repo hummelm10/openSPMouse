@@ -23,6 +23,7 @@ public sealed class SpacePilotProDisplay : IDisposable
     private const uint GenericWrite = 0x40000000;
     private const uint OpenExisting = 3;
     private const uint FileAttributeNormal = 0x00000080;
+    private const uint FileFlagOverlapped = 0x40000000;
 
     private static readonly byte[] HeaderPrefix =
         [0x10, 0x0F, 0x00, 0x58, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3F, 0x01, 0xEF, 0x00];
@@ -66,16 +67,17 @@ public sealed class SpacePilotProDisplay : IDisposable
                     continue;
 
                 SafeFileHandle file = CreateFile(path, GenericRead | GenericWrite,
-                    FileShare.ReadWrite, IntPtr.Zero, OpenExisting, FileAttributeNormal, IntPtr.Zero);
+                    FileShare.ReadWrite, IntPtr.Zero, OpenExisting,
+                    FileAttributeNormal | FileFlagOverlapped, IntPtr.Zero);
                 if (file.IsInvalid)
                 {
-                    LastError = new Win32Exception(Marshal.GetLastWin32Error()).Message;
+                    LastError = "Open LCD interface failed: " + new Win32Exception(Marshal.GetLastWin32Error()).Message;
                     file.Dispose();
                     continue;
                 }
                 if (!WinUsb_Initialize(file, out IntPtr usb))
                 {
-                    LastError = new Win32Exception(Marshal.GetLastWin32Error()).Message;
+                    LastError = "WinUSB initialization failed: " + new Win32Exception(Marshal.GetLastWin32Error()).Message;
                     file.Dispose();
                     continue;
                 }
@@ -83,8 +85,20 @@ public sealed class SpacePilotProDisplay : IDisposable
                 _device = file;
                 _interface = usb;
                 _connectionLost = false;
-                uint timeout = 250;
-                WinUsb_SetPipePolicy(usb, BezelPipe, PipeTransferTimeout, sizeof(uint), ref timeout);
+                uint frameTimeout = 1500;
+                if (!WinUsb_SetPipePolicy(usb, FramePipe, PipeTransferTimeout, sizeof(uint), ref frameTimeout))
+                {
+                    LastError = $"Could not set LCD frame timeout: {new Win32Exception(Marshal.GetLastWin32Error()).Message}";
+                    CloseConnectionCore();
+                    continue;
+                }
+                uint bezelTimeout = 250;
+                if (!WinUsb_SetPipePolicy(usb, BezelPipe, PipeTransferTimeout, sizeof(uint), ref bezelTimeout))
+                {
+                    LastError = $"Could not set LCD bezel timeout: {new Win32Exception(Marshal.GetLastWin32Error()).Message}";
+                    CloseConnectionCore();
+                    continue;
+                }
                 _bezelCancellation = new CancellationTokenSource();
                 _bezelTask = Task.Run(() => ReadBezelLoop(_bezelCancellation.Token));
                 return true;

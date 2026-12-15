@@ -245,15 +245,26 @@ public sealed class SpacePilotProInput : IDisposable
     {
         if (_deviceHandle == device)
             return;
-        foreach (ButtonEvent release in _parser.Reset())
-            ButtonChanged?.Invoke(release);
-        if (!_parser.CurrentMotion.IsZero || !_sentRest)
-            MotionReceived?.Invoke(MotionFrame.Zero);
-        _deviceHandle = device;
+        bool hadMotion = !_parser.CurrentMotion.IsZero || !_sentRest;
+        IReadOnlyList<ButtonEvent> releases = _parser.Reset();
+        bool wasConnected = IsConnected;
+        if (wasConnected)
+        {
+            // Consumers must clear pending press actions before synthetic key-up
+            // events arrive; otherwise unplugging can execute a mapped shortcut.
+            _deviceHandle = IntPtr.Zero;
+            ConnectionChanged?.Invoke(false);
+        }
         _motionDirty = false;
         _sentRest = true;
         _lastMotionUtc = DateTime.UtcNow;
-        ConnectionChanged?.Invoke(IsConnected);
+        if (hadMotion)
+            MotionReceived?.Invoke(MotionFrame.Zero);
+        foreach (ButtonEvent release in releases)
+            ButtonChanged?.Invoke(release);
+        _deviceHandle = device;
+        if (device != IntPtr.Zero)
+            ConnectionChanged?.Invoke(true);
     }
 
     [StructLayout(LayoutKind.Sequential)]

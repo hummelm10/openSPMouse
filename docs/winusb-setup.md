@@ -14,7 +14,7 @@ This first release uses a guided manual binding rather than a signed installer. 
 ## Bind the LCD interface
 
 1. Download [Zadig from its official site](https://zadig.akeo.ie/), run it as administrator, and choose **Options → List All Devices** if the LCD child is hidden.
-2. Select the **SpacePilot PRO LCD / Interface 0** entry. Confirm its current driver is Logitech and its hardware ID in Device Manager is `USB\VID_046D&PID_C629&MI_00`. **Do not select** the composite parent (`USB\VID_046D&PID_C629`) or the HID interface (`MI_01`).
+2. Select the **SpacePilot PRO LCM (Interface 0)** entry (some versions may call it LCD). Confirm Zadig shows USB ID `046D:C629:00`, its current driver is Logitech, and its hardware ID in Device Manager is `USB\VID_046D&PID_C629&MI_00`. **Do not select** the composite parent (`USB\VID_046D&PID_C629`) or the HID interface (`MI_01`).
 3. Select **WinUSB** as the replacement driver and use **Replace Driver**. Replug the device if requested.
 4. In Device Manager, confirm `MI_00` now uses WinUSB, while `MI_01` still enumerates as a HID input device. OpenSPMouse should report the LCD as connected and show a test frame.
 

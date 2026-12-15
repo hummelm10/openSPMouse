@@ -1,5 +1,6 @@
 using OpenSPMouse.App.Hardware;
 using OpenSPMouse.Core;
+using System.Reflection;
 
 namespace OpenSPMouse.Tests.Hardware;
 
@@ -70,6 +71,26 @@ public sealed class SpacePilotProProtocolTests
         Assert.Equal(0x4567, GetPanelPixel(transfer, 0, 319));
         Assert.Equal(0x89AB, GetPanelPixel(transfer, 239, 0));
         Assert.Equal(0xCDEF, GetPanelPixel(transfer, 239, 319));
+    }
+
+    [Fact]
+    public void DisconnectNotifiesBeforeSyntheticButtonRelease()
+    {
+        using var input = new SpacePilotProInput();
+        var events = new List<string>();
+        input.ConnectionChanged += connected => events.Add(connected ? "connected" : "disconnected");
+        input.ButtonChanged += edge => events.Add($"key {edge.Key} {(edge.Down ? "down" : "up")}");
+
+        var type = typeof(SpacePilotProInput);
+        var parser = (SpacePilotProReportParser)type.GetField("_parser", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(input)!;
+        parser.Apply([3, 0x01], new List<ButtonEvent>());
+        type.GetField("_deviceHandle", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(input, new IntPtr(42));
+        type.GetMethod("SetDevice", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(input, [IntPtr.Zero]);
+
+        Assert.Equal(["disconnected", "key 1 up"], events);
     }
 
     private static void SetPixel(byte[] image, int x, int y, ushort value)

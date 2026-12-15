@@ -14,8 +14,8 @@ The common HID report layout used by the parser is report `0x01` for three signe
 
 ## Verification status
 
-- Confirmed locally: USB VID/PID and both interface IDs from Windows Plug and Play; an isolated Windows Raw Input probe discovers the attached HID device and reports a clean connection/stop cycle.
+- Confirmed locally: USB VID/PID and both interface IDs from Windows Plug and Play; an isolated Windows Raw Input probe discovers the attached HID device and reports a clean connection/stop cycle. A 15-second physical check produced 320 moving frames across all six axes and 9 rest frames. Each of the five function keys produced one press and one release at one-based IDs 13, 14, 15, 16, and 17.
 - Automated: HID parser edge cases and LCD transfer header/orientation fixtures.
-- Pending live verification: physical axis/button report values and normalization; WinUSB display transfer, bezel keys, brightness, unplug/replug, and rollback.
+- Pending live verification: raw axis report values, the provisional normalization scale, WinUSB display transfer, bezel keys, brightness, unplug/replug, and rollback. `dotnet run --project tools/HardwareProbe/HardwareProbe.csproj -c Release` records a compact 15-second summary to the ignored `local-data/` directory.
 
 Keep private raw captures and user XML files under ignored `captures/raw/` or `local-data/`; only sanitized test fixtures belong in Git.
