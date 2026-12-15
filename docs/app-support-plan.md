@@ -50,3 +50,13 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 The personal release needs all three application gates, the core button/profile/import/LCD tests, and a private Fusion bundle that records both commit IDs. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
 After the application gates, add an optional **Picture Viewer** LCD page for user-selected images and slideshows. Its screen-protection choices should include timed image changes or small position shifts, optional dimming/blanking after inactivity, and a user-controlled return to the function page. Keep the saved brightness preference, including 100% at launch when chosen. Use original or user-supplied images; do not ship vendor applets or artwork.
+
+## Contributor integration guide — final milestone
+
+Before inviting new application adapters, publish `docs/adapter-development.md` with a repeatable path from a documented app API to a tested profile. It should cover:
+
+- The adapter contract: six-axis frame units, axis order and signs, motion rest, HID button press/release and hold semantics, view commands, connection state, and reconnect behavior.
+- Foreground executable/process matching, supported context events and fallback when context is unavailable, and how starter profiles, default labels, original icons, and user overrides are registered.
+- The local transport boundary: loopback or process-local endpoints only, peer authentication or an explicit trust decision where applicable, message validation, and limits on commands that can be issued to the target app.
+- Mock protocol fixtures and automated tests, followed by live acceptance for all axes, short/long buttons, context/page changes, duplicate-free routing, disconnects, and sustained responsiveness.
+- Licensing and clean-room rules: original code and artwork, no vendor driver or SDK code reuse, GPL-3.0-only core, and a separately reviewed exception for any proprietary-host add-in. Use Fusion, MitCad, and SolidCraft as worked examples once their gates above are complete.
