@@ -8,6 +8,10 @@
 artifacts/
 local-data/
 captures/raw/
+**/captures/raw/
+**/vendor-assets/
+*.xml
+!tests/**/fixtures/*.xml
 fusion-private/
 .env
 

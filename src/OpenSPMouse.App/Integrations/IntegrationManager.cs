@@ -1,0 +1,119 @@
+using System.IO;
+using System.Net.Sockets;
+using OpenSPMouse.Core;
+
+namespace OpenSPMouse.App.Integrations;
+
+/// <summary>Routes calibrated input to a supported application's native navigation bridge.</summary>
+public sealed class IntegrationManager : IAsyncDisposable
+{
+    private readonly SolidCraftBridge _solidCraft = new();
+    private readonly FusionBridge _fusion = new();
+    private readonly MitCadMcpBridge _mitCad = new();
+    private readonly object _gate = new();
+    private IntegrationTarget _target;
+    private bool _started;
+    private string? _solidCraftStartError;
+    private string? _fusionStartError;
+
+    public event Action<string>? StatusChanged;
+
+    public string Status
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _target switch
+                {
+                    IntegrationTarget.SolidCraft => _solidCraftStartError ?? (_solidCraft.IsConnected
+                        ? "SolidCraft bridge connected"
+                        : "SolidCraft: enable Navigate with a device app on port 8765"),
+                    IntegrationTarget.MitCad => _mitCad.Status,
+                    IntegrationTarget.Fusion => _fusionStartError ?? (_fusion.IsConnected
+                        ? "Fusion add-in connected"
+                        : "Fusion: install and run the private OpenSPMouse add-in"),
+                    _ => "Generic button profile; native 6-axis navigation is unavailable"
+                };
+            }
+        }
+    }
+
+    public async Task StartAsync(CancellationToken cancellationToken = default)
+    {
+        if (_started) return;
+        _started = true;
+        try { await _solidCraft.StartAsync(cancellationToken).ConfigureAwait(false); }
+        catch (SocketException ex) { _solidCraftStartError = "SolidCraft port 8765 is unavailable: " + ex.Message; }
+        try { await _fusion.StartAsync(cancellationToken).ConfigureAwait(false); }
+        catch (SocketException ex) { _fusionStartError = "Fusion port 39030 is unavailable: " + ex.Message; }
+        _solidCraft.ConnectionChanged += NotifyStatus;
+        _fusion.ConnectionChanged += NotifyStatus;
+        _mitCad.ConnectionChanged += NotifyStatus;
+        NotifyStatus();
+    }
+
+    public void SetActiveProcess(string? processName)
+    {
+        var normalized = Path.GetFileNameWithoutExtension(processName ?? "").ToLowerInvariant();
+        var next = normalized switch
+        {
+            var p when p.Contains("solidcraft", StringComparison.Ordinal) => IntegrationTarget.SolidCraft,
+            var p when p.Contains("mitcad", StringComparison.Ordinal) => IntegrationTarget.MitCad,
+            var p when p.Contains("fusion", StringComparison.Ordinal) => IntegrationTarget.Fusion,
+            _ => IntegrationTarget.Generic
+        };
+        lock (_gate)
+        {
+            if (next == _target) return;
+            _solidCraft.UpdateMotion(MotionFrame.Zero);
+            _fusion.UpdateMotion(MotionFrame.Zero);
+            _mitCad.UpdateMotion(MotionFrame.Zero);
+            _target = next;
+            _mitCad.SetActive(next == IntegrationTarget.MitCad);
+        }
+        NotifyStatus();
+    }
+
+    public void UpdateMotion(MotionFrame frame)
+    {
+        switch (_target)
+        {
+            case IntegrationTarget.SolidCraft: _solidCraft.UpdateMotion(frame); break;
+            case IntegrationTarget.MitCad: _mitCad.UpdateMotion(frame); break;
+            case IntegrationTarget.Fusion: _fusion.UpdateMotion(frame); break;
+        }
+    }
+
+    /// <summary>Forward a physical button only when no OpenSPMouse action is assigned.</summary>
+    public void ForwardButton(ButtonEvent button)
+    {
+        if (_target == IntegrationTarget.SolidCraft) _solidCraft.ForwardButton(button);
+    }
+
+    public async Task<bool> ExecuteAppCommandAsync(string command, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(command)) return false;
+        return _target switch
+        {
+            IntegrationTarget.SolidCraft => _solidCraft.SendView(command),
+            IntegrationTarget.MitCad => await _mitCad.ExecuteCommandAsync(command, cancellationToken).ConfigureAwait(false),
+            IntegrationTarget.Fusion => _fusion.SendView(command),
+            _ => false
+        };
+    }
+
+    private void NotifyStatus() => StatusChanged?.Invoke(Status);
+
+    public async ValueTask DisposeAsync()
+    {
+        _solidCraft.ConnectionChanged -= NotifyStatus;
+        _fusion.ConnectionChanged -= NotifyStatus;
+        _mitCad.ConnectionChanged -= NotifyStatus;
+        await _solidCraft.DisposeAsync().ConfigureAwait(false);
+        await _fusion.DisposeAsync().ConfigureAwait(false);
+        await _mitCad.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private enum IntegrationTarget { Generic, SolidCraft, MitCad, Fusion }
+}

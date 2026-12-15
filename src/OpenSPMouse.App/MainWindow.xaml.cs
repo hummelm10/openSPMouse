@@ -1,23 +1,631 @@
-﻿using System.Text;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using OpenSPMouse.App.Hardware;
+using OpenSPMouse.App.Integrations;
+using OpenSPMouse.Core;
+using OpenSPMouse.Core.Profiles;
+using TextBox = System.Windows.Controls.TextBox;
+using Button = System.Windows.Controls.Button;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace OpenSPMouse.App;
 
-/// <summary>
-/// Interaction logic for MainWindow.xaml
-/// </summary>
 public partial class MainWindow : Window
 {
+    private readonly ProfileStore _store = new();
+    private readonly ProfileDocument _profiles;
+    private readonly IntegrationManager _integrations = new();
+    private readonly DispatcherTimer _foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    private readonly Dictionary<int, DateTimeOffset> _pressedAt = [];
+    private readonly Dictionary<int, ButtonBinding> _pressedBindings = [];
+    private readonly HashSet<int> _forwardedButtons = [];
+    private readonly Dictionary<int, string> _heldModifiers = [];
+    private SpacePilotProInput? _input;
+    private SpacePilotProDisplay? _display;
+    private System.Windows.Forms.NotifyIcon? _tray;
+    private ProfileDefinition? _editingProfile;
+    private ProfileDefinition _activeProfile;
+    private string? _activeExecutable;
+    private string? _loadError;
+    private int _editingButtonKey = 13;
+    private ushort _lastBezelMask;
+    private byte _brightness = 70;
+    private byte _savedBrightness = 70;
+    private bool _loadingEditor;
+    private bool _exitRequested;
+    private bool _dirty;
+    private int _reconnectTicks;
+
     public MainWindow()
     {
+        try { _profiles = _store.Load(); }
+        catch (Exception ex)
+        {
+            _profiles = new ProfileDocument();
+            _loadError = ex.Message;
+        }
+        _activeProfile = _profiles.GlobalProfile;
         InitializeComponent();
+        _loadingEditor = true;
+        ProfileList.ItemsSource = _profiles.Profiles;
+        ButtonKeyCombo.ItemsSource = Enumerable.Range(1, 64).ToArray();
+        ShortKindCombo.ItemsSource = Enum.GetValues<ButtonActionKind>();
+        LongKindCombo.ItemsSource = Enum.GetValues<ButtonActionKind>();
+        _loadingEditor = false;
+        ProfileList.SelectedItem = _profiles.GlobalProfile;
+        ButtonKeyCombo.SelectedItem = _editingButtonKey;
+        _foregroundTimer.Tick += ForegroundTimer_Tick;
+        _displayTimer.Tick += DisplayTimer_Tick;
+        _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() => IntegrationStatus.Text = status);
     }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_loadError is not null)
+        {
+            MessageStatus.Text = "Profile load failed; defaults shown. Existing file was not changed.";
+            System.Windows.MessageBox.Show(this, _loadError, "Profile load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        CreateTray();
+        try
+        {
+            _input = new SpacePilotProInput();
+            _input.MotionReceived += OnMotion;
+            _input.ButtonChanged += OnButton;
+            _input.ConnectionChanged += OnInputConnectionChanged;
+            _input.Start();
+            InputStatus.Text = _input.IsConnected ? "Connected" : "Waiting";
+        }
+        catch (Exception ex)
+        {
+            InputStatus.Text = "Unavailable";
+            MessageStatus.Text = ex.Message;
+        }
+        _display = new SpacePilotProDisplay();
+        _display.BezelMaskChanged += mask => Dispatcher.BeginInvoke(() => OnBezel(mask));
+        OpenDisplay();
+        try { await _integrations.StartAsync(); }
+        catch (Exception ex) { IntegrationStatus.Text = ex.Message; }
+        ForegroundTimer_Tick(this, EventArgs.Empty);
+        _foregroundTimer.Start();
+        RequestDisplayRefresh();
+    }
+
+    private void CreateTray()
+    {
+        try
+        {
+            var menu = new System.Windows.Forms.ContextMenuStrip();
+            menu.Items.Add("Open OpenSPMouse", null, (_, _) => Dispatcher.BeginInvoke(ShowFromTray));
+            menu.Items.Add("Exit", null, (_, _) => Dispatcher.BeginInvoke(() => { _exitRequested = true; Close(); }));
+            _tray = new System.Windows.Forms.NotifyIcon
+            {
+                Icon = System.Drawing.SystemIcons.Application,
+                Text = "OpenSPMouse",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+            _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(ShowFromTray);
+        }
+        catch (Exception ex) { MessageStatus.Text = "Tray unavailable: " + ex.Message; }
+    }
+
+    private void ShowFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void Window_Activated(object sender, EventArgs e) => DeactivateForEditor();
+
+    private void DeactivateForEditor()
+    {
+        if (_activeExecutable is null && ActiveAppStatus.Text == "OpenSPMouse editor") return;
+        ReleasePressedButtons();
+        _integrations.SetActiveProcess(null);
+        _activeExecutable = null;
+        _activeProfile = _profiles.GlobalProfile;
+        ActiveAppStatus.Text = "OpenSPMouse editor";
+        IntegrationStatus.Text = _integrations.Status;
+        RequestDisplayRefresh();
+    }
+
+    private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        if (!_exitRequested && _tray is not null)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+        _foregroundTimer.Stop();
+        _displayTimer.Stop();
+        SaveCurrentEditor();
+        if (_dirty) SaveProfiles();
+        ReleasePressedButtons();
+        _input?.Dispose();
+        _display?.Dispose();
+        _tray?.Dispose();
+        _ = _integrations.DisposeAsync();
+    }
+
+    private void OpenDisplay()
+    {
+        if (_display is null) return;
+        try
+        {
+            bool connected = _display.TryOpen();
+            DisplayStatus.Text = connected ? "Connected" : "Unavailable";
+            if (connected) _ = ApplyBrightnessAsync();
+            if (!_display.IsConnected && _display.LastError is not null)
+                DisplayStatus.ToolTip = _display.LastError;
+        }
+        catch (Exception ex)
+        {
+            DisplayStatus.Text = "Unavailable";
+            DisplayStatus.ToolTip = ex.Message;
+        }
+    }
+
+    private void OnInputConnectionChanged(bool connected)
+    {
+        InputStatus.Text = connected ? "Connected" : "Waiting";
+        if (connected) return;
+        _integrations.UpdateMotion(MotionFrame.Zero);
+        ReleasePressedButtons();
+    }
+
+    private void ReleasePressedButtons()
+    {
+        foreach (var key in _forwardedButtons)
+            _integrations.ForwardButton(new ButtonEvent(key, false));
+        _forwardedButtons.Clear();
+        foreach (var modifier in _heldModifiers.Values) ShortcutSender.KeyUp(modifier);
+        _heldModifiers.Clear();
+        _pressedAt.Clear();
+        _pressedBindings.Clear();
+    }
+
+    private void OnMotion(MotionFrame motion)
+    {
+        _integrations.UpdateMotion(_activeProfile.Axes.Apply(motion));
+    }
+
+    private void OnButton(ButtonEvent edge)
+    {
+        if (edge.Down)
+        {
+            LastPressedText.Text = "Last pressed: " + edge.Key;
+            if (edge.Key is >= 1 and <= 64) ButtonKeyCombo.SelectedItem = edge.Key;
+        }
+        // Presses in the editor identify keys for mapping, without executing the
+        // mapping against the editor or the previously focused CAD application.
+        if (IsActive) return;
+        if (edge.Down)
+        {
+            if (_pressedAt.ContainsKey(edge.Key) || _forwardedButtons.Contains(edge.Key)) return;
+            var pressedBinding = _profiles.ResolveButton(_activeProfile, edge.Key);
+            if (pressedBinding is null)
+            {
+                _pressedAt[edge.Key] = DateTimeOffset.UtcNow;
+                _forwardedButtons.Add(edge.Key);
+                _integrations.ForwardButton(edge);
+                return;
+            }
+            _pressedBindings[edge.Key] = pressedBinding;
+            _pressedAt.TryAdd(edge.Key, DateTimeOffset.UtcNow);
+            var value = pressedBinding.ShortAction.Value.Trim();
+            if (pressedBinding.LongAction.Kind == ButtonActionKind.None &&
+                pressedBinding.ShortAction.Kind == ButtonActionKind.Shortcut &&
+                (value.Equals("Ctrl", StringComparison.OrdinalIgnoreCase) ||
+                 value.Equals("Shift", StringComparison.OrdinalIgnoreCase) ||
+                 value.Equals("Alt", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (ShortcutSender.KeyDown(value)) _heldModifiers[edge.Key] = value;
+            }
+            return;
+        }
+        if (_forwardedButtons.Remove(edge.Key))
+        {
+            _integrations.ForwardButton(edge);
+            if (_pressedAt.Remove(edge.Key, out var forwardedAt))
+                MessageStatus.Text = DateTimeOffset.UtcNow - forwardedAt >= TimeSpan.FromMilliseconds(500)
+                    ? $"Button {edge.Key} held" : $"Button {edge.Key} pressed";
+            return;
+        }
+        if (_heldModifiers.Remove(edge.Key, out var heldKey))
+        {
+            ShortcutSender.KeyUp(heldKey);
+            _pressedAt.Remove(edge.Key);
+            _pressedBindings.Remove(edge.Key);
+            return;
+        }
+        if (!_pressedAt.Remove(edge.Key, out var downAt)) return;
+        if (!_pressedBindings.Remove(edge.Key, out var binding)) return;
+        var held = DateTimeOffset.UtcNow - downAt >= TimeSpan.FromMilliseconds(500);
+        MessageStatus.Text = held ? $"Button {edge.Key} held" : $"Button {edge.Key} pressed";
+        var action = held && binding.LongAction.Kind != ButtonActionKind.None
+            ? binding.LongAction : binding.ShortAction;
+        _ = ExecuteActionAsync(action);
+    }
+
+    private async Task ExecuteActionAsync(ButtonAction action)
+    {
+        try
+        {
+            switch (action.Kind)
+            {
+                case ButtonActionKind.None: return;
+                case ButtonActionKind.Shortcut:
+                    MessageStatus.Text = ShortcutSender.Send(action.Value) ? "Shortcut sent" : "Invalid or blocked shortcut";
+                    break;
+                case ButtonActionKind.AppCommand:
+                    MessageStatus.Text = await _integrations.ExecuteAppCommandAsync(action.Value)
+                        ? "Application command sent" : "Application command unavailable";
+                    break;
+                case ButtonActionKind.MouseLeftClick:
+                case ButtonActionKind.MouseRightClick:
+                case ButtonActionKind.MouseMiddleClick:
+                case ButtonActionKind.WheelUp:
+                case ButtonActionKind.WheelDown:
+                    MessageStatus.Text = MouseSender.Send(action.Kind) ? "Mouse action sent" : "Mouse action unavailable";
+                    break;
+                case ButtonActionKind.ToggleTranslation:
+                    _activeProfile.Axes.TranslationEnabled = !_activeProfile.Axes.TranslationEnabled;
+                    break;
+                case ButtonActionKind.ToggleRotation:
+                    _activeProfile.Axes.RotationEnabled = !_activeProfile.Axes.RotationEnabled;
+                    break;
+                case ButtonActionKind.ToggleDominant:
+                    _activeProfile.Axes.DominantAxisOnly = !_activeProfile.Axes.DominantAxisOnly;
+                    break;
+            }
+            if (action.Kind is ButtonActionKind.ToggleTranslation or ButtonActionKind.ToggleRotation or ButtonActionKind.ToggleDominant)
+            {
+                _dirty = true;
+                if (_editingProfile == _activeProfile) LoadAxes(_activeProfile);
+                RequestDisplayRefresh();
+            }
+        }
+        catch (Exception ex) { MessageStatus.Text = ex.Message; }
+    }
+
+    private void ForegroundTimer_Tick(object? sender, EventArgs e)
+    {
+        if (++_reconnectTicks % 5 == 0 && _display is { IsConnected: false })
+        {
+            OpenDisplay();
+            if (_display?.IsConnected == true) RequestDisplayRefresh();
+        }
+        var hwnd = GetForegroundWindow();
+        if (hwnd == new WindowInteropHelper(this).Handle)
+        {
+            DeactivateForEditor();
+            return;
+        }
+        if (hwnd == IntPtr.Zero) return;
+        GetWindowThreadProcessId(hwnd, out uint processId);
+        if (processId == 0) return;
+        string executable;
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            try { executable = process.MainModule?.FileName ?? process.ProcessName + ".exe"; }
+            catch { executable = process.ProcessName + ".exe"; }
+        }
+        catch { return; }
+        if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase)) return;
+        ReleasePressedButtons();
+        _activeExecutable = executable;
+        _activeProfile = _profiles.ForExecutable(executable);
+        var fileName = System.IO.Path.GetFileName(executable);
+        ActiveAppStatus.Text = fileName + " → " + _activeProfile.Name;
+        _integrations.SetActiveProcess(fileName);
+        IntegrationStatus.Text = _integrations.Status;
+        RequestDisplayRefresh();
+    }
+
+    private void OnBezel(ushort mask)
+    {
+        var pressed = (ushort)(mask & ~_lastBezelMask);
+        _lastBezelMask = mask;
+        if (pressed != 0)
+        {
+            var names = new List<string>();
+            foreach (var (bit, name) in new (ushort Bit, string Name)[]
+            {
+                (0x01, "Settings"), (0x02, "Back"), (0x04, "Menu"), (0x08, "OK"),
+                (0x10, "Right"), (0x20, "Left"), (0x40, "Brightness −"),
+                (0x80, "Brightness +"), (0x200, "Light")
+            })
+                if ((pressed & bit) != 0) names.Add(name);
+            LastLcdKeyStatus.Text = names.Count == 0 ? $"Unknown 0x{pressed:X}" : string.Join(", ", names);
+        }
+        if ((pressed & 0x200) != 0)
+        {
+            if (_brightness != 0) { _savedBrightness = _brightness; _brightness = 0; }
+            else _brightness = _savedBrightness;
+            _ = ApplyBrightnessAsync();
+        }
+        if ((pressed & 0x40) != 0) { _brightness = (byte)Math.Max(0, _brightness - 10); _ = ApplyBrightnessAsync(); }
+        if ((pressed & 0x80) != 0) { _brightness = (byte)Math.Min(100, _brightness + 10); _ = ApplyBrightnessAsync(); }
+        if ((pressed & (0x01 | 0x04)) != 0) ShowFromTray(); // Settings or Menu
+        if ((pressed & (0x02 | 0x08)) != 0) RequestDisplayRefresh(); // Back or OK
+    }
+
+    private void ProfileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingEditor) return;
+        SaveCurrentEditor();
+        _editingProfile = ProfileList.SelectedItem as ProfileDefinition;
+        if (_editingProfile is null) return;
+        _loadingEditor = true;
+        SelectedProfileName.Text = _editingProfile.Name;
+        SelectedExecutable.Text = _editingProfile.IsGlobal ? "Default for all applications" : _editingProfile.Executable;
+        LoadAxes(_editingProfile);
+        LoadButton(_editingProfile, _editingButtonKey);
+        _loadingEditor = false;
+        RequestDisplayRefresh();
+    }
+
+    private void LoadAxes(ProfileDefinition profile)
+    {
+        _loadingEditor = true;
+        DeadZoneSlider.Value = profile.Axes.DeadZone;
+        DeadZoneValue.Text = profile.Axes.DeadZone.ToString("F2");
+        TranslationEnabledCheck.IsChecked = profile.Axes.TranslationEnabled;
+        RotationEnabledCheck.IsChecked = profile.Axes.RotationEnabled;
+        DominantAxisCheck.IsChecked = profile.Axes.DominantAxisOnly;
+        AxisList.ItemsSource = new[]
+        {
+            new AxisRow("Pan left/right", profile.Axes.Tx),
+            new AxisRow("Pan up/down", profile.Axes.Ty),
+            new AxisRow("Zoom", profile.Axes.Tz),
+            new AxisRow("Tilt", profile.Axes.Rx),
+            new AxisRow("Roll", profile.Axes.Ry),
+            new AxisRow("Spin", profile.Axes.Rz)
+        };
+        _loadingEditor = false;
+    }
+
+    private void AxisChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingEditor || _editingProfile is null) return;
+        _editingProfile.Axes.DeadZone = DeadZoneSlider.Value;
+        _editingProfile.Axes.TranslationEnabled = TranslationEnabledCheck.IsChecked == true;
+        _editingProfile.Axes.RotationEnabled = RotationEnabledCheck.IsChecked == true;
+        _editingProfile.Axes.DominantAxisOnly = DominantAxisCheck.IsChecked == true;
+        DeadZoneValue.Text = DeadZoneSlider.Value.ToString("F2");
+        _dirty = true;
+        RequestDisplayRefresh();
+    }
+
+    private void ButtonKeyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingEditor || _editingProfile is null || ButtonKeyCombo.SelectedItem is not int key) return;
+        _editingButtonKey = key;
+        LoadButton(_editingProfile, key);
+    }
+
+    private void LoadButton(ProfileDefinition profile, int key)
+    {
+        _loadingEditor = true;
+        var local = profile.Buttons.FirstOrDefault(item => item.Key == key);
+        var b = _profiles.ResolveButton(profile, key) ?? new ButtonBinding { Key = key };
+        BindingSourceText.Text = profile.IsGlobal ? "Global mapping" :
+            local is null ? "Using global mapping; edit a field to override this key." : "Application override";
+        ShortLabelBox.Text = b.ShortLabel;
+        LongLabelBox.Text = b.LongLabel;
+        ShortIconBox.Text = b.ShortIconPath ?? "";
+        LongIconBox.Text = b.LongIconPath ?? "";
+        ShortKindCombo.SelectedItem = b.ShortAction.Kind;
+        LongKindCombo.SelectedItem = b.LongAction.Kind;
+        ShortValueBox.Text = b.ShortAction.Value;
+        LongValueBox.Text = b.LongAction.Value;
+        _loadingEditor = false;
+    }
+
+    private void ButtonEditor_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingEditor || _editingProfile is null) return;
+        SaveButton(_editingProfile, _editingButtonKey);
+        RequestDisplayRefresh();
+    }
+
+    private void SaveButton(ProfileDefinition profile, int key)
+    {
+        if (_loadingEditor) return;
+        var b = profile.GetOrCreateButton(key);
+        b.ShortLabel = ShortLabelBox.Text.Trim();
+        b.LongLabel = LongLabelBox.Text.Trim();
+        b.ShortIconPath = EmptyToNull(ShortIconBox.Text);
+        b.LongIconPath = EmptyToNull(LongIconBox.Text);
+        b.ShortAction = new ButtonAction { Kind = ShortKindCombo.SelectedItem is ButtonActionKind sk ? sk : ButtonActionKind.None, Value = ShortValueBox.Text.Trim() };
+        b.LongAction = new ButtonAction { Kind = LongKindCombo.SelectedItem is ButtonActionKind lk ? lk : ButtonActionKind.None, Value = LongValueBox.Text.Trim() };
+        BindingSourceText.Text = profile.IsGlobal ? "Global mapping" : "Application override";
+        _dirty = true;
+    }
+
+    private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private void SaveCurrentEditor()
+    {
+        if (_editingProfile is null || _loadingEditor) return;
+        AxisChanged(this, new RoutedEventArgs());
+    }
+
+    private void ResetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editingProfile is null || _editingProfile.IsGlobal) return;
+        var local = _editingProfile.Buttons.FirstOrDefault(b => b.Key == _editingButtonKey);
+        if (local is null) return;
+        _editingProfile.Buttons.Remove(local);
+        LoadButton(_editingProfile, _editingButtonKey);
+        _dirty = true;
+        RequestDisplayRefresh();
+    }
+
+    private void AddProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Filter = "Applications (*.exe)|*.exe", Title = "Select an application" };
+        if (picker.ShowDialog(this) != true) return;
+        SaveCurrentEditor();
+        var executableName = System.IO.Path.GetFileName(picker.FileName);
+        var existing = _profiles.Profiles.FirstOrDefault(p => string.Equals(p.Executable, executableName, StringComparison.OrdinalIgnoreCase));
+        var profile = existing ?? new ProfileDefinition { Name = System.IO.Path.GetFileNameWithoutExtension(executableName), Executable = executableName };
+        if (existing is null) _profiles.Profiles.Add(profile);
+        ProfileList.Items.Refresh();
+        ProfileList.SelectedItem = profile;
+        ReevaluateActiveProfile();
+        _dirty = true;
+    }
+
+    private void RemoveProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfileList.SelectedItem is not ProfileDefinition profile || profile.IsGlobal) return;
+        if (System.Windows.MessageBox.Show(this, $"Remove profile '{profile.Name}'?", "Remove profile",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _profiles.Profiles.Remove(profile);
+        ProfileList.Items.Refresh();
+        ProfileList.SelectedItem = _profiles.GlobalProfile;
+        ReevaluateActiveProfile();
+        _dirty = true;
+    }
+
+    private void ImportProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Filter = "3DxWare profile (*.xml)|*.xml", Title = "Import a 3DxWare profile" };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            var preview = ProfileImportService.Preview(picker.FileName);
+            var lines = new StringBuilder();
+            lines.AppendLine($"Application: {preview.Profile.Name} ({preview.Profile.Executable})");
+            lines.AppendLine($"Recognized actions: {preview.ImportedActions}");
+            lines.AppendLine();
+            foreach (var b in preview.Profile.Buttons)
+                lines.AppendLine($"Button {b.Key}: {b.ShortLabel} [{b.ShortAction.Kind}] | hold: {b.LongLabel} [{b.LongAction.Kind}]");
+            if (preview.Warnings.Count > 0)
+            {
+                lines.AppendLine().AppendLine("Needs review:");
+                foreach (var warning in preview.Warnings) lines.AppendLine("• " + warning);
+            }
+            lines.AppendLine().AppendLine("Original XML and embedded vendor images will not be changed or copied.");
+            if (!ShowImportPreview(lines.ToString())) return;
+            SaveCurrentEditor();
+            var match = _profiles.Profiles.FirstOrDefault(p => !p.IsGlobal &&
+                string.Equals(p.Executable, preview.Profile.Executable, StringComparison.OrdinalIgnoreCase));
+            if (match is not null) _profiles.Profiles.Remove(match);
+            _profiles.Profiles.Add(preview.Profile);
+            ProfileList.Items.Refresh();
+            ProfileList.SelectedItem = preview.Profile;
+            ReevaluateActiveProfile();
+            _dirty = true;
+            MessageStatus.Text = "Profile imported; review unsupported actions and save.";
+        }
+        catch (Exception ex) { System.Windows.MessageBox.Show(this, ex.Message, "Import failed", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    private bool ShowImportPreview(string text)
+    {
+        var dialog = new Window { Owner = this, Title = "Review imported mappings", Width = 700, Height = 520,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var root = new DockPanel { Margin = new Thickness(12) };
+        var buttons = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        var accept = new Button { Content = "Import mappings", IsDefault = true };
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        accept.Click += (_, _) => dialog.DialogResult = true;
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        buttons.Children.Add(cancel); buttons.Children.Add(accept);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(new TextBox { Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 10) });
+        dialog.Content = root;
+        return dialog.ShowDialog() == true;
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e) { SaveCurrentEditor(); SaveProfiles(); }
+
+    private void ReevaluateActiveProfile()
+    {
+        _activeProfile = _profiles.ForExecutable(_activeExecutable);
+        RequestDisplayRefresh();
+    }
+
+    private void SaveProfiles()
+    {
+        try { _store.Save(_profiles); _dirty = false; MessageStatus.Text = "Profiles saved"; }
+        catch (Exception ex) { MessageStatus.Text = "Save failed: " + ex.Message; }
+    }
+
+    private void ShortIcon_Click(object sender, RoutedEventArgs e) => ChooseIcon(ShortIconBox);
+    private void LongIcon_Click(object sender, RoutedEventArgs e) => ChooseIcon(LongIconBox);
+    private void ChooseIcon(TextBox destination)
+    {
+        var picker = new OpenFileDialog { Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp", Title = "Choose a button icon" };
+        if (picker.ShowDialog(this) == true) destination.Text = picker.FileName;
+    }
+
+    private void RequestDisplayRefresh()
+    {
+        _displayTimer.Stop();
+        _displayTimer.Start();
+    }
+
+    private async void DisplayTimer_Tick(object? sender, EventArgs e)
+    {
+        _displayTimer.Stop();
+        await RefreshDisplayAsync();
+    }
+
+    private async Task RefreshDisplayAsync()
+    {
+        try
+        {
+            var preview = LcdPreviewRenderer.Render(_editingProfile ?? _activeProfile, _profiles.GlobalProfile);
+            LcdPreviewImage.Source = preview.Preview;
+            if (_display?.IsConnected != true) return;
+            var active = _editingProfile == _activeProfile ? preview : LcdPreviewRenderer.Render(_activeProfile, _profiles.GlobalProfile);
+            await _display.WriteFrameAsync(active.Rgb565);
+            DisplayStatus.Text = "Connected";
+        }
+        catch (Exception ex)
+        {
+            DisplayStatus.Text = "Unavailable";
+            DisplayStatus.ToolTip = ex.Message;
+        }
+    }
+
+    private async void RefreshDisplay_Click(object sender, RoutedEventArgs e) => await RefreshDisplayAsync();
+    private async void BrightnessDown_Click(object sender, RoutedEventArgs e)
+    {
+        _brightness = (byte)Math.Max(0, _brightness - 10);
+        await ApplyBrightnessAsync();
+    }
+    private async void BrightnessUp_Click(object sender, RoutedEventArgs e)
+    {
+        _brightness = (byte)Math.Min(100, _brightness + 10);
+        await ApplyBrightnessAsync();
+    }
+    private async Task ApplyBrightnessAsync()
+    {
+        if (_display?.IsConnected != true) return;
+        try { await _display.SetBrightnessAsync(_brightness); }
+        catch (Exception ex) { MessageStatus.Text = ex.Message; }
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+
+    private sealed record AxisRow(string Name, AxisControl Control);
 }

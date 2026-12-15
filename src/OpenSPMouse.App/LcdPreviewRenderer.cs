@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using OpenSPMouse.Core.Profiles;
+using Color = System.Windows.Media.Color;
+using Brushes = System.Windows.Media.Brushes;
+using Pen = System.Windows.Media.Pen;
+using FlowDirection = System.Windows.FlowDirection;
+using Point = System.Windows.Point;
+
+namespace OpenSPMouse.App;
+
+internal static class LcdPreviewRenderer
+{
+    public static (BitmapSource Preview, byte[] Rgb565) Render(ProfileDefinition profile, ProfileDefinition? globalFallback = null)
+    {
+        const int width = 320, height = 240;
+        var canvas = new DrawingVisual();
+        using (var dc = canvas.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(11, 21, 34)), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(30, 56, 81)), null, new Rect(0, 0, width, 30));
+            Text(dc, profile.Name, 11, 7, 15, Brushes.White, 205);
+            Text(dc, $"T:{(profile.Axes.TranslationEnabled ? "on" : "off")} R:{(profile.Axes.RotationEnabled ? "on" : "off")}",
+                220, 10, 9, new SolidColorBrush(Color.FromRgb(167, 224, 255)), 95);
+            for (var i = 0; i < 5; i++)
+            {
+                var key = i + 13;
+                var binding = profile.Buttons.FirstOrDefault(b => b.Key == key) ??
+                    (profile.IsGlobal ? null : globalFallback?.Buttons.FirstOrDefault(b => b.Key == key));
+                var top = 34 + i * 40;
+                dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(21, 39, 57)),
+                    new Pen(new SolidColorBrush(Color.FromRgb(54, 80, 104)), 1),
+                    new Rect(5, top, 310, 36), 4, 4);
+                Text(dc, (i + 1).ToString(CultureInfo.InvariantCulture), 11, top + 8, 14,
+                    new SolidColorBrush(Color.FromRgb(111, 205, 254)), 20);
+                var x = 31;
+                if (DrawIcon(dc, binding?.ShortIconPath, 32, top + 4, 28)) x = 68;
+                Text(dc, Shorten(binding?.ShortLabel, "Unassigned"), x, top + 4, 13, Brushes.White, 303 - x);
+                var hasLongIcon = DrawIcon(dc, binding?.LongIconPath, 286, top + 20, 12);
+                Text(dc, "Hold: " + Shorten(binding?.LongLabel, "—"), x, top + 21, 9,
+                    new SolidColorBrush(Color.FromRgb(153, 180, 205)), (hasLongIcon ? 280 : 303) - x);
+            }
+        }
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(canvas);
+        bitmap.Freeze();
+        var stride = width * 4;
+        var bgra = new byte[stride * height];
+        bitmap.CopyPixels(bgra, stride, 0);
+        var rgb565 = new byte[width * height * 2];
+        for (var i = 0; i < width * height; i++)
+        {
+            var b = bgra[i * 4];
+            var g = bgra[i * 4 + 1];
+            var r = bgra[i * 4 + 2];
+            ushort packed = (ushort)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
+            rgb565[i * 2] = (byte)packed;
+            rgb565[i * 2 + 1] = (byte)(packed >> 8);
+        }
+        return (bitmap, rgb565);
+    }
+
+    private static bool DrawIcon(DrawingContext dc, string? path, int x, int y, int size)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = size * 2;
+            image.UriSource = new Uri(Path.GetFullPath(path));
+            image.EndInit();
+            image.Freeze();
+            dc.DrawImage(image, new Rect(x, y, size, size));
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private static string Shorten(string? value, string fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback : value.Length > 35 ? value[..32] + "…" : value;
+
+    private static void Text(DrawingContext dc, string text, double x, double y, double size, System.Windows.Media.Brush brush, double maxWidth)
+    {
+        var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface("Segoe UI"), size, brush, 1) { MaxTextWidth = maxWidth, Trimming = TextTrimming.CharacterEllipsis };
+        dc.DrawText(formatted, new Point(x, y));
+    }
+}

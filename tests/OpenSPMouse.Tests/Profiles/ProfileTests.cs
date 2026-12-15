@@ -1,0 +1,103 @@
+using OpenSPMouse.Core;
+using OpenSPMouse.Core.Profiles;
+
+namespace OpenSPMouse.Tests.Profiles;
+
+public sealed class ProfileTests
+{
+    [Fact]
+    public void AxisConfigurationAppliesDeadZoneInversionAndDominantMode()
+    {
+        var axes = new AxisConfiguration { DeadZone = 0.1, DominantAxisOnly = true };
+        axes.Tx.Inverted = true;
+        var output = axes.Apply(new MotionFrame(0.8, 0.4, 0, 0.2, 0, 0));
+        Assert.True(output.Tx < -0.7);
+        Assert.Equal(0, output.Ty);
+        Assert.Equal(0, output.Rx);
+    }
+
+    [Fact]
+    public void StoreRoundTripsAndSelectsExecutableProfile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-test-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var store = new ProfileStore(path);
+            var document = new ProfileDocument();
+            document.Profiles.Add(new ProfileDefinition { Name = "Fusion", Executable = "Fusion360.exe" });
+            document.Profiles[1].GetOrCreateButton(13).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = "Extrude" };
+            store.Save(document);
+
+            var loaded = store.Load();
+            Assert.Equal("Fusion", loaded.ForExecutable(@"C:\Program Files\Autodesk\Fusion360.exe").Name);
+            Assert.Equal(ButtonActionKind.AppCommand, loaded.Profiles[1].Buttons[0].ShortAction.Kind);
+            Assert.True(loaded.ForExecutable("unknown.exe").IsGlobal);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ApplicationInheritsDefaultPhysicalKeysUntilItOverridesOne()
+    {
+        var document = new ProfileDocument();
+        var application = new ProfileDefinition { Name = "CAD", Executable = "cad.exe" };
+        document.Profiles.Add(application);
+        Assert.Equal("fit", document.ResolveButton(application, 2)?.ShortAction.Value);
+        Assert.Equal(ButtonActionKind.Shortcut, document.ResolveButton(application, 26)?.ShortAction.Kind);
+        Assert.Null(document.ResolveButton(application, 13));
+
+        application.GetOrCreateButton(2).ShortAction =
+            new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "F" };
+        Assert.Equal("F", document.ResolveButton(application, 2)?.ShortAction.Value);
+        Assert.Equal("fit", document.ResolveButton(document.GlobalProfile, 2)?.ShortAction.Value);
+    }
+
+    [Fact]
+    public void XmlPreviewImportsUserMappingWithoutEmbeddedArtwork()
+    {
+        const string xml = """
+            <AppCfg><AppInfo><Signature><Name>Fusion</Name><ExecutableName>Fusion360.exe</ExecutableName></Signature></AppInfo>
+              <Devices><Device><Button><Input><ActionID>HIDButton_13</ActionID></Input><Output><ActionID>AppCommand_Extrude</ActionID></Output></Button>
+              <Button><Input><ActionID>HIDButton_18</ActionID></Input><Output><ActionID>AppCommand_Fit</ActionID></Output></Button></Device></Devices>
+              <ButtonActions><ButtonAction Type="AppCommand"><ID>AppCommand_Extrude</ID><AppCmdID>Extrude</AppCmdID><Name>Extrude</Name><Image><Data>vendor-artwork</Data></Image></ButtonAction>
+              <ButtonAction Type="AppCommand"><ID>AppCommand_Fit</ID><AppCmdID>Fit</AppCmdID><Name>Fit view</Name></ButtonAction></ButtonActions>
+            </AppCfg>
+            """;
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-import-test-" + Guid.NewGuid() + ".xml");
+        try
+        {
+            File.WriteAllText(path, xml);
+            var preview = ProfileImportService.Preview(path);
+            var binding = Assert.Single(preview.Profile.Buttons);
+            Assert.Equal(13, binding.Key);
+            Assert.Equal("Extrude", binding.ShortLabel);
+            Assert.Equal("Fit view", binding.LongLabel);
+            Assert.Equal(ButtonActionKind.None, binding.ShortAction.Kind);
+            Assert.Equal("fit", binding.LongAction.Value);
+            Assert.Null(binding.ShortIconPath);
+            Assert.Equal(1, preview.ImportedActions);
+            Assert.Contains(preview.Warnings, w => w.Contains("Extrude", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(xml, File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void XmlPreviewFlagsUnknownActionsForManualMapping()
+    {
+        const string xml = """
+            <AppCfg><AppInfo><Signature><Name>Other</Name><ExecutableName>other.exe</ExecutableName></Signature></AppInfo>
+            <Button><Input><ActionID>HIDButton_1</ActionID></Input><Output><ActionID>Vendor_Unknown</ActionID></Output></Button></AppCfg>
+            """;
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-import-test-" + Guid.NewGuid() + ".xml");
+        try
+        {
+            File.WriteAllText(path, xml);
+            var preview = ProfileImportService.Preview(path);
+            Assert.Equal(ButtonActionKind.None, preview.Profile.Buttons[0].ShortAction.Kind);
+            Assert.Contains(preview.Warnings, w => w.Contains("manual remapping", StringComparison.OrdinalIgnoreCase));
+        }
+        finally { File.Delete(path); }
+    }
+}

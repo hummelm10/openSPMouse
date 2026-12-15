@@ -1,12 +1,117 @@
-﻿<Window x:Class="OpenSPMouse.App.MainWindow"
+<Window x:Class="OpenSPMouse.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:OpenSPMouse.App"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-
-    </Grid>
+        Title="OpenSPMouse" Width="1100" Height="740" MinWidth="900" MinHeight="620"
+        Background="#F4F6FA" Loaded="Window_Loaded" Activated="Window_Activated" Closing="Window_Closing">
+    <Window.Resources>
+        <Style TargetType="Button"><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="10,6"/></Style>
+        <Style TargetType="TextBox"><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="5"/></Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#15253D" Padding="20,13">
+            <StackPanel><TextBlock Text="OpenSPMouse" FontSize="24" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Text="SpacePilot Pro device and application profiles" Foreground="#C4D4E8" FontSize="12"/></StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="#E8EEF5" Padding="12,7">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Input:" FontWeight="Bold"/><TextBlock x:Name="InputStatus" Text="Starting" Margin="4,0,18,0"/>
+                    <TextBlock Text="LCD:" FontWeight="Bold"/><TextBlock x:Name="DisplayStatus" Text="Checking" Margin="4,0,18,0"/>
+                    <TextBlock Text="Application:" FontWeight="Bold"/><TextBlock x:Name="ActiveAppStatus" Text="Global" Margin="4,0,18,0"/>
+                    <TextBlock Text="Integration:" FontWeight="Bold"/><TextBlock x:Name="IntegrationStatus" Text="Checking" Margin="4,0,18,0"/>
+                    <TextBlock x:Name="MessageStatus" Text="Ready" Foreground="#32577E"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                    <TextBlock Text="Last LCD key:" FontWeight="Bold"/>
+                    <TextBlock x:Name="LastLcdKeyStatus" Text="None yet" Margin="4,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Grid Margin="12"><Grid.ColumnDefinitions><ColumnDefinition Width="255"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="White" BorderBrush="#D6DEE8" BorderThickness="1" CornerRadius="7" Padding="12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <Button Content="Add application…" Click="AddProfile_Click"/>
+                        <Button Content="Import 3DxWare XML…" Click="ImportProfile_Click"/>
+                        <Button Content="Remove selected" Click="RemoveProfile_Click"/>
+                        <Separator Margin="4,9"/><Button Content="Save profiles" FontWeight="SemiBold" Click="Save_Click"/>
+                    </StackPanel>
+                    <StackPanel><TextBlock Text="PROFILES" FontWeight="Bold" Foreground="#385371" Margin="4,2,0,8"/>
+                        <ListBox x:Name="ProfileList" DisplayMemberPath="Name" SelectionChanged="ProfileList_SelectionChanged"
+                                 MinHeight="250" BorderThickness="0"/>
+                        <TextBlock Text="Profiles switch with the foreground application." TextWrapping="Wrap"
+                                   Foreground="#66788B" FontSize="11" Margin="5,10,5,0"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Background="White" BorderBrush="#D6DEE8" BorderThickness="1" CornerRadius="7" Padding="12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="6,0,6,9">
+                        <TextBlock x:Name="SelectedProfileName" Text="Global" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="SelectedExecutable" Text="Default for all applications" Foreground="#60758B" FontSize="11"/>
+                    </StackPanel>
+                    <TabControl>
+                        <TabItem Header="Motion" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
+                            <TextBlock Text="Six-axis motion" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
+                            <TextBlock Text="Adjust each axis for this application." Foreground="#61758A" Margin="0,0,0,14"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <TextBlock Text="Dead zone" Width="110"/>
+                                <Slider x:Name="DeadZoneSlider" Minimum="0" Maximum="0.35" Width="260" ValueChanged="AxisChanged"/>
+                                <TextBlock x:Name="DeadZoneValue" Width="45" Margin="8,0,0,0"/></StackPanel>
+                            <CheckBox x:Name="TranslationEnabledCheck" Content="Enable pan and zoom" Checked="AxisChanged" Unchecked="AxisChanged"/>
+                            <CheckBox x:Name="RotationEnabledCheck" Content="Enable rotation" Checked="AxisChanged" Unchecked="AxisChanged"/>
+                            <CheckBox x:Name="DominantAxisCheck" Content="Dominant axis only" Checked="AxisChanged" Unchecked="AxisChanged"/>
+                            <Separator Margin="0,14"/>
+                            <ItemsControl x:Name="AxisList"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="43">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="290"/><ColumnDefinition Width="60"/><ColumnDefinition Width="80"/><ColumnDefinition Width="75"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="3" Value="{Binding Control.Sensitivity, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ValueChanged="AxisChanged" Margin="4,0,12,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Control.Sensitivity, StringFormat=F2}" VerticalAlignment="Center"/>
+                                <CheckBox Grid.Column="3" Content="Invert" IsChecked="{Binding Control.Inverted, Mode=TwoWay}" Checked="AxisChanged" Unchecked="AxisChanged"/>
+                                <CheckBox Grid.Column="4" Content="On" IsChecked="{Binding Control.Enabled, Mode=TwoWay}" Checked="AxisChanged" Unchecked="AxisChanged"/>
+                            </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        </StackPanel></ScrollViewer></TabItem>
+                        <TabItem Header="Buttons" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
+                            <TextBlock Text="Button mappings" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
+                            <TextBlock Text="Press a button to select it. Function keys 13–17 have separate held actions." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Text="Physical button" Width="110" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="ButtonKeyCombo" Width="115" SelectionChanged="ButtonKeyCombo_SelectionChanged"/>
+                                <TextBlock x:Name="LastPressedText" Text="Press a button to identify it" Foreground="#61758A" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                                <TextBlock x:Name="BindingSourceText" Foreground="#61758A" VerticalAlignment="Center"/>
+                                <Button Content="Use global mapping" Click="ResetButton_Click" Margin="12,0,0,0"/>
+                            </StackPanel>
+                            <GroupBox Header="Short press" Margin="0,0,0,12" Padding="9"><Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <TextBlock Text="Display label"/><TextBox x:Name="ShortLabelBox" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="1" Text="Action"/><ComboBox x:Name="ShortKindCombo" Grid.Row="1" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
+                                <TextBox x:Name="ShortValueBox" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut or app command ID" TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="2" Text="Icon image"/><TextBox x:Name="ShortIconBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed"/>
+                                <Button Grid.Row="2" Grid.Column="3" Content="Browse…" Click="ShortIcon_Click"/>
+                            </Grid></GroupBox>
+                            <GroupBox Header="Press and hold" Padding="9"><Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <TextBlock Text="Display label"/><TextBox x:Name="LongLabelBox" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="1" Text="Action"/><ComboBox x:Name="LongKindCombo" Grid.Row="1" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
+                                <TextBox x:Name="LongValueBox" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut or app command ID" TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="2" Text="Icon image"/><TextBox x:Name="LongIconBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed"/>
+                                <Button Grid.Row="2" Grid.Column="3" Content="Browse…" Click="LongIcon_Click"/>
+                            </Grid></GroupBox>
+                            <TextBlock Text="Shortcut example: Ctrl+Shift+Z. App commands need a supported integration." Foreground="#61758A" FontSize="11" Margin="0,12,0,0"/>
+                        </StackPanel></ScrollViewer></TabItem>
+                        <TabItem Header="LCD preview" Padding="12,7"><StackPanel Margin="12">
+                            <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
+                            <TextBlock Text="Shows one page with the active application and five function keys with held actions. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <Border Background="Black" Width="640" Height="480" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">
+                                <Image x:Name="LcdPreviewImage" Stretch="Fill" Width="640" Height="480"/></Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
+                                <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/></StackPanel>
+                        </StackPanel></TabItem>
+                    </TabControl>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
 </Window>

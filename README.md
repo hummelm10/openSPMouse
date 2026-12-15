@@ -1,13 +1,35 @@
 # OpenSPMouse
 
-An independent Windows companion for the 3Dconnexion SpacePilot Pro (USB `046D:C629`). The project is under active development and targets Windows 10 and 11 x64.
+OpenSPMouse is an independently developed Windows companion for the SpacePilot Pro (USB `046D:C629`). It targets Windows 10 and 11 x64 and uses Windows HID for six-axis and button input. Its LCD transport uses WinUSB on the device's separate `MI_00` interface; no custom kernel driver is required.
 
-The core uses Windows HID for six-axis and button input and WinUSB for the display interface. It does not include 3Dconnexion or Logitech software, firmware, artwork, or SDK code.
+The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 function-key display preview with user-selected images. It has native navigation bridges for SolidCraft and MitCad. The personal Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
 
-The Fusion adapter is maintained in a separate private repository and is excluded from this repository's history. Personal builds can combine the two checkouts.
+## Build and run
 
-See `docs/` for setup and protocol notes as they are implemented.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), then run:
+
+```powershell
+dotnet test OpenSPMouse.slnx -c Release
+dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
+```
+
+HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the guided WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
+
+Profiles are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned schema. The XML importer reads the file you select, shows converted labels and supported actions, and flags actions requiring manual mapping. It does not modify the source XML or copy vendor artwork.
+
+## Application navigation
+
+| Application | Local connection | Setup |
+| --- | --- | --- |
+| SolidCraft | Device-app TCP bridge on `127.0.0.1:8765` | Enable **Navigate with a device app** in SolidCraft. |
+| MitCad | `mitcad-cli.exe mcp --connect` | Keep the MitCad GUI running and disable its physical 3D mouse input so `ui_navigate` remains in control. If the CLI is not on `PATH` or in a standard installation folder, set `OPENSPMOUSE_MITCAD_CLI` to its full path. |
+| Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private personal release. |
+| Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
+
+The [architecture](docs/architecture.md) and [hardware notes](docs/hardware-protocol.md) document the independent implementation and current verification status.
+
+For duplicate-free navigation, stop 3DxWare's direct application integration while OpenSPMouse is running. The desktop app also prevents a second OpenSPMouse instance from starting in the same Windows session.
 
 ## License
 
-GPL-3.0-only. See [LICENSE](LICENSE).
+GPL-3.0-only. See [LICENSE](LICENSE). This repository includes no 3Dconnexion, Logitech, or Autodesk software, firmware, artwork, or SDK code.
