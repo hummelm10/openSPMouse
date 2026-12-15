@@ -57,7 +57,8 @@
                     <TabControl>
                         <TabItem Header="Motion" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Six-axis motion" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="Adjust each axis for this application." Foreground="#61758A" Margin="0,0,0,14"/>
+                            <TextBlock Text="Cap push/pull (Y) controls zoom; cap lift/press (Z) controls vertical pan. Invert the matching row."
+                                       Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,14"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                 <TextBlock Text="Dead zone" Width="110"/>
                                 <Slider x:Name="DeadZoneSlider" Minimum="0" Maximum="0.35" Width="260" ValueChanged="AxisChanged"/>

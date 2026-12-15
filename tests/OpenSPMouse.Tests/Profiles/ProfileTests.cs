@@ -17,6 +17,16 @@ public sealed class ProfileTests
     }
 
     [Fact]
+    public void InvertingCapYReversesZoomWithoutChangingVerticalPan()
+    {
+        var axes = new AxisConfiguration { DeadZone = 0 };
+        axes.Ty.Inverted = true;
+        var output = axes.Apply(new MotionFrame(0, 0.6, 0.3, 0, 0, 0));
+        Assert.Equal(-0.6, output.Ty, 6);
+        Assert.Equal(0.3, output.Tz, 6);
+    }
+
+    [Fact]
     public void StoreRoundTripsAndSelectsExecutableProfile()
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-test-" + Guid.NewGuid() + ".json");

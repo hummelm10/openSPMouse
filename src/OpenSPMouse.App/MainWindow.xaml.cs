@@ -429,11 +429,12 @@ public partial class MainWindow : Window
         TranslationEnabledCheck.IsChecked = profile.Axes.TranslationEnabled;
         RotationEnabledCheck.IsChecked = profile.Axes.RotationEnabled;
         DominantAxisCheck.IsChecked = profile.Axes.DominantAxisOnly;
+        // The cap's Y translation controls zoom; Z controls vertical pan in all three adapters.
         AxisList.ItemsSource = new[]
         {
             new AxisRow("Pan left/right", profile.Axes.Tx),
-            new AxisRow("Pan up/down", profile.Axes.Ty),
-            new AxisRow("Zoom", profile.Axes.Tz),
+            new AxisRow("Zoom (Y)", profile.Axes.Ty),
+            new AxisRow("Pan up/down (Z)", profile.Axes.Tz),
             new AxisRow("Tilt", profile.Axes.Rx),
             new AxisRow("Roll", profile.Axes.Ry),
             new AxisRow("Spin", profile.Axes.Rz)
