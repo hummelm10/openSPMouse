@@ -17,10 +17,10 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 
 **Finish in this pass:**
 
-1. **Implemented; remaining tabs need live command checks:** seed editable tool pages for all 16 detected Design tabs. The Solid tab begins with Create Sketch, Extrude, Revolve, Fillet, and Hole on taps. Held numbered-key actions are empty and editable. Bundled icons are original, and schema migration keeps user mappings and images.
+1. **Implemented; remaining tabs need live command checks:** seed editable tap and hold tool pages for all 16 detected Design tabs. The Solid tab begins with Create Sketch, Extrude, Revolve, Fillet, and Hole on taps and Press Pull, Sweep, Loft, Chamfer, and Shell on holds. Bundled icons are original, and schema migration keeps user mappings and images. Nine tabs were hidden during the toolbar capture, so their commands need a context and license check before they count as live verified.
 2. **Implemented and live verified:** detect an active sketch through Fusion's [active edit object](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/core_Application_activeEditObject.htm). Switch F1–F5 to Line, Rectangle, Circle, Dimension, and Project using [Autodesk's documented shortcuts](https://help.autodesk.com/cloudhelp/ENU/Fusion-GetStarted/files/GUID-F0491540-0324-470A-B651-2238D0EFAC30.htm), with original default icons. Restore the design page when sketch editing ends; expose both pages in the mapping GUI and LCD preview.
 3. **Implemented and live verified:** all numbered Design view actions were verified before replacement by tool pages. Their smooth camera behavior remains on the dedicated base keys. The physical clockwise and counterclockwise 90° roll keys (HID 9 and 10) each moved the Fusion view smoothly once, with Fusion responsive afterward.
-4. **Editor preview live verified; remaining endurance checks pending:** the selected app/context page appears on the physical LCD while editing and refreshes automatically; foreground routing resumes on return to Fusion. Test startup, entering and leaving a sketch repeatedly, all axes, reconnects, and sustained navigation with the legacy integration absent. Verify installed private add-in and bundle hashes against their source commits.
+4. **Editor preview and restart live verified; remaining endurance checks pending:** the selected app/context page appears on the physical LCD while editing and refreshes automatically; foreground routing resumes on return to Fusion. After saving and restarting, the current page, 100% brightness, and smooth motion returned. Repeat sketch entry/exit, device and bridge reconnects, and sustained navigation with the legacy integration absent. Verify the installed private add-in and personal bundle hashes against their source commits.
 5. **Implemented; wider live checks pending:** all five numbered keys have held defaults and smaller original icons on every stock Fusion page, including Sketch. The Solid page's Press Pull, Sweep, Loft, Chamfer, and Shell holds each started once with Fusion responsive; all five smaller icons appeared on the physical LCD. Sketch holds for 3-Point Arc and Trim and Surface holds for Ruled and Offset also started once, with their context pages visible. Camera views stay on the dedicated base keys. Schema 7 upgraded exact stock bindings, and schema 8 corrected the Direct Mesh Editing F1 hold to Measure; both preserve customized or removed mappings. Generic Global holds are Undo, Redo, Copy, Paste, and Cut; MitCad and SolidCraft inherit those until their own application passes.
 
 **Exit:** the user confirms the design and sketch pages on the physical LCD, the matching commands in Fusion, and stable viewport behavior.
@@ -31,9 +31,10 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 
 **After Fusion exits its gate:**
 
-1. Seed the MitCad profile and editable F1–F5 page. Define the default view and long-hold actions, then verify their actual MitCad command IDs.
-2. Keep the explicit Native/MCP choice. Make the chosen mode and the required MitCad device switch clear at runtime; verify that switching modes never doubles motion or button actions. Preserve the user's current MCP choice on upgrade.
-3. Test every cap axis, base and LCD function keys, short/long actions, foreground changes, reconnects, and a sustained MitCad session. Add a context page only if MitCad exposes a reliable editing state through its local interface.
+1. Query MitCad's MCP command registry for available, safe commands, then seed an editable F1–F5 tap/hold page with original icons. Check named commands in a live model. MitCad currently inherits the Global mouse page.
+2. Verify the physical clockwise/counterclockwise 90° keys. The current MCP command name has not been confirmed; use a documented camera operation if the registry has no roll command, then test direction and framing.
+3. Keep the explicit Native/MCP choice. Make the chosen mode and the required MitCad device switch clear at runtime; verify that switching modes never doubles motion or button actions. Preserve the user's current MCP choice on upgrade.
+4. Test every cap axis, base and LCD function keys, short/long actions, foreground changes, reconnects, and a sustained MitCad session. MitCad's local state reports sketch and mode, so add a context page only after that signal and its commands pass a live check.
 
 **Exit:** motion, buttons, labels, and mode switching pass the completion gate in a live model.
 
@@ -43,8 +44,9 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 
 **After MitCad exits its gate:**
 
-1. Seed the SolidCraft profile and editable F1–F5 page; verify view commands and long-hold actions against its documented bridge.
-2. Test all axes, base and LCD function keys, labels/images, foreground changes, bridge restart, device reconnect, and sustained navigation. Add context pages only for states the bridge can report reliably.
+1. Seed the SolidCraft profile and editable F1–F5 tap/hold page with original icons; check the chosen button actions and standard views against its documented device-app bridge.
+2. Implement the physical 90° keys using the bridge's documented roll message, then verify direction, angle, and behavior when horizon lock or sketch rotation restrictions are enabled.
+3. Test all axes, base and LCD function keys, labels/images, foreground changes, bridge restart, device reconnect, and sustained navigation. Add context pages only for states the bridge can report reliably.
 
 **Exit:** the physical device and LCD pass the completion gate in a live SolidCraft model.
 
@@ -52,7 +54,7 @@ Finish one application before expanding the next. The order is **Autodesk Fusion
 
 The personal release needs all three application gates, the core button/profile/import/LCD tests, and a private Fusion bundle that records both commit IDs. The Global page now has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
-After the application gates, add an optional **Picture Viewer** LCD page for user-selected images and slideshows. Its screen-protection choices should include timed image changes or small position shifts, optional dimming/blanking after inactivity, and a user-controlled return to the function page. Keep the saved brightness preference, including 100% at launch when chosen. Use original or user-supplied images; do not ship vendor applets or artwork.
+After the application gates, add an on-device LCD applet chooser, **Picture Viewer**, and **Clock**. The bezel menu will select LCD applets while CAD profiles continue to follow the foreground program. Picture Viewer will rotate through a user-selected image folder; Clock will show time and date. Timed image changes or small position shifts, plus optional dimming/blanking after inactivity, reduce static display content. Keep the saved brightness preference, including 100% at launch when chosen. Use original or user-supplied images; do not ship vendor applets or artwork. The [LCD applet plan](lcd-applets-plan.md) defines the bezel keys and acceptance checks.
 
 ## Contributor integration guide — final milestone
 
