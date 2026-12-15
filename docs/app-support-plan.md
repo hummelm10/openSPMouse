@@ -39,7 +39,7 @@ Add a bezel-driven Function Page / Picture Viewer / Clock chooser before expandi
 
 1. Query MitCad's MCP command registry for available, safe commands, then seed an editable F1–F5 tap/hold page with original icons. Check named commands in a live model. MitCad currently inherits the Global mouse page.
 2. Verify the physical clockwise/counterclockwise 90° keys. The current MCP command name has not been confirmed; use a documented camera operation if the registry has no roll command, then test direction and framing.
-3. Keep the explicit Native/MCP choice. Make the chosen mode and the required MitCad device switch clear at runtime; verify that switching modes never doubles motion or button actions. Preserve the user's current MCP choice on upgrade.
+3. Keep the explicit Native/MCP choice. A MitCad-specific profile overrides the Global fallback; make that precedence and the effective mode clear in the GUI, and hide the Global selector when a dedicated MitCad profile makes it inapplicable. Show the required MitCad device switch at runtime; verify that switching modes never doubles motion or button actions. Preserve the user's current MCP choice on upgrade.
 4. Test every cap axis, base and LCD function keys, short/long actions, foreground changes, reconnects, and a sustained MitCad session. MitCad's local state reports sketch and mode, so add a context page only after that signal and its commands pass a live check.
 
 **Exit:** motion, buttons, labels, and mode switching pass the completion gate in a live model.
