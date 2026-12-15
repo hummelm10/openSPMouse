@@ -2,14 +2,27 @@ slug	label
 create-sketch	Create Sketch
 extrude	Extrude
 revolve	Revolve
+sweep	Sweep
+loft	Loft
 fillet	Fillet
+chamfer	Chamfer
 hole	Hole
 surface-extrude	Surface Extrude
 surface-revolve	Surface Revolve
 surface-sweep	Surface Sweep
 surface-loft	Surface Loft
 surface-patch	Patch
+surface-ruled	Ruled Surface
+surface-offset	Offset Surface
+surface-trim	Trim Surface
+surface-stitch	Stitch Surface
+surface-unstitch	Unstitch Surface
 insert-mesh	Insert Mesh
+mesh-tessellate	Tessellate Mesh
+mesh-face-groups	Generate Face Groups
+mesh-direct-edit	Direct Edit Mesh
+mesh-smooth	Smooth Mesh
+mesh-combine	Combine Mesh
 mesh-repair	Repair Mesh
 mesh-remesh	Remesh
 mesh-reduce	Reduce Mesh
@@ -17,25 +30,38 @@ mesh-plane-cut	Plane Cut
 form-box	Form Box
 form-plane	Form Plane
 form-cylinder	Form Cylinder
+form-sphere	Form Sphere
+form-torus	Form Torus
+form-quadball	Form Quadball
+form-pipe	Form Pipe
+form-face	Form Face
 edit-form	Edit Form
 form-insert-edge	Insert Edge
 sheet-flange	Flange
 sheet-hem	Hem
 sheet-loft	Lofted Flange
 sheet-fold	Fold
+sheet-unfold	Unfold
+sheet-convert	Convert to Sheet Metal
+thread	Thread
 rib	Rib
 web	Web
 shell	Shell
 draft	Draft
 insert-component	Insert Component
+new-component	New Component
 joint	Joint
+joint-origin	Joint Origin
 as-built-joint	As-Built Joint
 rigid-group	Rigid Group
 motion-study	Motion Study
 move	Move/Copy
+align	Align
 measure	Measure
 bill-of-materials	Bill of Materials
 print-3d	3D Print
+modeling-tools	Modeling Tools
+nest-preparation	Nest Preparation
 manage-materials	Manage Materials
 compute-all	Compute All
 interference	Interference
@@ -44,5 +70,22 @@ pcb-profile	PCB Profile
 edit-eagle-profile	Edit EAGLE Profile
 move-pcb-components	Move Components
 pcb-status	PCB Status
+pcb-copy-eagle-profile	Copy EAGLE Profile
+pcb-flip-component	Flip PCB Component
+ucs	User Coordinate System
+offset-plane	Offset Plane
 package-generator	Package Generator
+package-axial	Axial Generator
+package-bga	BGA Generator
+package-chip	Chip Generator
+package-soic	SOIC Generator
+package-qfn	QFN Generator
 press-pull	Press Pull
+sketch-arc	Three-Point Arc
+sketch-slot	Center-to-Center Slot
+sketch-trim	Trim Sketch
+sketch-offset	Offset Sketch
+sketch-mirror	Mirror Sketch
+edit-face	Edit Face
+scale	Scale
+combine	Combine

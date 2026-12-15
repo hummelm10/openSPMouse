@@ -1,4 +1,4 @@
-# Draws original mouse and 90-degree view-roll LCD icons at 96x96.
+# Draws original mouse, view-roll, and editing-action LCD icons at 96x96.
 # PNG artwork is dedicated under CC0-1.0 to the extent rights are held.
 # This editable generator is GPL-3.0-only; no vendor art is used.
 [CmdletBinding()]
@@ -81,6 +81,81 @@ function Draw-Roll([System.Drawing.Graphics]$graphics, [bool]$clockwise) {
     }
 }
 
+function Draw-UndoRedo([System.Drawing.Graphics]$graphics, [bool]$redo) {
+    $curve = New-Pen '#1CC7BB' 10
+    $arrow = New-Pen '#FFAF32' 8
+    try {
+        if ($redo) {
+            $graphics.DrawBezier($curve, 20, 75, 13, 40, 37, 18, 71, 36)
+            $graphics.DrawLine($arrow, 55, 18, 76, 38)
+            $graphics.DrawLine($arrow, 55, 53, 76, 38)
+        } else {
+            $graphics.DrawBezier($curve, 76, 75, 83, 40, 59, 18, 25, 36)
+            $graphics.DrawLine($arrow, 41, 18, 20, 38)
+            $graphics.DrawLine($arrow, 41, 53, 20, 38)
+        }
+    } finally { $curve.Dispose(); $arrow.Dispose() }
+}
+
+function Draw-Copy([System.Drawing.Graphics]$graphics) {
+    $outline = New-Pen '#F4F9FF' 5
+    $back = New-Pen '#1CC7BB' 5
+    $lines = New-Pen '#A6C3DA' 4
+    $fill = New-Brush '#274C77'
+    try {
+        $graphics.FillRectangle($fill, 19, 11, 47, 59)
+        $graphics.DrawRectangle($back, 19, 11, 47, 59)
+        $graphics.FillRectangle($fill, 34, 27, 45, 58)
+        $graphics.DrawRectangle($outline, 34, 27, 45, 58)
+        $graphics.DrawLine($lines, 44, 47, 69, 47)
+        $graphics.DrawLine($lines, 44, 58, 69, 58)
+        $graphics.DrawLine($lines, 44, 69, 62, 69)
+    } finally { $outline.Dispose(); $back.Dispose(); $lines.Dispose(); $fill.Dispose() }
+}
+
+function Draw-Paste([System.Drawing.Graphics]$graphics) {
+    $outline = New-Pen '#F4F9FF' 5
+    $clipOutline = New-Pen '#1CC7BB' 5
+    $lines = New-Pen '#A6C3DA' 4
+    $fill = New-Brush '#274C77'
+    try {
+        $graphics.FillRectangle($fill, 20, 19, 56, 67)
+        $graphics.DrawRectangle($outline, 20, 19, 56, 67)
+        $graphics.FillRectangle($fill, 32, 8, 32, 21)
+        $graphics.DrawRectangle($clipOutline, 32, 8, 32, 21)
+        $graphics.DrawLine($lines, 31, 46, 65, 46)
+        $graphics.DrawLine($lines, 31, 59, 65, 59)
+        $graphics.DrawLine($lines, 31, 72, 57, 72)
+    } finally { $outline.Dispose(); $clipOutline.Dispose(); $lines.Dispose(); $fill.Dispose() }
+}
+
+function Draw-Cut([System.Drawing.Graphics]$graphics) {
+    $blades = New-Pen '#F4F9FF' 6
+    $handles = New-Pen '#1CC7BB' 6
+    $pivot = New-Brush '#FFAF32'
+    try {
+        $graphics.DrawLine($blades, 38, 55, 81, 16)
+        $graphics.DrawLine($blades, 38, 39, 81, 80)
+        $graphics.DrawEllipse($handles, 10, 20, 27, 24)
+        $graphics.DrawEllipse($handles, 10, 52, 27, 24)
+        $graphics.FillEllipse($pivot, 48, 42, 11, 11)
+    } finally { $blades.Dispose(); $handles.Dispose(); $pivot.Dispose() }
+}
+
+function Draw-Save([System.Drawing.Graphics]$graphics) {
+    $outline = New-Pen '#1CC7BB' 6
+    $detail = New-Pen '#F4F9FF' 5
+    $fill = New-Brush '#274C77'
+    $notch = New-Brush '#FFAF32'
+    try {
+        $graphics.FillRectangle($fill, 16, 10, 64, 76)
+        $graphics.DrawRectangle($outline, 16, 10, 64, 76)
+        $graphics.DrawRectangle($detail, 28, 11, 39, 26)
+        $graphics.FillRectangle($notch, 56, 17, 7, 15)
+        $graphics.DrawRectangle($detail, 27, 57, 42, 29)
+    } finally { $outline.Dispose(); $detail.Dispose(); $fill.Dispose(); $notch.Dispose() }
+}
+
 $icons = [ordered]@{
     'generic-mouse-left' = 'left'
     'generic-mouse-right' = 'right'
@@ -89,6 +164,12 @@ $icons = [ordered]@{
     'generic-wheel-down' = 'down'
     'fusion-design-roll90' = 'clockwise'
     'fusion-design-roll90-ccw' = 'counterclockwise'
+    'generic-undo' = 'undo'
+    'generic-redo' = 'redo'
+    'generic-copy' = 'copy'
+    'generic-paste' = 'paste'
+    'generic-cut' = 'cut'
+    'generic-save' = 'save'
 }
 foreach ($item in $icons.GetEnumerator()) {
     $bitmap = [System.Drawing.Bitmap]::new(96, 96, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -98,10 +179,20 @@ foreach ($item in $icons.GetEnumerator()) {
         $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
         $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
         $graphics.Clear([System.Drawing.Color]::Transparent)
-        if ($item.Value -in @('clockwise','counterclockwise')) {
-            Draw-Roll $graphics ($item.Value -eq 'clockwise')
-        } else {
-            Draw-Mouse $graphics $item.Value
+        switch ($item.Value) {
+            { $_ -in @('clockwise','counterclockwise') } {
+                Draw-Roll $graphics ($item.Value -eq 'clockwise')
+                break
+            }
+            { $_ -in @('undo','redo') } {
+                Draw-UndoRedo $graphics ($item.Value -eq 'redo')
+                break
+            }
+            'copy' { Draw-Copy $graphics; break }
+            'paste' { Draw-Paste $graphics; break }
+            'cut' { Draw-Cut $graphics; break }
+            'save' { Draw-Save $graphics; break }
+            default { Draw-Mouse $graphics $item.Value }
         }
         $destination = Join-Path $PSScriptRoot "$($item.Key).png"
         $bitmap.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)

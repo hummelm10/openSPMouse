@@ -48,7 +48,9 @@ public sealed class FusionTabProfileTests
                 Assert.NotNull(binding);
                 Assert.False(new[] { "fit", "top", "bottom", "left", "right", "front", "back", "iso" }
                     .Contains(binding.ShortAction.Value));
-                Assert.Equal(ButtonActionKind.None, binding.LongAction.Kind);
+                Assert.NotEqual(ButtonActionKind.None, binding.LongAction.Kind);
+                Assert.False(string.IsNullOrWhiteSpace(binding.LongLabel));
+                Assert.False(string.IsNullOrWhiteSpace(binding.LongIconPath));
             }
         }
     }
@@ -86,7 +88,7 @@ public sealed class FusionTabProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             var fusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(6, loaded.SchemaVersion);
+            Assert.Equal(7, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(88, loaded.LcdBrightnessPercent);
             Assert.Equal("tool:create-sketch", loaded.ResolveButton(fusion, 13)?.ShortAction.Value);

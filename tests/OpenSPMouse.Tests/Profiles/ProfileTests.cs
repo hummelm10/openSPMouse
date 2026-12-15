@@ -76,7 +76,7 @@ public sealed class ProfileTests
             store.Save(loaded);
             Assert.Equal(80, store.Load().LcdBrightnessPercent);
             Assert.False(store.Load().HasUnsavedProfileMigration);
-            Assert.Contains("\"SchemaVersion\": 6", File.ReadAllText(path));
+            Assert.Contains("\"SchemaVersion\": 7", File.ReadAllText(path));
         }
         finally { File.Delete(path); }
     }
@@ -109,8 +109,8 @@ public sealed class ProfileTests
         Assert.True(document.ForExecutable("mitcad.exe").IsGlobal);
         Assert.Equal("tool:create-sketch", document.ResolveButton(fusion, 13)?.ShortAction.Value);
         Assert.Equal("tool:extrude", document.ResolveButton(fusion, 14)?.ShortAction.Value);
-        Assert.Equal(ButtonActionKind.None, document.ResolveButton(fusion, 14)?.LongAction.Kind);
-        Assert.Null(document.ResolveButton(fusion, 14)?.LongIconPath);
+        Assert.Equal("tool:sweep", document.ResolveButton(fusion, 14)?.LongAction.Value);
+        Assert.Equal("builtin:fusion-tool-sweep", document.ResolveButton(fusion, 14)?.LongIconPath);
         Assert.Equal("builtin:fusion-tool-extrude", document.ResolveButton(fusion, 14)?.ShortIconPath);
         Assert.Equal("bottom", document.ResolveButton(fusion, 3)?.LongAction.Value);
         Assert.Equal("left", document.ResolveButton(fusion, 5)?.LongAction.Value);
@@ -185,7 +185,7 @@ public sealed class ProfileTests
             File.WriteAllText(path, versionThree);
             var store = new ProfileStore(path);
             var loaded = store.Load();
-        Assert.Equal(6, loaded.SchemaVersion);
+        Assert.Equal(7, loaded.SchemaVersion);
             Assert.Equal(90, loaded.LcdBrightnessPercent);
             Assert.Equal("My MitCad", loaded.ForExecutable("mitcad.exe").Name);
             Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
@@ -303,7 +303,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 7)]
+    [InlineData(50, 8)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");
@@ -325,6 +325,7 @@ public sealed class ProfileTests
         Assert.Equal("fit", document.ResolveButton(application, 2)?.ShortAction.Value);
         Assert.Equal(ButtonActionKind.Shortcut, document.ResolveButton(application, 26)?.ShortAction.Kind);
         Assert.Equal(ButtonActionKind.MouseLeftClick, document.ResolveButton(application, 13)?.ShortAction.Kind);
+        Assert.Equal("Ctrl+Z", document.ResolveButton(application, 13)?.LongAction.Value);
 
         application.GetOrCreateButton(2).ShortAction =
             new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "F" };

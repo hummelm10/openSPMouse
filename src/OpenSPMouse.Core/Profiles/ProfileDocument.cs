@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 6;
+    public const int CurrentSchemaVersion = 7;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
@@ -92,6 +92,61 @@ public sealed class ProfileDocument
         global.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
         HasUnsavedProfileMigration = true;
         return true;
+    }
+
+    /// <summary>
+    /// Adds held actions only to exact schema 6 stock numbered-key bindings.
+    /// Existing user actions, artwork, and removed keys stay as saved.
+    /// </summary>
+    public bool MigrateStockNumberedHoldsFromSchemaSix()
+    {
+        var changed = UpgradeExactStockBindings(GlobalProfile.Buttons,
+            ProfileDefinition.SchemaSixGenericFunctionButtons(),
+            ProfileDefinition.GenericFunctionButtons());
+        var fusion = FindFusionProfile();
+        if (fusion is not null)
+        {
+            changed |= UpgradeExactStockBindings(fusion.Buttons,
+                FusionTabDefaults.SchemaSixSolidButtons(), FusionTabDefaults.SolidButtons());
+            changed |= UpgradeExactStockContext(fusion, "fusion.sketch",
+                SchemaSixFusionSketchButtons(), FusionSketchButtons());
+            foreach (var tab in FusionTabDefaults.Tabs)
+            {
+                if (tab.ToolbarId == "solidtab") continue;
+                changed |= tab.ToolbarId == "sketchtab"
+                    ? UpgradeExactStockContext(fusion, tab.ContextId,
+                        SchemaSixFusionSketchButtons(), FusionSketchButtons())
+                    : UpgradeExactStockContext(fusion, tab.ContextId,
+                        FusionTabDefaults.SchemaSixButtonsFor(tab), FusionTabDefaults.ButtonsFor(tab));
+            }
+        }
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    private static bool UpgradeExactStockContext(ProfileDefinition profile, string contextId,
+        ButtonBinding[] oldStock, ButtonBinding[] newStock)
+    {
+        var context = profile.Contexts.FirstOrDefault(item =>
+            string.Equals(item.Id, contextId, StringComparison.OrdinalIgnoreCase));
+        return context is not null && UpgradeExactStockBindings(context.Buttons, oldStock, newStock);
+    }
+
+    private static bool UpgradeExactStockBindings(List<ButtonBinding> bindings,
+        ButtonBinding[] oldStock, ButtonBinding[] newStock)
+    {
+        var previous = oldStock.ToDictionary(binding => binding.Key);
+        var replacement = newStock.ToDictionary(binding => binding.Key);
+        var changed = false;
+        for (var index = 0; index < bindings.Count; index++)
+        {
+            var current = bindings[index];
+            if (!previous.TryGetValue(current.Key, out var oldBinding) ||
+                !SameBinding(current, oldBinding)) continue;
+            bindings[index] = replacement[current.Key];
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>
@@ -201,7 +256,9 @@ public sealed class ProfileDocument
         if (existing is null) return false;
         if (!allowStockGenericFunctions) return true;
         var stock = ProfileDefinition.GenericFunctionButtons().Single(button => button.Key == key);
-        return !SameBinding(existing, stock);
+        var previous = ProfileDefinition.SchemaSixGenericFunctionButtons()
+            .Single(button => button.Key == key);
+        return !SameBinding(existing, stock) && !SameBinding(existing, previous);
     }
 
     private static bool IsUnmodifiedFusionFunctionKey(ButtonBinding? candidate, int key)
@@ -209,7 +266,10 @@ public sealed class ProfileDocument
         if (candidate is null) return true;
         var old = LegacyFusionDesignButtons().Single(button => button.Key == key);
         var current = FusionTabDefaults.SolidButtons().Single(button => button.Key == key);
-        return SameBinding(candidate, old) || SameBinding(candidate, current);
+        var previous = FusionTabDefaults.SchemaSixSolidButtons()
+            .Single(button => button.Key == key);
+        return SameBinding(candidate, old) || SameBinding(candidate, current) ||
+            SameBinding(candidate, previous);
     }
 
     private ProfileDefinition? FindFusionProfile() => Profiles.FirstOrDefault(profile => !profile.IsGlobal &&
@@ -298,14 +358,29 @@ public sealed class ProfileDocument
         SameAction(candidate.ShortAction, stock.ShortAction) &&
         SameAction(candidate.LongAction, stock.LongAction);
 
-    private static ButtonBinding[] FusionSketchButtons() =>
-    [
-        ShortcutButton(13, "Line", "L", "fusion-sketch-line"),
-        ShortcutButton(14, "Rectangle", "R", "fusion-sketch-rectangle"),
-        ShortcutButton(15, "Circle", "C", "fusion-sketch-circle"),
-        ShortcutButton(16, "Dimension", "D", "fusion-sketch-dimension"),
-        ShortcutButton(17, "Project", "P", "fusion-sketch-project")
-    ];
+    private static ButtonBinding[] FusionSketchButtons() => CreateFusionSketchButtons(includeHolds: true);
+
+    private static ButtonBinding[] SchemaSixFusionSketchButtons() =>
+        CreateFusionSketchButtons(includeHolds: false);
+
+    private static ButtonBinding[] CreateFusionSketchButtons(bool includeHolds)
+    {
+        ButtonBinding[] buttons =
+        [
+            ShortcutButton(13, "Line", "L", "fusion-sketch-line"),
+            ShortcutButton(14, "Rectangle", "R", "fusion-sketch-rectangle"),
+            ShortcutButton(15, "Circle", "C", "fusion-sketch-circle"),
+            ShortcutButton(16, "Dimension", "D", "fusion-sketch-dimension"),
+            ShortcutButton(17, "Project", "P", "fusion-sketch-project")
+        ];
+        if (includeHolds)
+        {
+            var holds = FusionTabDefaults.SketchHolds();
+            for (var index = 0; index < buttons.Length; index++)
+                FusionTabDefaults.SetHold(buttons[index], holds[index]);
+        }
+        return buttons;
+    }
 
     private static ButtonBinding ShortcutButton(int key, string label, string shortcut, string icon) => new()
     {
@@ -438,13 +513,29 @@ public sealed class ProfileDefinition
     };
 
     internal static ButtonBinding[] GenericFunctionButtons() =>
-    [
-        Default(13, "Left Click", ButtonActionKind.MouseLeftClick, icon: "builtin:generic-mouse-left"),
-        Default(14, "Right Click", ButtonActionKind.MouseRightClick, icon: "builtin:generic-mouse-right"),
-        Default(15, "Middle Click", ButtonActionKind.MouseMiddleClick, icon: "builtin:generic-mouse-middle"),
-        Default(16, "Wheel Up", ButtonActionKind.WheelUp, icon: "builtin:generic-wheel-up"),
-        Default(17, "Wheel Down", ButtonActionKind.WheelDown, icon: "builtin:generic-wheel-down")
-    ];
+        CreateGenericFunctionButtons(includeHolds: true);
+
+    internal static ButtonBinding[] SchemaSixGenericFunctionButtons() =>
+        CreateGenericFunctionButtons(includeHolds: false);
+
+    private static ButtonBinding[] CreateGenericFunctionButtons(bool includeHolds)
+    {
+        ButtonBinding[] buttons =
+        [
+            Default(13, "Left Click", ButtonActionKind.MouseLeftClick, icon: "builtin:generic-mouse-left"),
+            Default(14, "Right Click", ButtonActionKind.MouseRightClick, icon: "builtin:generic-mouse-right"),
+            Default(15, "Middle Click", ButtonActionKind.MouseMiddleClick, icon: "builtin:generic-mouse-middle"),
+            Default(16, "Wheel Up", ButtonActionKind.WheelUp, icon: "builtin:generic-wheel-up"),
+            Default(17, "Wheel Down", ButtonActionKind.WheelDown, icon: "builtin:generic-wheel-down")
+        ];
+        if (includeHolds)
+        {
+            var holds = FusionTabDefaults.GenericShortcutHolds();
+            for (var index = 0; index < buttons.Length; index++)
+                FusionTabDefaults.SetHold(buttons[index], holds[index]);
+        }
+        return buttons;
+    }
 
     private static ButtonBinding Default(int key, string label, ButtonActionKind kind,
         string value = "", string? icon = null) => new()

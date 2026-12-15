@@ -62,6 +62,29 @@ function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$l
                 $graphics.DrawLine($teal, 72, 23, 68, 33)
                 break
             }
+            '^sweep$' {
+                # A profile following a curved path, drawn without app artwork.
+                $graphics.DrawEllipse($white, 15, 48, 25, 25)
+                $graphics.DrawArc($teal, 28, 13, 54, 62, 130, 200)
+                $graphics.DrawLine($amber, 77, 54, 82, 64)
+                $graphics.DrawLine($amber, 77, 54, 67, 58)
+                break
+            }
+            '^loft$' {
+                # Two different sections linked by a tapered body.
+                $graphics.DrawEllipse($white, 18, 62, 58, 22)
+                $graphics.DrawEllipse($teal, 34, 15, 27, 13)
+                $graphics.DrawLine($white, 18, 73, 34, 22)
+                $graphics.DrawLine($white, 76, 73, 61, 22)
+                break
+            }
+            '^chamfer$' {
+                $graphics.DrawLine($white, 19, 17, 19, 78)
+                $graphics.DrawLine($white, 19, 78, 80, 78)
+                $graphics.DrawLine($teal, 20, 51, 47, 78)
+                $graphics.DrawLine($amber, 32, 48, 51, 67)
+                break
+            }
             '^fillet$' {
                 $graphics.DrawLine($white, 20, 18, 20, 77)
                 $graphics.DrawLine($white, 20, 77, 79, 77)
@@ -77,6 +100,41 @@ function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$l
                 $graphics.DrawLine($amber, 48, 12, 48, 28)
                 $graphics.DrawLine($amber, 41, 23, 48, 30)
                 $graphics.DrawLine($amber, 55, 23, 48, 30)
+                break
+            }
+            '^sketch-arc$' {
+                $graphics.DrawArc($teal, 16, 19, 65, 61, 185, 170)
+                $graphics.FillEllipse($whiteBrush, 12, 46, 10, 10)
+                $graphics.FillEllipse($whiteBrush, 76, 48, 10, 10)
+                break
+            }
+            '^sketch-slot$' {
+                $graphics.DrawArc($white, 15, 26, 42, 44, 90, 180)
+                $graphics.DrawArc($white, 39, 26, 42, 44, 270, 180)
+                $graphics.DrawLine($teal, 36, 26, 60, 26)
+                $graphics.DrawLine($teal, 36, 70, 60, 70)
+                break
+            }
+            '^sketch-trim$' {
+                $graphics.DrawLine($white, 18, 27, 40, 48)
+                $graphics.DrawLine($white, 56, 48, 78, 69)
+                $graphics.DrawLine($teal, 18, 69, 78, 27)
+                $graphics.DrawLine($amber, 45, 42, 51, 54)
+                break
+            }
+            '^sketch-offset$' {
+                $graphics.DrawArc($white, 15, 17, 65, 63, 190, 155)
+                $graphics.DrawArc($teal, 26, 28, 48, 47, 190, 155)
+                break
+            }
+            '^sketch-mirror$' {
+                $axis = New-Pen '#FFAF32' 3
+                $axis.DashPattern = [single[]]@(2, 2)
+                try { $graphics.DrawLine($axis, 48, 12, 48, 84) } finally { $axis.Dispose() }
+                $graphics.DrawLine($white, 17, 72, 35, 25)
+                $graphics.DrawLine($white, 35, 25, 40, 72)
+                $graphics.DrawLine($teal, 79, 72, 61, 25)
+                $graphics.DrawLine($teal, 61, 25, 56, 72)
                 break
             }
             default {

@@ -10,21 +10,30 @@ public sealed class GlobalStarterProfileTests
     {
         var document = new ProfileDocument();
         var global = document.GlobalProfile;
-        var expected = new (int Key, ButtonActionKind Kind, string Icon)[]
+        var expected = new (int Key, ButtonActionKind Kind, string Icon,
+            string Hold, string HoldIcon)[]
         {
-            (13, ButtonActionKind.MouseLeftClick, "builtin:generic-mouse-left"),
-            (14, ButtonActionKind.MouseRightClick, "builtin:generic-mouse-right"),
-            (15, ButtonActionKind.MouseMiddleClick, "builtin:generic-mouse-middle"),
-            (16, ButtonActionKind.WheelUp, "builtin:generic-wheel-up"),
-            (17, ButtonActionKind.WheelDown, "builtin:generic-wheel-down")
+            (13, ButtonActionKind.MouseLeftClick, "builtin:generic-mouse-left",
+                "Ctrl+Z", "builtin:generic-undo"),
+            (14, ButtonActionKind.MouseRightClick, "builtin:generic-mouse-right",
+                "Ctrl+Y", "builtin:generic-redo"),
+            (15, ButtonActionKind.MouseMiddleClick, "builtin:generic-mouse-middle",
+                "Ctrl+C", "builtin:generic-copy"),
+            (16, ButtonActionKind.WheelUp, "builtin:generic-wheel-up",
+                "Ctrl+V", "builtin:generic-paste"),
+            (17, ButtonActionKind.WheelDown, "builtin:generic-wheel-down",
+                "Ctrl+X", "builtin:generic-cut")
         };
 
-        foreach (var (key, kind, icon) in expected)
+        foreach (var (key, kind, icon, hold, holdIcon) in expected)
         {
             var binding = Assert.Single(global.Buttons, button => button.Key == key);
             Assert.Equal(kind, binding.ShortAction.Kind);
             Assert.Equal(icon, binding.ShortIconPath);
-            Assert.Equal(ButtonActionKind.None, binding.LongAction.Kind);
+            Assert.Equal(ButtonActionKind.Shortcut, binding.LongAction.Kind);
+            Assert.Equal(hold, binding.LongAction.Value);
+            Assert.Equal(holdIcon, binding.LongIconPath);
+            Assert.False(string.IsNullOrWhiteSpace(binding.LongLabel));
         }
         Assert.Equal("view:roll90", document.ResolveButton(global, 9)?.ShortAction.Value);
         Assert.Equal("view:roll90-ccw", document.ResolveButton(global, 10)?.ShortAction.Value);
@@ -60,7 +69,7 @@ public sealed class GlobalStarterProfileTests
             var loaded = store.Load();
             var upgradedGlobal = loaded.GlobalProfile;
             var upgradedFusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(6, loaded.SchemaVersion);
+            Assert.Equal(7, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(ButtonActionKind.MouseLeftClick,
                 loaded.ResolveButton(upgradedGlobal, 13)?.ShortAction.Kind);
@@ -88,7 +97,96 @@ public sealed class GlobalStarterProfileTests
     }
 
     [Fact]
-    public void RestoringMissingFusionProfileInSchemaSixKeepsItsToolOverrides()
+    public void SchemaSixUpgradeAddsStockHoldsWithoutChangingEditedOrRemovedKeys()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-holds-v6-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var old = new ProfileDocument { SchemaVersion = 6, LcdBrightnessPercent = 73 };
+            foreach (var profile in old.Profiles)
+            {
+                foreach (var binding in profile.Buttons.Where(button => button.Key is >= 13 and <= 17))
+                    ClearHold(binding);
+                foreach (var context in profile.Contexts)
+                    foreach (var binding in context.Buttons.Where(button => button.Key is >= 13 and <= 17))
+                        ClearHold(binding);
+            }
+
+            var global = old.GlobalProfile;
+            global.Buttons.Single(button => button.Key == 14).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+R" };
+            global.Buttons.Single(button => button.Key == 15).ShortIconPath = "my-custom.png";
+            global.Buttons.RemoveAll(button => button.Key == 17);
+
+            var fusion = old.ForExecutable("Fusion360.exe");
+            var fusionExtrude = fusion.Buttons.Single(button => button.Key == 14);
+            fusionExtrude.LongLabel = "My hold";
+            fusionExtrude.LongAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+M" };
+            fusion.Buttons.RemoveAll(button => button.Key == 15);
+            var sketch = fusion.Contexts.Single(context => context.Id == "fusion.sketch");
+            sketch.Buttons.Single(button => button.Key == 14).ShortIconPath = "my-sketch.png";
+            sketch.Buttons.RemoveAll(button => button.Key == 15);
+            var surface = fusion.Contexts.Single(context => context.Id == "fusion.tab.surfacetab");
+            surface.Buttons.Single(button => button.Key == 14).LongAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+K" };
+            surface.Buttons.RemoveAll(button => button.Key == 15);
+
+            var original = JsonSerializer.Serialize(old);
+            File.WriteAllText(path, original);
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            var loadedFusion = loaded.ForExecutable("Fusion360.exe");
+            Assert.Equal(7, loaded.SchemaVersion);
+            Assert.Equal(73, loaded.LcdBrightnessPercent);
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Equal("Ctrl+Z", loaded.ResolveButton(loaded.GlobalProfile, 13)?.LongAction.Value);
+            Assert.Equal("Ctrl+R", loaded.ResolveButton(loaded.GlobalProfile, 14)?.ShortAction.Value);
+            Assert.Equal(ButtonActionKind.None,
+                loaded.ResolveButton(loaded.GlobalProfile, 14)?.LongAction.Kind);
+            Assert.Equal("my-custom.png", loaded.ResolveButton(loaded.GlobalProfile, 15)?.ShortIconPath);
+            Assert.Equal(ButtonActionKind.None,
+                loaded.ResolveButton(loaded.GlobalProfile, 15)?.LongAction.Kind);
+            Assert.DoesNotContain(loaded.GlobalProfile.Buttons, button => button.Key == 17);
+
+            Assert.Equal("tool:press-pull", loaded.ResolveButton(loadedFusion, 13)?.LongAction.Value);
+            Assert.Equal("Ctrl+M", loaded.ResolveButton(loadedFusion, 14)?.LongAction.Value);
+            Assert.DoesNotContain(loadedFusion.Buttons, button => button.Key == 15);
+            Assert.Equal("tool:sketch-arc",
+                loaded.ResolveButton(loadedFusion, 13, "fusion.sketch")?.LongAction.Value);
+            Assert.Equal("my-sketch.png",
+                loaded.ResolveButton(loadedFusion, 14, "fusion.sketch")?.ShortIconPath);
+            Assert.Equal(ButtonActionKind.None,
+                loaded.ResolveButton(loadedFusion, 14, "fusion.sketch")?.LongAction.Kind);
+            Assert.DoesNotContain(loadedFusion.Contexts.Single(context =>
+                context.Id == "fusion.sketch").Buttons, button => button.Key == 15);
+            Assert.Equal("tool:surface-ruled",
+                loaded.ResolveButton(loadedFusion, 13, "fusion.tab.surfacetab")?.LongAction.Value);
+            Assert.Equal("Ctrl+K",
+                loaded.ResolveButton(loadedFusion, 14, "fusion.tab.surfacetab")?.LongAction.Value);
+            Assert.DoesNotContain(loadedFusion.Contexts.Single(context =>
+                context.Id == "fusion.tab.surfacetab").Buttons, button => button.Key == 15);
+            Assert.Equal(original, File.ReadAllText(path));
+
+            store.Save(loaded);
+            var saved = File.ReadAllText(path);
+            var reloaded = store.Load();
+            Assert.False(reloaded.HasUnsavedProfileMigration);
+            Assert.Equal(saved, File.ReadAllText(path));
+            Assert.DoesNotContain(reloaded.GlobalProfile.Buttons, button => button.Key == 17);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static void ClearHold(ButtonBinding binding)
+    {
+        binding.LongLabel = string.Empty;
+        binding.LongIconPath = null;
+        binding.LongAction = new ButtonAction();
+    }
+
+    [Fact]
+    public void RestoringMissingFusionProfileKeepsItsToolOverrides()
     {
         var document = new ProfileDocument();
         document.Profiles.RemoveAll(profile => !profile.IsGlobal);

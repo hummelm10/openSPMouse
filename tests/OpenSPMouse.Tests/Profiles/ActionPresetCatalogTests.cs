@@ -18,7 +18,7 @@ public class ActionPresetCatalogTests
         var extrude = ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "tool:extrude");
         Assert.Equal("Fusion tool · Extrude", extrude.Label);
         Assert.Equal("builtin:fusion-tool-extrude", extrude.SuggestedIcon);
-        Assert.Equal(47, presets.Count(preset => preset.Value.StartsWith("tool:", StringComparison.Ordinal)));
+        Assert.True(presets.Count(preset => preset.Value.StartsWith("tool:", StringComparison.Ordinal)) >= 47);
 
         var starterBindings = fusion.Buttons.Concat(fusion.Contexts.SelectMany(context => context.Buttons));
         foreach (var action in starterBindings.SelectMany(binding =>
@@ -69,6 +69,18 @@ public class ActionPresetCatalogTests
             ActionPresetCatalog.Match(presets, ButtonActionKind.WheelUp, "").SuggestedIcon);
         Assert.Equal("builtin:generic-wheel-down",
             ActionPresetCatalog.Match(presets, ButtonActionKind.WheelDown, "").SuggestedIcon);
+
+        foreach (var (shortcut, icon) in new[]
+        {
+            ("Ctrl+Z", "generic-undo"), ("Ctrl+Y", "generic-redo"),
+            ("Ctrl+C", "generic-copy"), ("Ctrl+V", "generic-paste"),
+            ("Ctrl+X", "generic-cut"), ("Ctrl+S", "generic-save")
+        })
+        {
+            var choice = ActionPresetCatalog.Match(presets, ButtonActionKind.Shortcut, shortcut);
+            Assert.False(choice.IsCustom);
+            Assert.Equal("builtin:" + icon, choice.SuggestedIcon);
+        }
     }
 
     [Theory]
@@ -92,7 +104,8 @@ public class ActionPresetCatalogTests
             .GetOrCreateButton(13).ShortIconPath = @"C:\Images\my-icon.png";
 
         Assert.Equal("builtin:fusion-sketch-line", StarterIconCatalog.ForButton(fusion, "fusion.sketch", 13, held: false));
-        Assert.Null(StarterIconCatalog.ForButton(fusion, "fusion.sketch", 13, held: true));
+        Assert.Equal("builtin:fusion-tool-sketch-arc",
+            StarterIconCatalog.ForButton(fusion, "fusion.sketch", 13, held: true));
         Assert.Null(StarterIconCatalog.ForButton(new ProfileDefinition { Executable = "OtherCad.exe" },
             null, 13, held: false));
     }

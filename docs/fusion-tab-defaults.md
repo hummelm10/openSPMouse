@@ -26,8 +26,26 @@ exposes them when their corresponding editor or document state is active.
 | `EditSnapshotTab` | Position | Press Pull | Fillet | Shell | Move/Copy | Measure |
 | `ParaMeshBaseFeatureTab` | Direct Mesh Editing | Insert Mesh | Repair | Remesh | Reduce | Plane Cut |
 
-The five numbered function keys use **tap** for these commands. Their held
-actions are empty by default and remain editable. The base view keys keep their
+The smaller LCD icons show these **hold** defaults for the same five keys:
+
+| Fusion tab | F1 hold | F2 hold | F3 hold | F4 hold | F5 hold |
+| --- | --- | --- | --- | --- | --- |
+| Solid / Base Feature Solid | Press Pull | Sweep | Loft | Chamfer | Shell |
+| Surface / Base Feature Surface | Ruled | Offset | Trim | Stitch | Unstitch |
+| Mesh / Direct Mesh Editing | Tessellate | Generate Face Groups | Direct Edit | Smooth | Combine |
+| Form | Sphere | Torus | Quadball | Pipe | Face |
+| Sheet Metal | Unfold | Convert to Sheet Metal | Extrude | Hole | Thread |
+| Plastic | Create Sketch | Extrude | Revolve | Hole | Press Pull |
+| Assembly | New Component | Joint Origin | Move/Copy | Align | Measure |
+| Manage | Undo | Redo | Copy | Paste | Cut |
+| Utilities | Modeling Tools | Nest Preparation | Save | Undo | Redo |
+| PCB | Copy EAGLE Profile | Flip Component | UCS | Offset Plane | Measure |
+| Package | Axial Generator | BGA Generator | Chip Generator | SOIC Generator | QFN Generator |
+| Sketch | 3-Point Arc | Center-to-Center Slot | Trim | Offset | Mirror |
+| Position | Edit Face | Chamfer | Draft | Scale | Combine |
+
+The five numbered function keys use **tap** for the first table and **hold**
+for the second. Every action and icon remains editable. The base view keys keep their
 camera actions, including HID 9 and 10 for clockwise and counterclockwise 90°
 rolls; no numbered function-key default changes the view. The fallback
 `fusion.design` page uses the Solid tools, and `fusion.tab.solidtab` inherits
@@ -48,7 +66,9 @@ base keys: HID 9 clockwise and HID 10 counterclockwise. Fusion's app/context
 pages override the stock Global mouse actions. Custom app/global bindings,
 custom context keys, and deliberately removed keys remain as saved. Upgrades
 happen in memory until the profile is saved. Schema 6 loads do not reseed keys
-removed to use an inherited mapping.
+removed to use an inherited mapping. Schema 7 adds the held actions and icons
+only to exact, unedited schema 6 stock bindings; it preserves customized and
+removed keys.
 
 The sketch shortcuts have been exercised in Fusion. The new Solid tools and
 other tab pages, especially commands in hidden Assembly and PCB contexts,

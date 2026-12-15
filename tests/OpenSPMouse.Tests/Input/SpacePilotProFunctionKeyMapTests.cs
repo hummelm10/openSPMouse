@@ -28,7 +28,7 @@ public sealed class SpacePilotProFunctionKeyMapTests
     }
 
     [Fact]
-    public void BlankStockHeldToolDoesNotRunTheTapAction()
+    public void StockHeldToolRunsItsSeparateAction()
     {
         var document = new ProfileDocument();
         var fusion = document.ForExecutable("Fusion360.exe");
@@ -36,7 +36,7 @@ public sealed class SpacePilotProFunctionKeyMapTests
         var action = SpacePilotProFunctionKeyMap.ResolveHoldAction(document, fusion, 19,
             "fusion.design");
 
-        Assert.Null(action);
+        Assert.Equal("tool:sweep", action?.Value);
         Assert.Equal("tool:extrude", document.ResolveButton(fusion, 14)?.ShortAction.Value);
     }
 
@@ -46,8 +46,8 @@ public sealed class SpacePilotProFunctionKeyMapTests
         var document = new ProfileDocument();
         var fusion = document.ForExecutable("Fusion360.exe");
 
-        Assert.Null(SpacePilotProFunctionKeyMap.ResolveHoldAction(document, fusion, 19,
-            "fusion.sketch"));
+        Assert.Equal("tool:sketch-slot", SpacePilotProFunctionKeyMap.ResolveHoldAction(
+            document, fusion, 19, "fusion.sketch")?.Value);
 
         var sketch = fusion.Contexts.Single(context => context.Id == "fusion.sketch");
         sketch.GetOrCreateButton(14).LongAction = new ButtonAction
@@ -66,6 +66,9 @@ public sealed class SpacePilotProFunctionKeyMapTests
     {
         var document = new ProfileDocument();
         var fusion = document.ForExecutable("Fusion360.exe");
+        fusion.GetOrCreateButton(14).LongAction = new ButtonAction();
+        fusion.Contexts.Single(context => context.Id == "fusion.sketch")
+            .GetOrCreateButton(14).LongAction = new ButtonAction();
         document.GlobalProfile.GetOrCreateButton(19).ShortAction = new ButtonAction
         {
             Kind = ButtonActionKind.Shortcut, Value = "Ctrl+K"
