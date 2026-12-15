@@ -69,7 +69,7 @@ public sealed class GlobalStarterProfileTests
             var loaded = store.Load();
             var upgradedGlobal = loaded.GlobalProfile;
             var upgradedFusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(7, loaded.SchemaVersion);
+            Assert.Equal(8, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(ButtonActionKind.MouseLeftClick,
                 loaded.ResolveButton(upgradedGlobal, 13)?.ShortAction.Kind);
@@ -137,7 +137,7 @@ public sealed class GlobalStarterProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             var loadedFusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(7, loaded.SchemaVersion);
+            Assert.Equal(8, loaded.SchemaVersion);
             Assert.Equal(73, loaded.LcdBrightnessPercent);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal("Ctrl+Z", loaded.ResolveButton(loaded.GlobalProfile, 13)?.LongAction.Value);
@@ -162,6 +162,8 @@ public sealed class GlobalStarterProfileTests
                 context.Id == "fusion.sketch").Buttons, button => button.Key == 15);
             Assert.Equal("tool:surface-ruled",
                 loaded.ResolveButton(loadedFusion, 13, "fusion.tab.surfacetab")?.LongAction.Value);
+            Assert.Equal("tool:measure", loaded.ResolveButton(loadedFusion, 13,
+                "fusion.tab.parameshbasefeaturetab")?.LongAction.Value);
             Assert.Equal("Ctrl+K",
                 loaded.ResolveButton(loadedFusion, 14, "fusion.tab.surfacetab")?.LongAction.Value);
             Assert.DoesNotContain(loadedFusion.Contexts.Single(context =>

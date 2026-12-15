@@ -32,7 +32,8 @@ The smaller LCD icons show these **hold** defaults for the same five keys:
 | --- | --- | --- | --- | --- | --- |
 | Solid / Base Feature Solid | Press Pull | Sweep | Loft | Chamfer | Shell |
 | Surface / Base Feature Surface | Ruled | Offset | Trim | Stitch | Unstitch |
-| Mesh / Direct Mesh Editing | Tessellate | Generate Face Groups | Direct Edit | Smooth | Combine |
+| Mesh | Tessellate | Generate Face Groups | Direct Edit | Smooth | Combine |
+| Direct Mesh Editing | Measure | Generate Face Groups | Direct Edit | Smooth | Combine |
 | Form | Sphere | Torus | Quadball | Pipe | Face |
 | Sheet Metal | Unfold | Convert to Sheet Metal | Extrude | Hole | Thread |
 | Plastic | Create Sketch | Extrude | Revolve | Hole | Press Pull |
@@ -67,8 +68,9 @@ pages override the stock Global mouse actions. Custom app/global bindings,
 custom context keys, and deliberately removed keys remain as saved. Upgrades
 happen in memory until the profile is saved. Schema 6 loads do not reseed keys
 removed to use an inherited mapping. Schema 7 adds the held actions and icons
-only to exact, unedited schema 6 stock bindings; it preserves customized and
-removed keys.
+only to exact, unedited schema 6 stock bindings. Schema 8 corrects the Direct
+Mesh Editing F1 hold from Tessellate to Measure for exact schema 7 stock
+bindings. Both migrations preserve customized and removed keys.
 
 The sketch shortcuts have been exercised in Fusion. The new Solid tools and
 other tab pages, especially commands in hidden Assembly and PCB contexts,

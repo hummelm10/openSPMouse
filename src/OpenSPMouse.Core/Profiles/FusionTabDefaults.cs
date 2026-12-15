@@ -84,6 +84,14 @@ internal static class FusionTabDefaults
     internal static ButtonBinding[] SchemaSixButtonsFor(Tab tab) =>
         CreateButtonsFor(tab, includeHolds: false);
 
+    internal static ButtonBinding SchemaSevenDirectMeshFirstButton()
+    {
+        var tab = Tabs.Single(item => item.ToolbarId == "parameshbasefeaturetab");
+        var binding = SchemaSixButtonsFor(tab)[0];
+        SetHold(binding, ToolHold("Tessellate", "mesh-tessellate"));
+        return binding;
+    }
+
     private static ButtonBinding[] CreateButtonsFor(Tab tab, bool includeHolds)
     {
         var held = includeHolds ? HoldsFor(tab.ToolbarId) : [];
@@ -137,8 +145,12 @@ internal static class FusionTabDefaults
             ("Ruled", "surface-ruled"), ("Offset", "surface-offset"),
             ("Trim", "surface-trim"), ("Stitch", "surface-stitch"),
             ("Unstitch", "surface-unstitch")),
-        "parameshoutertab" or "parameshbasefeaturetab" => ToolsAsHolds(
+        "parameshoutertab" => ToolsAsHolds(
             ("Tessellate", "mesh-tessellate"), ("Generate Face Groups", "mesh-face-groups"),
+            ("Direct Edit", "mesh-direct-edit"), ("Smooth", "mesh-smooth"),
+            ("Combine", "mesh-combine")),
+        "parameshbasefeaturetab" => ToolsAsHolds(
+            ("Measure", "measure"), ("Generate Face Groups", "mesh-face-groups"),
             ("Direct Edit", "mesh-direct-edit"), ("Smooth", "mesh-smooth"),
             ("Combine", "mesh-combine")),
         "formtab" => ToolsAsHolds(

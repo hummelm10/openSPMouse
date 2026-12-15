@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 7;
+    public const int CurrentSchemaVersion = 8;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
@@ -122,6 +122,26 @@ public sealed class ProfileDocument
         }
         if (changed) HasUnsavedProfileMigration = true;
         return changed;
+    }
+
+    /// <summary>
+    /// The schema 7 Direct Mesh page held Tessellate on F1, which is unavailable
+    /// in that toolbar. Change only its exact stock binding to Measure.
+    /// </summary>
+    public bool MigrateDirectMeshStockHoldFromSchemaSeven()
+    {
+        var fusion = FindFusionProfile();
+        var context = fusion?.Contexts.FirstOrDefault(item =>
+            string.Equals(item.Id, "fusion.tab.parameshbasefeaturetab",
+                StringComparison.OrdinalIgnoreCase));
+        if (context is null) return false;
+        var index = context.Buttons.FindIndex(binding => binding.Key == 13);
+        if (index < 0 || !SameBinding(context.Buttons[index],
+                FusionTabDefaults.SchemaSevenDirectMeshFirstButton())) return false;
+        var tab = FusionTabDefaults.Tabs.Single(item => item.ToolbarId == "parameshbasefeaturetab");
+        context.Buttons[index] = FusionTabDefaults.ButtonsFor(tab)[0];
+        HasUnsavedProfileMigration = true;
+        return true;
     }
 
     private static bool UpgradeExactStockContext(ProfileDefinition profile, string contextId,

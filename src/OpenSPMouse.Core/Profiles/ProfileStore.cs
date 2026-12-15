@@ -26,9 +26,9 @@ public sealed class ProfileStore
         var document = JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(FilePath), Options)
             ?? throw new InvalidDataException("The profile file is empty.");
         // Schema 6 adds generic Global keys. Earlier schemas also need Fusion
-        // tool pages. Schema 7 adds stock numbered-key holds. Seed Fusion first
-        // so its app/context tools override the Global mouse keys; leave edited
-        // mappings and brightness intact.
+        // tool pages. Schema 7 adds stock numbered-key holds. Schema 8 corrects
+        // one Direct Mesh hold. Seed Fusion first so its app/context tools
+        // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
         if (document.SchemaVersion is >= 1 and < ProfileDocument.CurrentSchemaVersion)
         {
@@ -44,7 +44,8 @@ public sealed class ProfileStore
                 document.EnsureFusionTabContexts();
             }
             if (previousSchema < 6) document.EnsureGlobalStarterButtons();
-            document.MigrateStockNumberedHoldsFromSchemaSix();
+            if (previousSchema < 7) document.MigrateStockNumberedHoldsFromSchemaSix();
+            if (previousSchema == 7) document.MigrateDirectMeshStockHoldFromSchemaSeven();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }

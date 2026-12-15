@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OpenSPMouse.Core.Profiles;
 
 namespace OpenSPMouse.Tests.Profiles;
@@ -30,6 +31,8 @@ public sealed class FusionTabProfileTests
         Assert.Equal("tool:pcb-profile", document.ResolveButton(fusion, 14,
             "fusion.tab.pcbtab")?.ShortAction.Value);
         Assert.Equal("L", document.ResolveButton(fusion, 13, "fusion.tab.sketchtab")?.ShortAction.Value);
+        Assert.Equal("tool:measure", document.ResolveButton(fusion, 13,
+            "fusion.tab.parameshbasefeaturetab")?.LongAction.Value);
 
         // Sparse pages carry explicit empty bindings so they do not inherit
         // unrelated Solid commands in their unused slots.
@@ -88,7 +91,7 @@ public sealed class FusionTabProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             var fusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(7, loaded.SchemaVersion);
+            Assert.Equal(8, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(88, loaded.LcdBrightnessPercent);
             Assert.Equal("tool:create-sketch", loaded.ResolveButton(fusion, 13)?.ShortAction.Value);
@@ -136,5 +139,87 @@ public sealed class FusionTabProfileTests
                 "fusion.sketch")?.ShortAction.Value);
         }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SchemaSevenUpgradesOnlyTheStockDirectMeshFirstHold()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-direct-mesh-v7-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var old = SchemaSevenDirectMeshDocument();
+            var original = JsonSerializer.Serialize(old);
+            File.WriteAllText(path, original);
+
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            var binding = loaded.ResolveButton(loaded.ForExecutable("Fusion360.exe"), 13,
+                "fusion.tab.parameshbasefeaturetab");
+            Assert.Equal(8, loaded.SchemaVersion);
+            Assert.Equal(67, loaded.LcdBrightnessPercent);
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Equal("tool:insert-mesh", binding?.ShortAction.Value);
+            Assert.Equal("Measure", binding?.LongLabel);
+            Assert.Equal("tool:measure", binding?.LongAction.Value);
+            Assert.Equal("builtin:fusion-tool-measure", binding?.LongIconPath);
+            Assert.Equal(original, File.ReadAllText(path));
+
+            store.Save(loaded);
+            Assert.False(store.Load().HasUnsavedProfileMigration);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("icon")]
+    [InlineData("action")]
+    [InlineData("removed")]
+    public void SchemaSevenPreservesCustomizedOrRemovedDirectMeshFirstHold(string variant)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-direct-mesh-v7-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var old = SchemaSevenDirectMeshDocument();
+            var direct = old.ForExecutable("Fusion360.exe").Contexts.Single(context =>
+                context.Id == "fusion.tab.parameshbasefeaturetab");
+            var binding = direct.Buttons.Single(button => button.Key == 13);
+            switch (variant)
+            {
+                case "icon": binding.LongIconPath = "my-mesh-icon.png"; break;
+                case "action": binding.LongAction = new ButtonAction
+                    { Kind = ButtonActionKind.AppCommand, Value = "tool:mesh-smooth" }; break;
+                case "removed": direct.Buttons.Remove(binding); break;
+            }
+            File.WriteAllText(path, JsonSerializer.Serialize(old));
+
+            var loaded = new ProfileStore(path).Load();
+            var loadedDirect = loaded.ForExecutable("Fusion360.exe").Contexts.Single(context =>
+                context.Id == "fusion.tab.parameshbasefeaturetab");
+            var result = loadedDirect.Buttons.FirstOrDefault(button => button.Key == 13);
+            Assert.Equal(8, loaded.SchemaVersion);
+            if (variant == "removed") Assert.Null(result);
+            else
+            {
+                Assert.Equal("Tessellate", result?.LongLabel);
+                Assert.Equal(variant == "action" ? "tool:mesh-smooth" : "tool:mesh-tessellate",
+                    result?.LongAction.Value);
+                Assert.Equal(variant == "icon" ? "my-mesh-icon.png" :
+                    "builtin:fusion-tool-mesh-tessellate", result?.LongIconPath);
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static ProfileDocument SchemaSevenDirectMeshDocument()
+    {
+        var document = new ProfileDocument { SchemaVersion = 7, LcdBrightnessPercent = 67 };
+        var direct = document.ForExecutable("Fusion360.exe").Contexts.Single(context =>
+            context.Id == "fusion.tab.parameshbasefeaturetab");
+        var binding = direct.Buttons.Single(button => button.Key == 13);
+        binding.LongLabel = "Tessellate";
+        binding.LongIconPath = "builtin:fusion-tool-mesh-tessellate";
+        binding.LongAction = new ButtonAction
+            { Kind = ButtonActionKind.AppCommand, Value = "tool:mesh-tessellate" };
+        return document;
     }
 }
