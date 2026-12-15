@@ -38,7 +38,7 @@ catalog; that check does not establish whether a command runs in a live tab.
 | Form | Passed: the opt-in probe observed `TSplineEnvironment`/`FormTab`; the exact-match fix switched the LCD to Form, all five taps and five holds worked once with matching icons, and exiting Form restored the normal Design page and smooth single motion. |
 | Base Feature Solid | Passed: page changed while editing a base feature; all five taps and five holds matched and started once with Fusion responsive. |
 | Base Feature Surface | Passed: page changed and all five taps and five holds matched and started once; exiting the base feature restored the ordinary Design page and smooth single motion. |
-| Direct Mesh Editing | The opt-in probe observed `ParaMeshEnvironment`/`ParaMeshBaseFeatureTab` after selecting the mesh body. An exact-match page/tool fix is installed and pending a live retest. |
+| Direct Mesh Editing | Passed: the opt-in probe observed `ParaMeshEnvironment`/`ParaMeshBaseFeatureTab`; after the exact-match fix, the LCD showed Direct Mesh Editing, all five taps and five holds worked with matching icons, and exit restored the ordinary Mesh page and smooth single motion. |
 | Assembly, Position, PCB, Package | Hidden or conditional at capture; live behavior unverified. Sketch contextual editing was tested separately. |
 
 Record unavailable tabs as unverified rather than treating catalog presence as
