@@ -6,6 +6,12 @@ The release goal is one installer for a clean Windows 10 or 11 x64 PC. It must i
 
 `packaging/build-installer.ps1` publishes the .NET 10 WPF app self-contained for `win-x64`. Inno Setup wraps the publish folder into a per-user EXE installer and shows the LCD setup guide after installation. The resulting installer needs no .NET runtime on the destination PC. It does **not** include a trusted MI_00 driver package and therefore does not yet meet the one-step clean-machine goal. The guided Zadig step is temporary; once a signed installer ships, Zadig remains a development and recovery tool.
 
+## Guided inbox alternative
+
+Microsoft also [documents](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation) a manual Device Manager choice of the inbox **WinUsb Device** class driver, followed by setting `DeviceInterfaceGUIDs` under the exact display child's `Device Parameters` and reconnecting on the same USB port. Read-only SetupAPI probing on the development PC found that class driver for `MI_00`; this device does not advertise the `USB\MS_COMP_WINUSB` compatible ID, so Windows will not choose it automatically. A future guided helper can verify `USB\VID_046D&PID_C629&MI_00`, assist with the class selection, register this project's fixed interface GUID with elevation, and test the LCD and `MI_01` HID afterward. The manual class selection and per-port registry step need clean-machine validation. An automatic [DiInstallDevice](https://learn.microsoft.com/en-us/windows/win32/api/newdev/nf-newdev-diinstalldevice) bind remains an experiment until it works on a clean, initially unbound display child; the current machine already has a WinUSB binding and cannot establish that case.
+
+## Build
+
 Build with the .NET 10 SDK and Inno Setup 6.3 or newer:
 
 ```powershell
