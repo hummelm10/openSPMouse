@@ -54,6 +54,26 @@ public sealed class ProfileTests
     }
 
     [Fact]
+    public void PhysicalMenuAndSpeedKeysUseProfileActionsWithinSchemaRange()
+    {
+        var global = ProfileDefinition.CreateGlobal();
+        Assert.Equal(ButtonActionKind.OpenSettings, global.GetOrCreateButton(1).ShortAction.Kind);
+        Assert.Equal(ButtonActionKind.IncreaseSensitivity, global.GetOrCreateButton(30).ShortAction.Kind);
+        Assert.Equal(ButtonActionKind.DecreaseSensitivity, global.GetOrCreateButton(31).ShortAction.Kind);
+
+        global.Axes.Tx.Sensitivity = 0;
+        global.Axes.Ty.Sensitivity = 9.5;
+        global.Axes.ScaleSensitivity(1.1);
+        Assert.Equal(0, global.Axes.Tx.Sensitivity);
+        Assert.Equal(10, global.Axes.Ty.Sensitivity);
+        Assert.Equal(1.1, global.Axes.Tz.Sensitivity, 6);
+        global.Axes.ScaleSensitivity(1.0 / 1.1);
+        Assert.Equal(0, global.Axes.Tx.Sensitivity);
+        Assert.InRange(global.Axes.Ty.Sensitivity, 9.09, 9.10);
+        global.Axes.Validate();
+    }
+
+    [Fact]
     public void XmlPreviewImportsUserMappingWithoutEmbeddedArtwork()
     {
         const string xml = """

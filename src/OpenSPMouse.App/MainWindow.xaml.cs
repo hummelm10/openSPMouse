@@ -288,8 +288,21 @@ public partial class MainWindow : Window
                 case ButtonActionKind.ToggleDominant:
                     _activeProfile.Axes.DominantAxisOnly = !_activeProfile.Axes.DominantAxisOnly;
                     break;
+                case ButtonActionKind.OpenSettings:
+                    ShowFromTray();
+                    MessageStatus.Text = "Settings opened";
+                    break;
+                case ButtonActionKind.IncreaseSensitivity:
+                    _activeProfile.Axes.ScaleSensitivity(1.1);
+                    MessageStatus.Text = "Motion sensitivity increased";
+                    break;
+                case ButtonActionKind.DecreaseSensitivity:
+                    _activeProfile.Axes.ScaleSensitivity(1.0 / 1.1);
+                    MessageStatus.Text = "Motion sensitivity decreased";
+                    break;
             }
-            if (action.Kind is ButtonActionKind.ToggleTranslation or ButtonActionKind.ToggleRotation or ButtonActionKind.ToggleDominant)
+            if (action.Kind is ButtonActionKind.ToggleTranslation or ButtonActionKind.ToggleRotation or ButtonActionKind.ToggleDominant
+                or ButtonActionKind.IncreaseSensitivity or ButtonActionKind.DecreaseSensitivity)
             {
                 _dirty = true;
                 if (_editingProfile == _activeProfile) LoadAxes(_activeProfile);

@@ -52,6 +52,7 @@ public sealed class ProfileDefinition
         // (13-17) intentionally start unassigned so users can name their own pages.
         Buttons =
         [
+            Default(1, "Open settings", ButtonActionKind.OpenSettings),
             Default(2, "Fit", ButtonActionKind.AppCommand, "fit"),
             Default(3, "Top", ButtonActionKind.AppCommand, "top"),
             Default(4, "Left", ButtonActionKind.AppCommand, "left"),
@@ -67,7 +68,9 @@ public sealed class ProfileDefinition
             Default(26, "Ctrl", ButtonActionKind.Shortcut, "Ctrl"),
             Default(27, "Rotation on/off", ButtonActionKind.ToggleRotation),
             Default(28, "Pan/zoom on/off", ButtonActionKind.ToggleTranslation),
-            Default(29, "Dominant axis on/off", ButtonActionKind.ToggleDominant)
+            Default(29, "Dominant axis on/off", ButtonActionKind.ToggleDominant),
+            Default(30, "Increase sensitivity", ButtonActionKind.IncreaseSensitivity),
+            Default(31, "Decrease sensitivity", ButtonActionKind.DecreaseSensitivity)
         ]
     };
 
@@ -134,6 +137,14 @@ public sealed class AxisConfiguration
             throw new InvalidDataException("Dead zone must be between 0 and 1.");
         foreach (var axis in new[] { Tx, Ty, Tz, Rx, Ry, Rz }) axis.Validate();
     }
+
+    public void ScaleSensitivity(double factor)
+    {
+        if (!double.IsFinite(factor) || factor <= 0)
+            throw new ArgumentOutOfRangeException(nameof(factor));
+        foreach (var axis in new[] { Tx, Ty, Tz, Rx, Ry, Rz })
+            axis.Sensitivity = Math.Clamp(axis.Sensitivity * factor, 0, 10);
+    }
 }
 
 public sealed class AxisControl
@@ -171,7 +182,8 @@ public sealed class ButtonBinding
 public enum ButtonActionKind
 {
     None, Shortcut, AppCommand, MouseLeftClick, MouseRightClick, MouseMiddleClick,
-    WheelUp, WheelDown, ToggleTranslation, ToggleRotation, ToggleDominant
+    WheelUp, WheelDown, ToggleTranslation, ToggleRotation, ToggleDominant,
+    OpenSettings, IncreaseSensitivity, DecreaseSensitivity
 }
 
 public sealed class ButtonAction
