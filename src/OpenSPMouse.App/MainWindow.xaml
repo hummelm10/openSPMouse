@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="OpenSPMouse" Icon="Assets/openspmouse.ico" Width="1100" Height="740" MinWidth="900" MinHeight="620"
-        Background="#F4F6FA" Loaded="Window_Loaded" Activated="Window_Activated" Closing="Window_Closing">
+        Background="#F4F6FA" Loaded="Window_Loaded" Activated="Window_Activated" Deactivated="Window_Deactivated" Closing="Window_Closing">
     <Window.Resources>
         <Style TargetType="Button"><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="10,6"/></Style>
         <Style TargetType="TextBox"><Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="5"/></Style>
@@ -65,9 +65,9 @@
                                 <TextBlock Text="Dead zone" Width="110"/>
                                 <Slider x:Name="DeadZoneSlider" Minimum="0" Maximum="0.35" Width="260" ValueChanged="AxisChanged"/>
                                 <TextBlock x:Name="DeadZoneValue" Width="45" Margin="8,0,0,0"/></StackPanel>
+                            <CheckBox x:Name="DominantAxisCheck" Content="Dominant axis only" Checked="AxisChanged" Unchecked="AxisChanged"/>
                             <CheckBox x:Name="TranslationEnabledCheck" Content="Enable pan and zoom" Checked="AxisChanged" Unchecked="AxisChanged"/>
                             <CheckBox x:Name="RotationEnabledCheck" Content="Enable rotation" Checked="AxisChanged" Unchecked="AxisChanged"/>
-                            <CheckBox x:Name="DominantAxisCheck" Content="Dominant axis only" Checked="AxisChanged" Unchecked="AxisChanged"/>
                             <Separator Margin="0,14"/>
                             <ItemsControl x:Name="AxisList"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="43">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="290"/><ColumnDefinition Width="60"/><ColumnDefinition Width="80"/><ColumnDefinition Width="75"/></Grid.ColumnDefinitions>
@@ -112,7 +112,7 @@
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <TextBlock Text="Choose action" VerticalAlignment="Center"/><ComboBox x:Name="ShortPresetCombo" Grid.Column="1" Grid.ColumnSpan="3" Margin="3" DisplayMemberPath="Label" SelectionChanged="ShortPreset_SelectionChanged" ToolTip="Choose a named action. Kind and value below remain editable for custom actions."/>
                                 <TextBlock Grid.Row="1" Text="Display label" VerticalAlignment="Center"/><TextBox x:Name="ShortLabelBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
-                                <TextBlock Grid.Row="2" Text="Advanced kind / value" VerticalAlignment="Center"/><ComboBox x:Name="ShortKindCombo" Grid.Row="2" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="2" Text="Advanced" VerticalAlignment="Center"/><ComboBox x:Name="ShortKindCombo" Grid.Row="2" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
                                 <TextBox x:Name="ShortValueBox" Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut chord or integration command ID. Choose a named action above if you do not know the ID." TextChanged="ButtonEditor_Changed"/>
                                 <TextBlock Grid.Row="3" Text="Icon image" VerticalAlignment="Center"/><TextBox x:Name="ShortIconBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed" ToolTip="Image file path or built-in icon ID"/>
                                 <Button Grid.Row="3" Grid.Column="3" Content="Browse…" Click="ShortIcon_Click"/>
@@ -130,7 +130,7 @@
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <TextBlock Text="Choose action" VerticalAlignment="Center"/><ComboBox x:Name="LongPresetCombo" Grid.Column="1" Grid.ColumnSpan="3" Margin="3" DisplayMemberPath="Label" SelectionChanged="LongPreset_SelectionChanged" ToolTip="Choose a named hold action. Kind and value below remain editable for custom actions."/>
                                 <TextBlock Grid.Row="1" Text="Display label" VerticalAlignment="Center"/><TextBox x:Name="LongLabelBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
-                                <TextBlock Grid.Row="2" Text="Advanced kind / value" VerticalAlignment="Center"/><ComboBox x:Name="LongKindCombo" Grid.Row="2" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="2" Text="Advanced" VerticalAlignment="Center"/><ComboBox x:Name="LongKindCombo" Grid.Row="2" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
                                 <TextBox x:Name="LongValueBox" Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut chord or integration command ID. Choose a named action above if you do not know the ID." TextChanged="ButtonEditor_Changed"/>
                                 <TextBlock Grid.Row="3" Text="Icon image" VerticalAlignment="Center"/><TextBox x:Name="LongIconBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed" ToolTip="Image file path or built-in icon ID"/>
                                 <Button Grid.Row="3" Grid.Column="3" Content="Browse…" Click="LongIcon_Click"/>
@@ -143,12 +143,16 @@
                                 </StackPanel>
                                 <Button x:Name="LongRestoreIconButton" Grid.Row="4" Grid.Column="3" Content="Restore default" VerticalAlignment="Center" Click="LongRestoreIcon_Click"/>
                             </Grid></GroupBox>
-                            <TextBlock Text="Choose a named action above, or enter a custom shortcut (for example Ctrl+Shift+Z). App commands require a supported integration." Foreground="#61758A" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                            <TextBlock Text="Choose a named action above, or enter a custom shortcut (for example Ctrl+Shift+Z). App commands require a supported integration. Restore default uses the bundled icon for this profile, context, and physical key; it cannot recover a previously chosen custom file." Foreground="#61758A" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </StackPanel></ScrollViewer></TabItem>
                         <TabItem Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="The preview follows the selected mapping context in the Buttons tab. With Fusion active, the physical page follows its current Design tab or Sketch mode. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,14"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
+                            <TextBlock Text="The editor shows the selected profile and Buttons mapping context on the physical LCD. Return to an application to resume its live page. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,9"/>
+                            <CheckBox x:Name="FollowActivePreviewCheck" Content="Follow last active application when editor opens" IsChecked="True"
+                                      Checked="FollowActivePreview_Changed" Unchecked="FollowActivePreview_Changed" Margin="3,0,0,6"/>
+                            <TextBlock x:Name="PreviewPageStatus" Text="Preview page: checking" Foreground="#385371"
+                                       TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="3,0,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button Content="Show selected page on device" Click="RefreshDisplay_Click"/>
                                 <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/>
                                 <TextBlock x:Name="BrightnessStatus" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
                             <Border Background="Black" Width="640" Height="480" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">

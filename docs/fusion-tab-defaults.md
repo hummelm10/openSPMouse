@@ -28,7 +28,8 @@ exposes them when their corresponding editor or document state is active.
 
 The five numbered function keys use **tap** for these commands. Their held
 actions are empty by default and remain editable. The base view keys keep their
-camera actions; no numbered function-key default changes the view. The fallback
+camera actions, including HID 9 and 10 for clockwise and counterclockwise 90°
+rolls; no numbered function-key default changes the view. The fallback
 `fusion.design` page uses the Solid tools, and `fusion.tab.solidtab` inherits
 that page so editing the fallback changes the normal Solid page. The
 `fusion.tab.sketchtab` page mirrors the existing sketch shortcuts for brief
@@ -41,10 +42,13 @@ icon names are listed in `src/OpenSPMouse.App/Assets/ButtonIcons/fusion-tools.ts
 their original generated PNGs use `builtin:fusion-tool-<slug>`.
 
 Profile schema 5 replaces exact, unedited schema 4 view defaults on F1–F5 with
-the Solid tool defaults and adds the 16 missing tab pages. Custom app/global
-bindings, custom context keys, and deliberately removed keys remain as saved.
-The upgrade happens in memory until the profile is saved. Schema 5 loads do not
-reseed keys removed to use an inherited mapping.
+the Solid tool defaults and adds the 16 missing tab pages. Schema 6 adds Global
+mouse actions for the five numbered keys and maps the two physical 90-degree
+base keys: HID 9 clockwise and HID 10 counterclockwise. Fusion's app/context
+pages override the stock Global mouse actions. Custom app/global bindings,
+custom context keys, and deliberately removed keys remain as saved. Upgrades
+happen in memory until the profile is saved. Schema 6 loads do not reseed keys
+removed to use an inherited mapping.
 
 The sketch shortcuts have been exercised in Fusion. The new Solid tools and
 other tab pages, especially commands in hidden Assembly and PCB contexts,

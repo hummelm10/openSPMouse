@@ -67,6 +67,8 @@ public sealed class ContextProfileTests
     [InlineData("tool:create-sketch", "tool", "create-sketch")]
     [InlineData(" TOOL:Revolve ", "tool", "revolve")]
     [InlineData("view:top", "view", "top")]
+    [InlineData("view:roll90", "view", "roll90")]
+    [InlineData("view:roll90-ccw", "view", "roll90-ccw")]
     [InlineData("fit", "view", "fit")]
     public void FusionBridgeBuildsBoundedSymbolicCommands(string command, string kind, string name)
     {

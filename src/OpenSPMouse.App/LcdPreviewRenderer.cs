@@ -34,8 +34,7 @@ internal static class LcdPreviewRenderer
                 contextLabel = "Design";
             Text(dc, contextLabel is null ? profile.Name : profile.Name + " · " + contextLabel,
                 11, 7, 15, Brushes.White, 205);
-            Text(dc, $"T:{(profile.Axes.TranslationEnabled ? "on" : "off")} R:{(profile.Axes.RotationEnabled ? "on" : "off")}",
-                220, 10, 9, new SolidColorBrush(Color.FromRgb(167, 224, 255)), 95);
+            DrawModeIndicators(dc, profile.Axes);
             for (var i = 0; i < 5; i++)
             {
                 var key = i + 13;
@@ -77,6 +76,73 @@ internal static class LcdPreviewRenderer
             null, dimmed, width * 2);
         preview.Freeze();
         return (preview, dimmed);
+    }
+
+    private static void DrawModeIndicators(DrawingContext dc, AxisConfiguration axes)
+    {
+        // The same 320x240 header is sent to the device and shown in the GUI.
+        // Three separated 26px cells make each hardware toggle readable on LCD.
+        DrawModeIndicator(dc, 221, axes.DominantAxisOnly, ModeIndicator.Dominant);
+        DrawModeIndicator(dc, 251, axes.TranslationEnabled, ModeIndicator.PanZoom);
+        DrawModeIndicator(dc, 281, axes.RotationEnabled, ModeIndicator.Rotation);
+    }
+
+    private enum ModeIndicator { PanZoom, Rotation, Dominant }
+
+    private static void DrawModeIndicator(DrawingContext dc, double x, bool enabled, ModeIndicator mode)
+    {
+        const double y = 3;
+        var fill = new SolidColorBrush(enabled ? Color.FromRgb(24, 80, 83) : Color.FromRgb(43, 57, 69));
+        var edge = new Pen(new SolidColorBrush(enabled ? Color.FromRgb(35, 203, 184) :
+            Color.FromRgb(113, 133, 149)), 1);
+        var ink = new Pen(new SolidColorBrush(enabled ? Color.FromRgb(225, 252, 248) :
+            Color.FromRgb(151, 168, 181)), 1.8)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+            LineJoin = PenLineJoin.Round
+        };
+        dc.DrawRoundedRectangle(fill, edge, new Rect(x, y, 26, 24), 4, 4);
+
+        var cx = x + 13;
+        var cy = y + 12;
+        switch (mode)
+        {
+            case ModeIndicator.PanZoom:
+                // Four arrows represent cap translation, including zoom.
+                dc.DrawLine(ink, new Point(cx - 7, cy), new Point(cx + 7, cy));
+                dc.DrawLine(ink, new Point(cx, cy - 7), new Point(cx, cy + 7));
+                dc.DrawLine(ink, new Point(cx - 7, cy), new Point(cx - 4, cy - 3));
+                dc.DrawLine(ink, new Point(cx - 7, cy), new Point(cx - 4, cy + 3));
+                dc.DrawLine(ink, new Point(cx + 7, cy), new Point(cx + 4, cy - 3));
+                dc.DrawLine(ink, new Point(cx + 7, cy), new Point(cx + 4, cy + 3));
+                dc.DrawLine(ink, new Point(cx, cy - 7), new Point(cx - 3, cy - 4));
+                dc.DrawLine(ink, new Point(cx, cy - 7), new Point(cx + 3, cy - 4));
+                dc.DrawLine(ink, new Point(cx, cy + 7), new Point(cx - 3, cy + 4));
+                dc.DrawLine(ink, new Point(cx, cy + 7), new Point(cx + 3, cy + 4));
+                break;
+            case ModeIndicator.Rotation:
+                dc.DrawEllipse(null, ink, new Point(cx, cy), 6, 6);
+                // A small arrowhead separates rotation from dominant-axis mode.
+                dc.DrawLine(ink, new Point(cx + 5, cy - 5), new Point(cx + 8, cy - 5));
+                dc.DrawLine(ink, new Point(cx + 8, cy - 5), new Point(cx + 7, cy - 2));
+                break;
+            case ModeIndicator.Dominant:
+                var subdued = new Pen(new SolidColorBrush(enabled ? Color.FromRgb(88, 151, 155) :
+                    Color.FromRgb(128, 143, 153)), 1.4);
+                dc.DrawLine(subdued, new Point(cx - 7, cy + 5), new Point(cx + 7, cy - 5));
+                dc.DrawLine(subdued, new Point(cx - 7, cy - 5), new Point(cx + 7, cy + 5));
+                dc.DrawLine(ink, new Point(cx, cy + 7), new Point(cx, cy - 7));
+                dc.DrawLine(ink, new Point(cx, cy - 7), new Point(cx - 3, cy - 3));
+                dc.DrawLine(ink, new Point(cx, cy - 7), new Point(cx + 3, cy - 3));
+                break;
+        }
+
+        if (!enabled)
+        {
+            var slash = new Pen(new SolidColorBrush(Color.FromRgb(255, 176, 76)), 1.8);
+            dc.DrawLine(slash, new Point(x + 5, y + 20), new Point(x + 21, y + 4));
+        }
     }
 
     private static bool DrawIcon(DrawingContext dc, string? path, int x, int y, int size)

@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private readonly IntegrationManager _integrations = new();
     private readonly DispatcherTimer _foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    private readonly SemaphoreSlim _displayRefreshGate = new(1, 1);
     private readonly DispatcherTimer _longHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private readonly Stopwatch _buttonClock = Stopwatch.StartNew();
     private readonly ButtonGestureTracker _buttonGestures = new();
@@ -40,8 +41,10 @@ public partial class MainWindow : Window
     private System.Windows.Forms.NotifyIcon? _tray;
     private ProfileDefinition? _editingProfile;
     private ProfileDefinition _activeProfile;
+    private ProfileDefinition? _lastExternalPreviewProfile;
     private string? _activeExecutable;
     private string _activeContext = string.Empty;
+    private string _lastExternalPreviewContext = string.Empty;
     private string _editingContextId = string.Empty;
     private string _lastExternalProfile = "none";
     private string? _loadError;
@@ -55,9 +58,13 @@ public partial class MainWindow : Window
     private byte _brightness = 100;
     private byte _savedBrightness = 100;
     private bool _loadingEditor;
+    private bool _automaticPreviewSelection = true;
+    private bool _editorPreviewMode;
+    private bool _editorPreviewPinned;
     private bool _exitRequested;
     private bool _dirty;
     private int _reconnectTicks;
+    private long _displayRefreshVersion;
 
     public MainWindow()
     {
@@ -81,6 +88,7 @@ public partial class MainWindow : Window
         _loadingEditor = false;
         ProfileList.SelectedItem = _profiles.GlobalProfile;
         ButtonKeyCombo.SelectedItem = _editingButtonKey;
+        _automaticPreviewSelection = false;
         _foregroundTimer.Tick += ForegroundTimer_Tick;
         _displayTimer.Tick += DisplayTimer_Tick;
         _longHoldTimer.Tick += LongHoldTimer_Tick;
@@ -89,6 +97,7 @@ public partial class MainWindow : Window
         {
             if (!string.Equals(_activeContext, context, StringComparison.Ordinal)) ReleasePressedButtons();
             _activeContext = context;
+            if (!_editorPreviewMode && _activeExecutable is not null) _lastExternalPreviewContext = context;
             var contextName = _activeProfile.Contexts.FirstOrDefault(item =>
                 string.Equals(item.Id, context, StringComparison.OrdinalIgnoreCase))?.Name;
             RuntimeContextStatus.Text = string.IsNullOrEmpty(context) ? string.Empty :
@@ -159,18 +168,66 @@ public partial class MainWindow : Window
     }
 
     private void Window_Activated(object sender, EventArgs e) => DeactivateForEditor();
+    private void Window_Deactivated(object sender, EventArgs e) => Dispatcher.BeginInvoke((Action)UpdateForegroundProfile);
 
     private void DeactivateForEditor()
     {
-        if (_activeExecutable is null && ActiveAppStatus.Text == "Editor") return;
+        var wasEditorPreview = _editorPreviewMode;
+        _editorPreviewMode = true;
+        if (_activeExecutable is null && ActiveAppStatus.Text == "Editor")
+        {
+            if (!wasEditorPreview) RequestDisplayRefresh();
+            return;
+        }
+        if (_activeExecutable is not null)
+        {
+            _lastExternalPreviewProfile = _activeProfile;
+            _lastExternalPreviewContext = _activeContext;
+        }
         ReleasePressedButtons();
         _integrations.SetActiveProcess(null);
         _activeExecutable = null;
         _activeProfile = _profiles.GlobalProfile;
         _activeContext = string.Empty;
+        if (!_editorPreviewPinned) FollowLastActiveProfileForPreview();
         RuntimeContextStatus.Text = string.Empty;
         ActiveAppStatus.Text = "Editor";
         IntegrationStatus.Text = _integrations.Status;
+        RequestDisplayRefresh();
+    }
+
+    private void FollowLastActiveProfileForPreview()
+    {
+        var profile = _lastExternalPreviewProfile;
+        if (profile is null || !_profiles.Profiles.Contains(profile)) return;
+        _automaticPreviewSelection = true;
+        try
+        {
+            _editingContextId = _lastExternalPreviewContext;
+            if (!ReferenceEquals(ProfileList.SelectedItem, profile)) ProfileList.SelectedItem = profile;
+            else
+            {
+                LoadButtonContext(profile);
+                LoadButton(profile, _editingButtonKey);
+            }
+        }
+        finally { _automaticPreviewSelection = false; }
+    }
+
+    private void PinEditorPreview()
+    {
+        _editorPreviewPinned = true;
+        if (FollowActivePreviewCheck.IsChecked != true) return;
+        _automaticPreviewSelection = true;
+        try { FollowActivePreviewCheck.IsChecked = false; }
+        finally { _automaticPreviewSelection = false; }
+    }
+
+    private void FollowActivePreview_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_automaticPreviewSelection) return;
+        _editorPreviewPinned = FollowActivePreviewCheck.IsChecked != true;
+        if (!_editorPreviewPinned && _editorPreviewMode) FollowLastActiveProfileForPreview();
         RequestDisplayRefresh();
     }
 
@@ -252,7 +309,7 @@ public partial class MainWindow : Window
         }
         // Presses in the editor identify keys for mapping, without executing the
         // mapping against the editor or the previously focused CAD application.
-        if (IsActive) return;
+        if (_editorPreviewMode || IsActive) return;
         if (DelegateButtonToNativeMitCad(_activeProfile, _activeExecutable, editingKey)) return;
         if (dedicatedHold)
         {
@@ -326,7 +383,7 @@ public partial class MainWindow : Window
     {
         // A focus change can occur between foreground polls while a key is held.
         UpdateForegroundProfile();
-        if (IsActive)
+        if (_editorPreviewMode || IsActive)
         {
             ReleasePressedButtons();
             return;
@@ -421,6 +478,11 @@ public partial class MainWindow : Window
         if (hwnd == IntPtr.Zero) return;
         GetWindowThreadProcessId(hwnd, out uint processId);
         if (processId == 0) return;
+        if (processId == (uint)Environment.ProcessId)
+        {
+            DeactivateForEditor();
+            return;
+        }
         string executable;
         try
         {
@@ -429,10 +491,19 @@ public partial class MainWindow : Window
             catch { executable = process.ProcessName + ".exe"; }
         }
         catch { return; }
-        if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase)) return;
+        if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase))
+        {
+            if (_editorPreviewMode)
+            {
+                _editorPreviewMode = false;
+                RequestDisplayRefresh();
+            }
+            return;
+        }
         ReleasePressedButtons();
         _activeExecutable = executable;
         _activeProfile = _profiles.ForExecutable(executable);
+        _editorPreviewMode = false;
         var fileName = System.IO.Path.GetFileName(executable);
         ActiveAppStatus.Text = fileName + " → " + _activeProfile.Name;
         _lastExternalProfile = fileName + " → " + _activeProfile.Name;
@@ -440,6 +511,8 @@ public partial class MainWindow : Window
         _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         _integrations.SetActiveProcess(fileName);
         _activeContext = _integrations.ActiveContext;
+        _lastExternalPreviewProfile = _activeProfile;
+        _lastExternalPreviewContext = _activeContext;
         IntegrationStatus.Text = _integrations.Status;
         RequestDisplayRefresh();
     }
@@ -500,6 +573,7 @@ public partial class MainWindow : Window
     private void ProfileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingEditor) return;
+        if (_editorPreviewMode && !_automaticPreviewSelection) PinEditorPreview();
         SaveCurrentEditor();
         _editingProfile = ProfileList.SelectedItem as ProfileDefinition;
         if (_editingProfile is null) return;
@@ -598,6 +672,7 @@ public partial class MainWindow : Window
     {
         if (_loadingEditor || _editingProfile is null || ButtonContextCombo.SelectedItem is not ButtonContextOption option)
             return;
+        if (_editorPreviewMode && !_automaticPreviewSelection) PinEditorPreview();
         _editingContextId = option.Id;
         LoadButton(_editingProfile, _editingButtonKey);
         RequestDisplayRefresh();
@@ -928,6 +1003,7 @@ public partial class MainWindow : Window
 
     private void RequestDisplayRefresh()
     {
+        Interlocked.Increment(ref _displayRefreshVersion);
         _displayTimer.Stop();
         _displayTimer.Start();
     }
@@ -940,22 +1016,40 @@ public partial class MainWindow : Window
 
     private async Task RefreshDisplayAsync()
     {
+        var generation = Interlocked.Increment(ref _displayRefreshVersion);
         try
         {
-            var preview = LcdPreviewRenderer.Render(_editingProfile ?? _activeProfile,
-                _profiles.GlobalProfile, _brightness,
-                _editingProfile is null ? _activeContext : _editingContextId);
-            LcdPreviewImage.Source = preview.Preview;
+            var source = LcdDisplaySourceSelector.Select(_editorPreviewMode,
+                _editingProfile, _editingContextId, _activeProfile, _activeContext);
+            var frame = LcdPreviewRenderer.Render(source.Profile,
+                _profiles.GlobalProfile, _brightness, source.ContextId);
+            LcdPreviewImage.Source = frame.Preview;
+            var contextName = source.Profile.Contexts.FirstOrDefault(context =>
+                string.Equals(context.Id, source.ContextId, StringComparison.OrdinalIgnoreCase))?.Name;
+            var pageName = source.Profile.Name + (string.IsNullOrWhiteSpace(contextName)
+                ? string.Empty : " · " + contextName);
+            PreviewPageStatus.Text = source.IsEditorPreview
+                ? "Selected page on device: " + pageName : "Live page: " + pageName;
             if (_display?.IsConnected != true) return;
-            var active = IsActive ? preview :
-                LcdPreviewRenderer.Render(_activeProfile, _profiles.GlobalProfile, _brightness, _activeContext);
-            await _display.WriteFrameAsync(active.Rgb565);
-            DisplayStatus.Text = "Connected";
+            await _displayRefreshGate.WaitAsync();
+            try
+            {
+                // The USB transport serializes writes. Skip frames that became
+                // obsolete while a previous transfer was finishing.
+                if (generation != Volatile.Read(ref _displayRefreshVersion)) return;
+                await _display.WriteFrameAsync(frame.Rgb565);
+                if (generation == Volatile.Read(ref _displayRefreshVersion))
+                    DisplayStatus.Text = "Connected";
+            }
+            finally { _displayRefreshGate.Release(); }
         }
         catch (Exception ex)
         {
-            DisplayStatus.Text = "Unavailable";
-            DisplayStatus.ToolTip = ex.Message;
+            if (generation == Volatile.Read(ref _displayRefreshVersion))
+            {
+                DisplayStatus.Text = "Unavailable";
+                DisplayStatus.ToolTip = ex.Message;
+            }
         }
     }
 

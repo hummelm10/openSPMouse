@@ -46,6 +46,45 @@ public class ActionPresetCatalogTests
     }
 
     [Fact]
+    public void GlobalPickerNamesBothPhysicalRotateViewCommands()
+    {
+        var presets = ActionPresetCatalog.ForProfile(new ProfileDocument().GlobalProfile, null);
+
+        var clockwise = ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "view:roll90");
+        var counterclockwise = ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "view:roll90-ccw");
+        Assert.Equal("View · Rotate 90° clockwise", clockwise.Label);
+        Assert.Equal("View · Rotate 90° counterclockwise", counterclockwise.Label);
+        Assert.Equal("builtin:fusion-design-roll90", clockwise.SuggestedIcon);
+        Assert.Equal("builtin:fusion-design-roll90-ccw", counterclockwise.SuggestedIcon);
+        Assert.Same(clockwise, ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "roll90"));
+        Assert.Same(counterclockwise, ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "roll90-ccw"));
+
+        Assert.Equal("builtin:generic-mouse-left",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.MouseLeftClick, "").SuggestedIcon);
+        Assert.Equal("builtin:generic-mouse-right",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.MouseRightClick, "").SuggestedIcon);
+        Assert.Equal("builtin:generic-mouse-middle",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.MouseMiddleClick, "").SuggestedIcon);
+        Assert.Equal("builtin:generic-wheel-up",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.WheelUp, "").SuggestedIcon);
+        Assert.Equal("builtin:generic-wheel-down",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.WheelDown, "").SuggestedIcon);
+    }
+
+    [Theory]
+    [InlineData("MitCad.exe")]
+    [InlineData("SolidCraft.exe")]
+    public void OtherCadPickersNameInheritedRotateViewCommands(string executable)
+    {
+        var presets = ActionPresetCatalog.ForProfile(new ProfileDefinition { Executable = executable }, null);
+
+        Assert.Equal("View · Rotate 90° clockwise",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "view:roll90").Label);
+        Assert.Equal("View · Rotate 90° counterclockwise",
+            ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "view:roll90-ccw").Label);
+    }
+
+    [Fact]
     public void RestoringIconUsesBundledStarterRatherThanEditedProfile()
     {
         var fusion = new ProfileDocument().ForExecutable("Fusion360.exe");

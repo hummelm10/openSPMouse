@@ -86,7 +86,7 @@ public sealed class FusionTabProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             var fusion = loaded.ForExecutable("Fusion360.exe");
-            Assert.Equal(5, loaded.SchemaVersion);
+            Assert.Equal(6, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(88, loaded.LcdBrightnessPercent);
             Assert.Equal("tool:create-sketch", loaded.ResolveButton(fusion, 13)?.ShortAction.Value);

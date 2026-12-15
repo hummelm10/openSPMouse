@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
@@ -29,21 +29,27 @@ public sealed class ProfileDocument
 
     private static List<ProfileDefinition> CreateDefaultProfiles()
     {
-        var global = ProfileDefinition.CreateGlobal();
+        // Seed Fusion while Global F1-F5 are still absent. This lets its tool
+        // and Sketch pages override the generic mouse defaults added below.
+        var global = ProfileDefinition.CreateGlobalWithoutGenericFunctions();
         var profiles = new List<ProfileDefinition> { global };
-        AddMissingStarterProfiles(profiles, global);
+        AddMissingStarterProfiles(profiles, global, allowStockGenericFunctions: false);
+        global.Buttons.AddRange(ProfileDefinition.GenericFunctionButtons());
+        global.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
         return profiles;
     }
 
     /// <summary>Adds a missing Fusion starter profile during schema migration.</summary>
     public bool AddMissingStarterProfiles()
     {
-        if (!AddMissingStarterProfiles(Profiles, GlobalProfile)) return false;
+        if (!AddMissingStarterProfiles(Profiles, GlobalProfile,
+                allowStockGenericFunctions: SchemaVersion >= 6)) return false;
         HasUnsavedProfileMigration = true;
         return true;
     }
 
-    private static bool AddMissingStarterProfiles(List<ProfileDefinition> profiles, ProfileDefinition global)
+    private static bool AddMissingStarterProfiles(List<ProfileDefinition> profiles, ProfileDefinition global,
+        bool allowStockGenericFunctions)
     {
         const string executable = "Fusion360.exe";
         if (profiles.Any(p => !p.IsGlobal &&
@@ -55,16 +61,38 @@ public sealed class ProfileDocument
             Name = "Autodesk Fusion",
             Executable = executable,
             Axes = CopyAxes(global.Axes),
-            Buttons = CreateFusionToolButtons(global)
+            Buttons = CreateFusionToolButtons(global, allowStockGenericFunctions)
         };
         AddStockFusionBaseViewButtons(profile, global);
-        profile.Contexts.Add(CreateFusionSketchContext(global, profile));
-        AddFusionTabContexts(profile, global);
+        profile.Contexts.Add(CreateFusionSketchContext(global, profile, allowStockGenericFunctions));
+        AddFusionTabContexts(profile, global, allowStockGenericFunctions);
         profiles.Add(profile);
         return true;
     }
 
     internal void MarkUnsavedProfileMigration() => HasUnsavedProfileMigration = true;
+
+    /// <summary>
+    /// Adds generic mouse actions and the two physical 90-degree roll keys to
+    /// an older Global profile, leaving existing edits or explicit None bindings.
+    /// Only schema migration calls this, so saved removals persist afterward.
+    /// </summary>
+    public bool EnsureGlobalStarterButtons()
+    {
+        var global = GlobalProfile;
+        var stock = ProfileDefinition.CreateGlobal();
+        var changed = false;
+        foreach (var key in new[] { 9, 10, 13, 14, 15, 16, 17 })
+        {
+            if (global.Buttons.Any(binding => binding.Key == key)) continue;
+            global.Buttons.Add(stock.Buttons.Single(binding => binding.Key == key));
+            changed = true;
+        }
+        if (!changed) return false;
+        global.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
 
     /// <summary>
     /// Adds held opposite views to the three dual-function base keys. It leaves
@@ -83,7 +111,8 @@ public sealed class ProfileDocument
     {
         var fusion = FindFusionProfile();
         if (fusion is null) return false;
-        var eligible = EligibleFusionSketchButtons(GlobalProfile, fusion);
+        var eligible = EligibleFusionSketchButtons(GlobalProfile, fusion,
+            allowStockGenericFunctions: SchemaVersion >= 6);
         var context = fusion.Contexts.FirstOrDefault(item =>
             string.Equals(item.Id, "fusion.sketch", StringComparison.OrdinalIgnoreCase));
         if (context is null)
@@ -126,12 +155,14 @@ public sealed class ProfileDocument
     {
         var fusion = FindFusionProfile();
         if (fusion is null) return false;
-        var changed = AddFusionTabContexts(fusion, GlobalProfile);
+        var changed = AddFusionTabContexts(fusion, GlobalProfile,
+            allowStockGenericFunctions: SchemaVersion >= 6);
         if (changed) HasUnsavedProfileMigration = true;
         return changed;
     }
 
-    private static bool AddFusionTabContexts(ProfileDefinition fusion, ProfileDefinition global)
+    private static bool AddFusionTabContexts(ProfileDefinition fusion, ProfileDefinition global,
+        bool allowStockGenericFunctions)
     {
         var changed = false;
         foreach (var tab in FusionTabDefaults.Tabs)
@@ -144,8 +175,9 @@ public sealed class ProfileDocument
             var eligible = tab.ToolbarId switch
             {
                 "solidtab" => [],
-                "sketchtab" => EligibleFusionSketchButtons(global, fusion),
-                _ => EligibleFusionToolButtons(global, fusion, FusionTabDefaults.ButtonsFor(tab))
+                "sketchtab" => EligibleFusionSketchButtons(global, fusion, allowStockGenericFunctions),
+                _ => EligibleFusionToolButtons(global, fusion, FusionTabDefaults.ButtonsFor(tab),
+                    allowStockGenericFunctions)
             };
             fusion.Contexts.Add(new ProfileContextDefinition
             {
@@ -157,10 +189,20 @@ public sealed class ProfileDocument
     }
 
     private static List<ButtonBinding> EligibleFusionToolButtons(ProfileDefinition global,
-        ProfileDefinition fusion, ButtonBinding[] defaults) => defaults.Where(button =>
-        global.Buttons.All(binding => binding.Key != button.Key) &&
+        ProfileDefinition fusion, ButtonBinding[] defaults, bool allowStockGenericFunctions) => defaults.Where(button =>
+        !BlocksFusionDefault(global, button.Key, allowStockGenericFunctions) &&
         IsUnmodifiedFusionFunctionKey(fusion.Buttons.FirstOrDefault(binding => binding.Key == button.Key),
             button.Key)).ToList();
+
+    private static bool BlocksFusionDefault(ProfileDefinition global, int key,
+        bool allowStockGenericFunctions)
+    {
+        var existing = global.Buttons.FirstOrDefault(binding => binding.Key == key);
+        if (existing is null) return false;
+        if (!allowStockGenericFunctions) return true;
+        var stock = ProfileDefinition.GenericFunctionButtons().Single(button => button.Key == key);
+        return !SameBinding(existing, stock);
+    }
 
     private static bool IsUnmodifiedFusionFunctionKey(ButtonBinding? candidate, int key)
     {
@@ -230,16 +272,19 @@ public sealed class ProfileDocument
     private static bool IsEmptyAction(ButtonAction? action) =>
         action is not null && action.Kind == ButtonActionKind.None && string.IsNullOrEmpty(action.Value);
 
-    private static ProfileContextDefinition CreateFusionSketchContext(ProfileDefinition global, ProfileDefinition fusion) => new()
+    private static ProfileContextDefinition CreateFusionSketchContext(ProfileDefinition global,
+        ProfileDefinition fusion, bool allowStockGenericFunctions) => new()
     {
-        Id = "fusion.sketch", Name = "Sketch", Buttons = EligibleFusionSketchButtons(global, fusion)
+        Id = "fusion.sketch", Name = "Sketch",
+        Buttons = EligibleFusionSketchButtons(global, fusion, allowStockGenericFunctions)
     };
 
-    private static List<ButtonBinding> EligibleFusionSketchButtons(ProfileDefinition global, ProfileDefinition fusion)
+    private static List<ButtonBinding> EligibleFusionSketchButtons(ProfileDefinition global,
+        ProfileDefinition fusion, bool allowStockGenericFunctions)
     {
         return FusionSketchButtons().Where(button =>
         {
-            if (global.Buttons.Any(binding => binding.Key == button.Key)) return false;
+            if (BlocksFusionDefault(global, button.Key, allowStockGenericFunctions)) return false;
             var local = fusion.Buttons.FirstOrDefault(binding => binding.Key == button.Key);
             return IsUnmodifiedFusionFunctionKey(local, button.Key);
         }).ToList();
@@ -270,11 +315,12 @@ public sealed class ProfileDocument
         ShortAction = new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = shortcut }
     };
 
-    private static List<ButtonBinding> CreateFusionToolButtons(ProfileDefinition global)
+    private static List<ButtonBinding> CreateFusionToolButtons(ProfileDefinition global,
+        bool allowStockGenericFunctions)
     {
         // A user's Global function-key assignment takes precedence during migration.
         return FusionTabDefaults.SolidButtons()
-            .Where(button => global.Buttons.All(b => b.Key != button.Key)).ToList();
+            .Where(button => !BlocksFusionDefault(global, button.Key, allowStockGenericFunctions)).ToList();
     }
 
     private static ButtonBinding[] LegacyFusionDesignButtons() =>
@@ -349,12 +395,20 @@ public sealed class ProfileDefinition
     public MitCadNavigationMode MitCadNavigationMode { get; set; } =
         global::OpenSPMouse.Core.Profiles.MitCadNavigationMode.NativeDevice;
 
-    public static ProfileDefinition CreateGlobal() => new()
+    public static ProfileDefinition CreateGlobal()
+    {
+        var profile = CreateGlobalWithoutGenericFunctions();
+        profile.Buttons.AddRange(GenericFunctionButtons());
+        profile.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
+        return profile;
+    }
+
+    internal static ProfileDefinition CreateGlobalWithoutGenericFunctions() => new()
     {
         Name = "Global",
         IsGlobal = true,
-        // The key values are one-based HID button bit positions. The five LCD keys
-        // (13-17) intentionally start unassigned so users can name their own pages.
+        // The key values are one-based HID button bit positions. HID 9 and 10
+        // are the separate clockwise and counterclockwise 90-degree roll keys.
         Buttons =
         [
             Default(1, "Open settings", ButtonActionKind.OpenSettings),
@@ -365,6 +419,10 @@ public sealed class ProfileDefinition
             Default(6, "Front", ButtonActionKind.AppCommand, "front"),
             Default(7, "Bottom", ButtonActionKind.AppCommand, "bottom"),
             Default(8, "Back", ButtonActionKind.AppCommand, "back"),
+            Default(9, "Rotate 90° clockwise", ButtonActionKind.AppCommand,
+                "view:roll90", "builtin:fusion-design-roll90"),
+            Default(10, "Rotate 90° counterclockwise", ButtonActionKind.AppCommand,
+                "view:roll90-ccw", "builtin:fusion-design-roll90-ccw"),
             Default(11, "Isometric", ButtonActionKind.AppCommand, "iso"),
             Default(12, "Isometric", ButtonActionKind.AppCommand, "iso"),
             Default(23, "Escape", ButtonActionKind.Shortcut, "Esc"),
@@ -379,8 +437,21 @@ public sealed class ProfileDefinition
         ]
     };
 
-    private static ButtonBinding Default(int key, string label, ButtonActionKind kind, string value = "") =>
-        new() { Key = key, ShortLabel = label, ShortAction = new ButtonAction { Kind = kind, Value = value } };
+    internal static ButtonBinding[] GenericFunctionButtons() =>
+    [
+        Default(13, "Left Click", ButtonActionKind.MouseLeftClick, icon: "builtin:generic-mouse-left"),
+        Default(14, "Right Click", ButtonActionKind.MouseRightClick, icon: "builtin:generic-mouse-right"),
+        Default(15, "Middle Click", ButtonActionKind.MouseMiddleClick, icon: "builtin:generic-mouse-middle"),
+        Default(16, "Wheel Up", ButtonActionKind.WheelUp, icon: "builtin:generic-wheel-up"),
+        Default(17, "Wheel Down", ButtonActionKind.WheelDown, icon: "builtin:generic-wheel-down")
+    ];
+
+    private static ButtonBinding Default(int key, string label, ButtonActionKind kind,
+        string value = "", string? icon = null) => new()
+    {
+        Key = key, ShortLabel = label, ShortIconPath = icon,
+        ShortAction = new ButtonAction { Kind = kind, Value = value }
+    };
 
     public ButtonBinding GetOrCreateButton(int key)
     {

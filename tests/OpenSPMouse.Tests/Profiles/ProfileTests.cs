@@ -76,7 +76,7 @@ public sealed class ProfileTests
             store.Save(loaded);
             Assert.Equal(80, store.Load().LcdBrightnessPercent);
             Assert.False(store.Load().HasUnsavedProfileMigration);
-            Assert.Contains("\"SchemaVersion\": 5", File.ReadAllText(path));
+            Assert.Contains("\"SchemaVersion\": 6", File.ReadAllText(path));
         }
         finally { File.Delete(path); }
     }
@@ -185,7 +185,7 @@ public sealed class ProfileTests
             File.WriteAllText(path, versionThree);
             var store = new ProfileStore(path);
             var loaded = store.Load();
-        Assert.Equal(5, loaded.SchemaVersion);
+        Assert.Equal(6, loaded.SchemaVersion);
             Assert.Equal(90, loaded.LcdBrightnessPercent);
             Assert.Equal("My MitCad", loaded.ForExecutable("mitcad.exe").Name);
             Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
@@ -303,7 +303,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 6)]
+    [InlineData(50, 7)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");
@@ -324,7 +324,7 @@ public sealed class ProfileTests
         document.Profiles.Add(application);
         Assert.Equal("fit", document.ResolveButton(application, 2)?.ShortAction.Value);
         Assert.Equal(ButtonActionKind.Shortcut, document.ResolveButton(application, 26)?.ShortAction.Kind);
-        Assert.Null(document.ResolveButton(application, 13));
+        Assert.Equal(ButtonActionKind.MouseLeftClick, document.ResolveButton(application, 13)?.ShortAction.Kind);
 
         application.GetOrCreateButton(2).ShortAction =
             new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "F" };

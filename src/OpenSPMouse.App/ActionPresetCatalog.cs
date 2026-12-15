@@ -85,11 +85,16 @@ internal static class ActionPresetCatalog
             new("Device · Toggle dominant axis", ButtonActionKind.ToggleDominant),
             new("Device · Increase sensitivity", ButtonActionKind.IncreaseSensitivity),
             new("Device · Decrease sensitivity", ButtonActionKind.DecreaseSensitivity),
-            new("Mouse · Left click", ButtonActionKind.MouseLeftClick),
-            new("Mouse · Right click", ButtonActionKind.MouseRightClick),
-            new("Mouse · Middle click", ButtonActionKind.MouseMiddleClick),
-            new("Mouse · Wheel up", ButtonActionKind.WheelUp),
-            new("Mouse · Wheel down", ButtonActionKind.WheelDown),
+            new("Mouse · Left click", ButtonActionKind.MouseLeftClick,
+                SuggestedLabel: "Left click", SuggestedIcon: "builtin:generic-mouse-left"),
+            new("Mouse · Right click", ButtonActionKind.MouseRightClick,
+                SuggestedLabel: "Right click", SuggestedIcon: "builtin:generic-mouse-right"),
+            new("Mouse · Middle click", ButtonActionKind.MouseMiddleClick,
+                SuggestedLabel: "Middle click", SuggestedIcon: "builtin:generic-mouse-middle"),
+            new("Mouse · Wheel up", ButtonActionKind.WheelUp,
+                SuggestedLabel: "Wheel up", SuggestedIcon: "builtin:generic-wheel-up"),
+            new("Mouse · Wheel down", ButtonActionKind.WheelDown,
+                SuggestedLabel: "Wheel down", SuggestedIcon: "builtin:generic-wheel-down"),
             new("Shortcut · Escape", ButtonActionKind.Shortcut, "Esc"),
             new("Shortcut · Undo", ButtonActionKind.Shortcut, "Ctrl+Z"),
             new("Shortcut · Redo", ButtonActionKind.Shortcut, "Ctrl+Shift+Z"),
@@ -121,6 +126,10 @@ internal static class ActionPresetCatalog
             ]);
             if (isFusion || executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase))
                 presets.Add(new("View · Home", ButtonActionKind.AppCommand, "home"));
+            presets.Add(new("View · Rotate 90° clockwise", ButtonActionKind.AppCommand,
+                "view:roll90", "Rotate 90° clockwise", "builtin:fusion-design-roll90"));
+            presets.Add(new("View · Rotate 90° counterclockwise", ButtonActionKind.AppCommand,
+                "view:roll90-ccw", "Rotate 90° counterclockwise", "builtin:fusion-design-roll90-ccw"));
         }
 
         if (isFusion)
@@ -174,9 +183,14 @@ internal static class ActionPresetCatalog
         }
     }
 
-    internal static Preset Match(IReadOnlyList<Preset> presets, ButtonActionKind kind, string? value) =>
-        presets.FirstOrDefault(preset => !preset.IsCustom && preset.Kind == kind &&
-            string.Equals(preset.Value, value?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase)) ?? Custom;
+    internal static Preset Match(IReadOnlyList<Preset> presets, ButtonActionKind kind, string? value)
+    {
+        var entered = value?.Trim() ?? string.Empty;
+        return presets.FirstOrDefault(preset => !preset.IsCustom && preset.Kind == kind &&
+            (string.Equals(preset.Value, entered, StringComparison.OrdinalIgnoreCase) ||
+             (preset.Value.StartsWith("view:", StringComparison.OrdinalIgnoreCase) &&
+              string.Equals(preset.Value[5..], entered, StringComparison.OrdinalIgnoreCase)))) ?? Custom;
+    }
 }
 
 /// <summary>The bundled icon for a stock app/context/key, independent of user edits.</summary>

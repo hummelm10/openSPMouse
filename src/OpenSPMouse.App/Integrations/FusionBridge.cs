@@ -65,7 +65,8 @@ internal sealed class FusionBridge : IAsyncDisposable
         }
         if (name.StartsWith("view:", StringComparison.Ordinal)) name = name[5..];
         if (name.StartsWith("view.", StringComparison.Ordinal)) name = name[5..];
-        if (name is not ("front" or "back" or "left" or "right" or "top" or "bottom" or "iso" or "fit" or "home"))
+        if (name is not ("front" or "back" or "left" or "right" or "top" or "bottom" or "iso" or "fit" or "home" or
+            "roll90" or "roll90-ccw"))
             return false;
         message = JsonSerializer.Serialize(new { t = "view", name });
         return true;
