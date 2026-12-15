@@ -1,4 +1,7 @@
-# OpenSPMouse
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/branding/openspmouse-logo-dark.svg">
+  <img src="assets/branding/openspmouse-logo-light.svg" alt="OpenSPMouse" width="600">
+</picture>
 
 OpenSPMouse is an independently developed Windows companion for the SpacePilot Pro (USB `046D:C629`). It targets Windows 10 and 11 x64 and uses Windows HID for six-axis and button input. Its LCD transport uses WinUSB on the device's separate `MI_00` interface; no custom kernel driver is required.
 
@@ -26,7 +29,7 @@ Profiles are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned sc
 | Application | Local connection | Setup |
 | --- | --- | --- |
 | SolidCraft | Device-app TCP bridge on `127.0.0.1:8765` | Enable **Navigate with a device app** in SolidCraft. |
-| MitCad | Native device input by default; optional `mitcad-cli.exe mcp --connect` navigation | MitCad owns motion and physical buttons in native mode; OpenSPMouse supplies the LCD and runs explicit per-app button overrides. Select the MCP bridge in the profile only after turning off MitCad's physical 3D mouse input. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
+| MitCad | Native device input by default; optional `mitcad-cli.exe mcp --connect` bridge | Native mode uses MitCad's own motion and button assignments, which may differ from the SpacePilot Pro's labeled FIT/TOP keys; OpenSPMouse still supplies the LCD. Select the MCP bridge for OpenSPMouse profile mappings, and turn off MitCad's own 3D mouse input first. Turn it back on when returning to native mode. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
 | Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private personal release. |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 
@@ -36,4 +39,4 @@ For duplicate-free navigation, stop 3DxWare's direct application integration whi
 
 ## License
 
-GPL-3.0-only. See [LICENSE](LICENSE). This repository includes no 3Dconnexion, Logitech, or Autodesk software, firmware, artwork, or SDK code.
+Code is GPL-3.0-only. See [LICENSE](LICENSE). Original branding assets are dedicated under CC0-1.0 as described in [assets/branding](assets/branding/README.md). This repository includes no 3Dconnexion, Logitech, or Autodesk software, firmware, artwork, or SDK code.

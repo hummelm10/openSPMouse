@@ -111,9 +111,11 @@ public partial class MainWindow : Window
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add("Open OpenSPMouse", null, (_, _) => Dispatcher.BeginInvoke(ShowFromTray));
             menu.Items.Add("Exit", null, (_, _) => Dispatcher.BeginInvoke(() => { _exitRequested = true; Close(); }));
+            var appIcon = Environment.ProcessPath is { } executable
+                ? System.Drawing.Icon.ExtractAssociatedIcon(executable) : null;
             _tray = new System.Windows.Forms.NotifyIcon
             {
-                Icon = System.Drawing.SystemIcons.Application,
+                Icon = appIcon ?? System.Drawing.SystemIcons.Application,
                 Text = "OpenSPMouse",
                 Visible = true,
                 ContextMenuStrip = menu
