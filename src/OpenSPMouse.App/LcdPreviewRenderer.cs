@@ -49,10 +49,14 @@ internal static class LcdPreviewRenderer
                     new SolidColorBrush(Color.FromRgb(111, 205, 254)), 20);
                 var x = 31;
                 if (DrawIcon(dc, binding?.ShortIconPath, 32, top + 4, 28)) x = 68;
-                Text(dc, Shorten(binding?.ShortLabel, "Unassigned"), x, top + 4, 13, Brushes.White, 303 - x);
-                var hasLongIcon = DrawIcon(dc, binding?.LongIconPath, 286, top + 20, 12);
-                Text(dc, "Hold: " + Shorten(binding?.LongLabel, "—"), x, top + 21, 9,
-                    new SolidColorBrush(Color.FromRgb(153, 180, 205)), (hasLongIcon ? 280 : 303) - x);
+                Text(dc, Shorten(binding?.ShortLabel, "Unassigned"), x, top + 2, 13,
+                    Brushes.White, 303 - x);
+                // The smaller held pictogram and right-aligned caption share a
+                // second line, leaving the primary action prominent above them.
+                var hasLongIcon = DrawIcon(dc, binding?.LongIconPath, 289, top + 17, 18);
+                Text(dc, "Hold: " + Shorten(binding?.LongLabel, "—"), x, top + 20, 11.5,
+                    new SolidColorBrush(Color.FromRgb(178, 203, 222)),
+                    (hasLongIcon ? 282 : 303) - x, TextAlignment.Right);
             }
         }
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
@@ -178,10 +182,16 @@ internal static class LcdPreviewRenderer
     private static string Shorten(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value.Length > 35 ? value[..32] + "…" : value;
 
-    private static void Text(DrawingContext dc, string text, double x, double y, double size, System.Windows.Media.Brush brush, double maxWidth)
+    private static void Text(DrawingContext dc, string text, double x, double y, double size,
+        System.Windows.Media.Brush brush, double maxWidth, TextAlignment alignment = TextAlignment.Left)
     {
         var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"), size, brush, 1) { MaxTextWidth = maxWidth, Trimming = TextTrimming.CharacterEllipsis };
+            new Typeface("Segoe UI"), size, brush, 1)
+        {
+            MaxTextWidth = maxWidth,
+            Trimming = TextTrimming.CharacterEllipsis,
+            TextAlignment = alignment
+        };
         dc.DrawText(formatted, new Point(x, y));
     }
 }
