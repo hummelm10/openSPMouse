@@ -12,23 +12,37 @@ namespace OpenSPMouse.App.Integrations;
 internal sealed class FusionBridge : IAsyncDisposable
 {
     public const int Port = 39030;
-    private readonly TcpListener _listener = new(IPAddress.Loopback, Port);
+    private readonly TcpListener _listener;
+    private readonly TimeSpan _commandTimeout;
     private readonly CancellationTokenSource _stop = new();
     private readonly Channel<string> _commands = Channel.CreateBounded<string>(new BoundedChannelOptions(32)
     {
-        SingleReader = true,
-        FullMode = BoundedChannelFullMode.DropOldest
+        SingleReader = false,
+        FullMode = BoundedChannelFullMode.Wait
     });
     private readonly object _gate = new();
+    private readonly object _commandGate = new();
+    private readonly Dictionary<long, TaskCompletionSource<AppCommandOutcome>> _pendingCommands = [];
     private MotionFrame _motion = MotionFrame.Zero;
     private Task? _acceptLoop;
     private bool _connected;
     private string _context = "fusion.design";
+    private long _nextCommandId;
 
     public event Action? ConnectionChanged;
     public event Action<string>? ContextChanged;
     public bool IsConnected => Volatile.Read(ref _connected);
     public string Context => Volatile.Read(ref _context);
+    internal int ListeningPort => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+    public FusionBridge() : this(Port) { }
+
+    internal FusionBridge(int port, TimeSpan? commandTimeout = null)
+    {
+        _listener = new TcpListener(IPAddress.Loopback, port);
+        _commandTimeout = commandTimeout ?? TimeSpan.FromSeconds(5);
+        if (_commandTimeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(commandTimeout));
+    }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -43,15 +57,40 @@ internal sealed class FusionBridge : IAsyncDisposable
         lock (_gate) _motion = frame;
     }
 
-    public bool SendCommand(string command)
+    public async Task<AppCommandOutcome> SendCommandAsync(string command, CancellationToken cancellationToken = default)
     {
-        if (!IsConnected) return false;
-        return TryBuildCommandMessage(command, out var message) && _commands.Writer.TryWrite(message);
+        cancellationToken.ThrowIfCancellationRequested();
+        var id = Interlocked.Increment(ref _nextCommandId);
+        if (!TryBuildCommandMessage(command, id, out var message)) return AppCommandOutcome.Unavailable;
+        var pending = new TaskCompletionSource<AppCommandOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_commandGate)
+        {
+            if (!IsConnected) return AppCommandOutcome.Unavailable;
+            _pendingCommands.Add(id, pending);
+            if (!_commands.Writer.TryWrite(message))
+            {
+                _pendingCommands.Remove(id);
+                return AppCommandOutcome.Unconfirmed;
+            }
+        }
+        try
+        {
+            return await pending.Task.WaitAsync(_commandTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException) { return AppCommandOutcome.Unconfirmed; }
+        finally
+        {
+            lock (_commandGate) _pendingCommands.Remove(id);
+        }
     }
 
-    internal static bool TryBuildCommandMessage(string command, out string message)
+    internal static bool TryBuildCommandMessage(string command, out string message) =>
+        TryBuildCommandMessage(command, null, out message);
+
+    internal static bool TryBuildCommandMessage(string command, long? id, out string message)
     {
         message = string.Empty;
+        if (id is <= 0) return false;
         if (string.IsNullOrWhiteSpace(command)) return false;
         var name = command.Trim().ToLowerInvariant();
         if (name.StartsWith("tool:", StringComparison.Ordinal))
@@ -60,7 +99,9 @@ internal sealed class FusionBridge : IAsyncDisposable
             if (slug.Length is < 1 or > 64 || slug.Any(ch =>
                     !(char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) || ch == '-')))
                 return false;
-            message = JsonSerializer.Serialize(new { t = "tool", name = slug });
+            message = id is long commandId
+                ? JsonSerializer.Serialize(new { t = "tool", name = slug, id = commandId })
+                : JsonSerializer.Serialize(new { t = "tool", name = slug });
             return true;
         }
         if (name.StartsWith("view:", StringComparison.Ordinal)) name = name[5..];
@@ -68,7 +109,9 @@ internal sealed class FusionBridge : IAsyncDisposable
         if (name is not ("front" or "back" or "left" or "right" or "top" or "bottom" or "iso" or "fit" or "home" or
             "roll90" or "roll90-ccw"))
             return false;
-        message = JsonSerializer.Serialize(new { t = "view", name });
+        message = id is long viewCommandId
+            ? JsonSerializer.Serialize(new { t = "view", name, id = viewCommandId })
+            : JsonSerializer.Serialize(new { t = "view", name });
         return true;
     }
 
@@ -96,7 +139,7 @@ internal sealed class FusionBridge : IAsyncDisposable
         if (line is null || !IsFusionHello(line)) return;
         await writer.WriteLineAsync(JsonSerializer.Serialize(new { t = "hello", server = "OpenSPMouse", version = 1 })).ConfigureAwait(false);
         SetContext("fusion.design");
-        Volatile.Write(ref _connected, true);
+        lock (_commandGate) Volatile.Write(ref _connected, true);
         ConnectionChanged?.Invoke();
 
         using var sessionStop = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -108,7 +151,7 @@ internal sealed class FusionBridge : IAsyncDisposable
         catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
         finally
         {
-            Volatile.Write(ref _connected, false);
+            EndSession();
             SetContext("fusion.design");
             ConnectionChanged?.Invoke();
         }
@@ -156,7 +199,59 @@ internal sealed class FusionBridge : IAsyncDisposable
     {
         string? line;
         while ((line = await reader.ReadLineAsync(token).ConfigureAwait(false)) is not null)
+        {
             if (TryReadContext(line, out var context)) SetContext(context);
+            else if (TryReadCommandResult(line, out var id, out var outcome))
+            {
+                lock (_commandGate)
+                {
+                    if (_pendingCommands.Remove(id, out var pending))
+                        pending.TrySetResult(outcome);
+                }
+            }
+        }
+    }
+
+    internal static bool TryReadCommandResult(string line, out long id, out AppCommandOutcome outcome)
+    {
+        id = 0;
+        outcome = AppCommandOutcome.Unconfirmed;
+        if (line.Length > 4096) return false;
+        try
+        {
+            using var json = JsonDocument.Parse(line);
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("t", out var type) || type.ValueKind != JsonValueKind.String ||
+                type.GetString() != "command_result" ||
+                !root.TryGetProperty("id", out var commandId) || commandId.ValueKind != JsonValueKind.Number ||
+                !commandId.TryGetInt64(out id) || id <= 0 ||
+                !root.TryGetProperty("ok", out var ok) || ok.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                !root.TryGetProperty("reason", out var reason) || reason.ValueKind != JsonValueKind.String)
+                return false;
+            var accepted = ok.GetBoolean();
+            outcome = (accepted, reason.GetString()) switch
+            {
+                (true, "started") => AppCommandOutcome.Accepted,
+                (false, "unavailable") => AppCommandOutcome.Unavailable,
+                (false, "error") => AppCommandOutcome.Failed,
+                _ => AppCommandOutcome.Unconfirmed
+            };
+            return outcome != AppCommandOutcome.Unconfirmed;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    private void EndSession()
+    {
+        lock (_commandGate)
+        {
+            Volatile.Write(ref _connected, false);
+            while (_commands.Reader.TryRead(out _)) { }
+            foreach (var pending in _pendingCommands.Values)
+                pending.TrySetResult(AppCommandOutcome.Unconfirmed);
+            _pendingCommands.Clear();
+        }
     }
 
     internal static bool TryReadContext(string line, out string context)
@@ -206,6 +301,7 @@ internal sealed class FusionBridge : IAsyncDisposable
         _stop.Cancel();
         _listener.Stop();
         _commands.Writer.TryComplete();
+        EndSession();
         if (_acceptLoop is not null)
         {
             try { await _acceptLoop.ConfigureAwait(false); }

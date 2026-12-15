@@ -5,6 +5,8 @@ using OpenSPMouse.Core.Profiles;
 
 namespace OpenSPMouse.App.Integrations;
 
+public enum AppCommandOutcome { Unavailable, Sent, Accepted, Failed, Unconfirmed }
+
 /// <summary>Routes calibrated input to a supported application's native navigation bridge.</summary>
 public sealed class IntegrationManager : IAsyncDisposable
 {
@@ -126,17 +128,21 @@ public sealed class IntegrationManager : IAsyncDisposable
         if (_target == IntegrationTarget.SolidCraft) _solidCraft.ForwardButton(button);
     }
 
-    public async Task<bool> ExecuteAppCommandAsync(string command, CancellationToken cancellationToken = default)
+    public async Task<AppCommandOutcome> ExecuteAppCommandAsync(string command, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(command)) return false;
+        if (string.IsNullOrWhiteSpace(command)) return AppCommandOutcome.Unavailable;
         return _target switch
         {
-            IntegrationTarget.SolidCraft => _solidCraft.SendView(command),
-            IntegrationTarget.MitCad => await _mitCad.ExecuteCommandAsync(command, cancellationToken).ConfigureAwait(false),
-            IntegrationTarget.Fusion => _fusion.SendCommand(command),
-            _ => false
+            IntegrationTarget.SolidCraft => SentOrUnavailable(_solidCraft.SendView(command)),
+            IntegrationTarget.MitCad => SentOrUnavailable(
+                await _mitCad.ExecuteCommandAsync(command, cancellationToken).ConfigureAwait(false)),
+            IntegrationTarget.Fusion => await _fusion.SendCommandAsync(command, cancellationToken).ConfigureAwait(false),
+            _ => AppCommandOutcome.Unavailable
         };
     }
+
+    private static AppCommandOutcome SentOrUnavailable(bool sent) =>
+        sent ? AppCommandOutcome.Sent : AppCommandOutcome.Unavailable;
 
     private void NotifyStatus() => StatusChanged?.Invoke(Status);
 

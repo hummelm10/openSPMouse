@@ -10,8 +10,9 @@ legacy 3DxWare and Logitech LCD suite were removed from this test computer.
 | --- | --- |
 | Enlarged hold labels/icons readable on the physical LCD | Passed: user confirmed Fusion Solid page text and icons are readable |
 | Device unplug/replug while Fusion is open | Passed on repeated reconnects: Input and LCD returned to Connected, Fusion motion was smooth immediately, and the LCD page corrected itself within two seconds without a button press. A one-time delayed full-frame resend addresses an occasional split first image. |
-| Repeat Sketch entry/exit, page change, actions, and motion | Pending |
+| Repeat Sketch entry/exit, page change, actions, and motion | Passed twice: Solid and Sketch LCD pages switched promptly, a numbered Sketch tool started once each cycle, and cap motion stayed smooth afterward. |
 | Remaining visible Design tabs | Pending by tab |
+| Fusion command-result feedback | Automated bridge tests passed; live add-in reload and accepted/unavailable result check pending |
 | Sustained Fusion session with no duplicate motion or hang | Pending with current candidate |
 | Exact private bundle from both committed source versions | Pending |
 
@@ -26,7 +27,7 @@ catalog; that check does not establish whether a command runs in a live tab.
 | --- | --- |
 | Solid | All five taps and all five holds started once; page and icons matched |
 | Sketch | All five taps, plus 3-Point Arc and Trim holds, worked; page changed on entry/exit |
-| Surface | Ruled and Offset holds worked; page changed on tab switch |
+| Surface | All five taps and all five holds started the listed tools once, matched the LCD labels/icons, and left Fusion responsive. Page changed on tab switch. |
 | Mesh | Page changed on tab switch; commands pending |
 | Sheet Metal, Plastic, Manage, Utilities | Commands and pages pending |
 | Form, Assembly, PCB, Package, Base Feature Solid/Surface, Sketch tab, Position, Direct Mesh Editing | Hidden or conditional at capture; live behavior unverified |

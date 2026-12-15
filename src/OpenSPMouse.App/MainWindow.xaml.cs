@@ -430,8 +430,14 @@ public partial class MainWindow : Window
                     MessageStatus.Text = ShortcutSender.Send(action.Value) ? "Shortcut sent" : "Invalid or blocked shortcut";
                     break;
                 case ButtonActionKind.AppCommand:
-                    MessageStatus.Text = await _integrations.ExecuteAppCommandAsync(action.Value)
-                        ? "Application command sent" : "Application command unavailable";
+                    MessageStatus.Text = (await _integrations.ExecuteAppCommandAsync(action.Value)) switch
+                    {
+                        AppCommandOutcome.Accepted => "Fusion command started",
+                        AppCommandOutcome.Sent => "Application command sent",
+                        AppCommandOutcome.Failed => "Fusion command failed",
+                        AppCommandOutcome.Unconfirmed => "Fusion command not confirmed",
+                        _ => "Application command unavailable"
+                    };
                     break;
                 case ButtonActionKind.MouseLeftClick:
                 case ButtonActionKind.MouseRightClick:
