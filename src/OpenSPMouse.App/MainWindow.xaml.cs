@@ -19,6 +19,7 @@ namespace OpenSPMouse.App;
 
 public partial class MainWindow : Window
 {
+    private static readonly string[] CompetingProcessNames = ["3DxService", "3dxnlserver", "LCDMon"];
     private readonly ProfileStore _store = new();
     private readonly ProfileDocument _profiles;
     private readonly IntegrationManager _integrations = new();
@@ -92,6 +93,7 @@ public partial class MainWindow : Window
         _display = new SpacePilotProDisplay();
         _display.BezelMaskChanged += mask => Dispatcher.BeginInvoke(() => OnBezel(mask));
         OpenDisplay();
+        UpdateCompetingSoftwareWarning();
         try { await _integrations.StartAsync(); }
         catch (Exception ex) { IntegrationStatus.Text = ex.Message; }
         ForegroundTimer_Tick(this, EventArgs.Empty);
@@ -319,6 +321,7 @@ public partial class MainWindow : Window
             OpenDisplay();
             if (_display?.IsConnected == true) RequestDisplayRefresh();
         }
+        if (_reconnectTicks % 12 == 0) UpdateCompetingSoftwareWarning();
         var hwnd = GetForegroundWindow();
         if (hwnd == new WindowInteropHelper(this).Handle)
         {
@@ -345,6 +348,30 @@ public partial class MainWindow : Window
         _integrations.SetActiveProcess(fileName);
         IntegrationStatus.Text = _integrations.Status;
         RequestDisplayRefresh();
+    }
+
+    private void UpdateCompetingSoftwareWarning()
+    {
+        var running = new List<string>();
+        foreach (var name in CompetingProcessNames)
+        {
+            Process[] matches;
+            try { matches = Process.GetProcessesByName(name); }
+            catch (Win32Exception) { continue; }
+            try
+            {
+                if (matches.Length > 0) running.Add(name + ".exe");
+            }
+            finally
+            {
+                foreach (var process in matches) process.Dispose();
+            }
+        }
+        CompetingSoftwareWarning.Visibility = running.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (running.Count > 0)
+            CompetingSoftwareWarningText.Text =
+                "Competing 3DxWare/LCD software is running (" + string.Join(", ", running) +
+                "). Stop it in Task Manager or Windows Services before using OpenSPMouse to avoid duplicate motion and LCD conflicts. Fusion may restart it.";
     }
 
     private void OnBezel(ushort mask)
@@ -605,10 +632,12 @@ public partial class MainWindow : Window
     {
         try
         {
-            var preview = LcdPreviewRenderer.Render(_editingProfile ?? _activeProfile, _profiles.GlobalProfile);
+            var preview = LcdPreviewRenderer.Render(_editingProfile ?? _activeProfile,
+                _profiles.GlobalProfile, _brightness);
             LcdPreviewImage.Source = preview.Preview;
             if (_display?.IsConnected != true) return;
-            var active = _editingProfile == _activeProfile ? preview : LcdPreviewRenderer.Render(_activeProfile, _profiles.GlobalProfile);
+            var active = _editingProfile == _activeProfile ? preview :
+                LcdPreviewRenderer.Render(_activeProfile, _profiles.GlobalProfile, _brightness);
             await _display.WriteFrameAsync(active.Rgb565);
             DisplayStatus.Text = "Connected";
         }
@@ -632,6 +661,7 @@ public partial class MainWindow : Window
     }
     private async Task ApplyBrightnessAsync()
     {
+        RequestDisplayRefresh();
         if (_display?.IsConnected != true) return;
         try { await _display.SetBrightnessAsync(_brightness); }
         catch (Exception ex) { MessageStatus.Text = ex.Message; }

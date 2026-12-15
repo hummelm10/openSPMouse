@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using OpenSPMouse.App.Hardware;
 using OpenSPMouse.Core.Profiles;
 using Color = System.Windows.Media.Color;
 using Brushes = System.Windows.Media.Brushes;
@@ -14,7 +15,8 @@ namespace OpenSPMouse.App;
 
 internal static class LcdPreviewRenderer
 {
-    public static (BitmapSource Preview, byte[] Rgb565) Render(ProfileDefinition profile, ProfileDefinition? globalFallback = null)
+    public static (BitmapSource Preview, byte[] Rgb565) Render(ProfileDefinition profile,
+        ProfileDefinition? globalFallback = null, byte brightness = 100)
     {
         const int width = 320, height = 240;
         var canvas = new DrawingVisual();
@@ -60,7 +62,11 @@ internal static class LcdPreviewRenderer
             rgb565[i * 2] = (byte)packed;
             rgb565[i * 2 + 1] = (byte)(packed >> 8);
         }
-        return (bitmap, rgb565);
+        byte[] dimmed = LcdPixelDimming.Scale(rgb565, brightness);
+        var preview = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr565,
+            null, dimmed, width * 2);
+        preview.Freeze();
+        return (preview, dimmed);
     }
 
     private static bool DrawIcon(DrawingContext dc, string? path, int x, int y, int size)

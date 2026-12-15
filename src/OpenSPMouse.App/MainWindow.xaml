@@ -25,6 +25,10 @@
                     <TextBlock Text="Last LCD key:" FontWeight="Bold"/>
                     <TextBlock x:Name="LastLcdKeyStatus" Text="None yet" Margin="4,0,0,0"/>
                 </StackPanel>
+                <Border x:Name="CompetingSoftwareWarning" Visibility="Collapsed" Background="#FFF3D6"
+                        BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
+                    <TextBlock x:Name="CompetingSoftwareWarningText" Foreground="#6E4800" TextWrapping="Wrap"/>
+                </Border>
             </StackPanel>
         </Border>
         <Grid Margin="12"><Grid.ColumnDefinitions><ColumnDefinition Width="255"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
