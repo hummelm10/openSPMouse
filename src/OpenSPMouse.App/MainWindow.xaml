@@ -106,15 +106,15 @@
                             </Grid></GroupBox>
                             <TextBlock Text="Shortcut example: Ctrl+Shift+Z. App commands need a supported integration." Foreground="#61758A" FontSize="11" Margin="0,12,0,0"/>
                         </StackPanel></ScrollViewer></TabItem>
-                        <TabItem Header="LCD preview" Padding="12,7"><StackPanel Margin="12">
+                        <TabItem Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="Shows one page with the active application and five function keys with held actions. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                            <Border Background="Black" Width="640" Height="480" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">
-                                <Image x:Name="LcdPreviewImage" Stretch="Fill" Width="640" Height="480"/></Border>
-                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
+                            <TextBlock Text="Shows one page with the active application and five function keys with held actions. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
                                 <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/>
                                 <TextBlock x:Name="BrightnessStatus" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
-                        </StackPanel></TabItem>
+                            <Border Background="Black" Width="640" Height="480" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">
+                                <Image x:Name="LcdPreviewImage" Stretch="Fill" Width="640" Height="480"/></Border>
+                        </StackPanel></ScrollViewer></TabItem>
                     </TabControl>
                 </DockPanel>
             </Border>
