@@ -75,6 +75,18 @@
                                 <CheckBox Grid.Column="3" Content="Invert" IsChecked="{Binding Control.Inverted, Mode=TwoWay}" Checked="AxisChanged" Unchecked="AxisChanged"/>
                                 <CheckBox Grid.Column="4" Content="On" IsChecked="{Binding Control.Enabled, Mode=TwoWay}" Checked="AxisChanged" Unchecked="AxisChanged"/>
                             </Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                            <Border x:Name="MitCadModePanel" Visibility="Collapsed" Background="#F1F6FB"
+                                    BorderBrush="#D6DEE8" BorderThickness="1" CornerRadius="5" Padding="12" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="MitCad navigation" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                    <RadioButton x:Name="MitCadNativeRadio" GroupName="MitCadNavigation"
+                                                 Content="Use MitCad's own 3D mouse input (recommended)" Checked="MitCadModeChanged" Margin="0,3"/>
+                                    <RadioButton x:Name="MitCadBridgeRadio" GroupName="MitCadNavigation"
+                                                 Content="Use the OpenSPMouse MCP bridge" Checked="MitCadModeChanged" Margin="0,3"/>
+                                    <TextBlock Text="This choice applies to the selected profile. A MitCad profile takes precedence over Global. Native mode lets MitCad handle its physical buttons and motion; OpenSPMouse still controls the LCD. Turn MitCad's physical 3D mouse input back on when returning to Native mode. Explicit button overrides in a MitCad profile also run in OpenSPMouse, so disable matching MitCad button jobs. For the MCP bridge, turn off MitCad's physical 3D mouse input first."
+                                               Foreground="#526B84" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel></ScrollViewer></TabItem>
                         <TabItem Header="Buttons" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Button mappings" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>

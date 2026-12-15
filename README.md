@@ -26,7 +26,7 @@ Profiles are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned sc
 | Application | Local connection | Setup |
 | --- | --- | --- |
 | SolidCraft | Device-app TCP bridge on `127.0.0.1:8765` | Enable **Navigate with a device app** in SolidCraft. |
-| MitCad | `mitcad-cli.exe mcp --connect` | Keep the MitCad GUI running and disable its physical 3D mouse input so `ui_navigate` remains in control. If the CLI is not on `PATH` or in a standard installation folder, set `OPENSPMOUSE_MITCAD_CLI` to its full path. |
+| MitCad | Native device input by default; optional `mitcad-cli.exe mcp --connect` navigation | MitCad owns motion and physical buttons in native mode; OpenSPMouse supplies the LCD and runs explicit per-app button overrides. Select the MCP bridge in the profile only after turning off MitCad's physical 3D mouse input. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
 | Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private personal release. |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 

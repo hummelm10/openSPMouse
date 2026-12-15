@@ -1,3 +1,4 @@
+using OpenSPMouse.App;
 using OpenSPMouse.Core;
 using OpenSPMouse.Core.Profiles;
 
@@ -36,6 +37,11 @@ public sealed class ProfileTests
             var document = new ProfileDocument();
             document.LcdBrightnessPercent = 35;
             document.Profiles.Add(new ProfileDefinition { Name = "Fusion", Executable = "Fusion360.exe" });
+            document.Profiles.Add(new ProfileDefinition
+            {
+                Name = "MitCad", Executable = "MitCad.exe",
+                MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge
+            });
             document.Profiles[1].GetOrCreateButton(13).ShortAction =
                 new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = "Extrude" };
             store.Save(document);
@@ -44,6 +50,8 @@ public sealed class ProfileTests
             Assert.Equal("Fusion", loaded.ForExecutable(@"C:\Program Files\Autodesk\Fusion360.exe").Name);
             Assert.Equal(ButtonActionKind.AppCommand, loaded.Profiles[1].Buttons[0].ShortAction.Kind);
             Assert.Equal(35, loaded.LcdBrightnessPercent);
+            Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
+                loaded.ForExecutable("MitCad.exe").MitCadNavigationMode);
             Assert.True(loaded.ForExecutable("unknown.exe").IsGlobal);
         }
         finally { File.Delete(path); }
@@ -66,7 +74,54 @@ public sealed class ProfileTests
             loaded.LcdBrightnessPercent = 80;
             store.Save(loaded);
             Assert.Equal(80, store.Load().LcdBrightnessPercent);
-            Assert.Contains("\"SchemaVersion\": 2", File.ReadAllText(path));
+            Assert.Contains("\"SchemaVersion\": 3", File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SchemaTwoProfilesDefaultToNativeMitCadNavigation()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-v2-" + Guid.NewGuid() + ".json");
+        try
+        {
+            File.WriteAllText(path,
+                """{"SchemaVersion":2,"LcdBrightnessPercent":65,"Profiles":[{"Name":"Global","IsGlobal":true},{"Name":"MitCad","Executable":"MitCad.exe"}]}""");
+            var loaded = new ProfileStore(path).Load();
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
+            Assert.Equal(65, loaded.LcdBrightnessPercent);
+            Assert.Equal(MitCadNavigationMode.NativeDevice,
+                loaded.ForExecutable("MitCad.exe").MitCadNavigationMode);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void NativeMitCadDelegatesInheritedButtonsButRunsExplicitAppOverrides()
+    {
+        var global = ProfileDefinition.CreateGlobal();
+        Assert.True(MainWindow.DelegateButtonToNativeMitCad(global, @"C:\Apps\MitCad.exe", 2));
+        Assert.False(MainWindow.DelegateButtonToNativeMitCad(global, @"C:\Apps\Fusion360.exe", 2));
+
+        var mitCad = new ProfileDefinition { Name = "MitCad", Executable = "MitCad.exe" };
+        Assert.True(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 2));
+        mitCad.GetOrCreateButton(2).ShortAction = new ButtonAction
+            { Kind = ButtonActionKind.AppCommand, Value = "fit" };
+        Assert.False(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 2));
+        Assert.True(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 3));
+        mitCad.MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge;
+        Assert.False(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 3));
+    }
+
+    [Fact]
+    public void ProfileStoreRejectsUnknownMitCadNavigationMode()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-mode-" + Guid.NewGuid() + ".json");
+        try
+        {
+            File.WriteAllText(path,
+                """{"SchemaVersion":3,"Profiles":[{"Name":"Global","IsGlobal":true,"MitCadNavigationMode":999}]}""");
+            Assert.Throws<InvalidDataException>(() => new ProfileStore(path).Load());
         }
         finally { File.Delete(path); }
     }
@@ -74,7 +129,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 3)]
+    [InlineData(50, 4)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");

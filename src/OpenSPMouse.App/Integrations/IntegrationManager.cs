@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net.Sockets;
 using OpenSPMouse.Core;
+using OpenSPMouse.Core.Profiles;
 
 namespace OpenSPMouse.App.Integrations;
 
@@ -13,6 +14,7 @@ public sealed class IntegrationManager : IAsyncDisposable
     private readonly object _gate = new();
     private IntegrationTarget _target;
     private bool _started;
+    private MitCadNavigationMode _mitCadNavigationMode = MitCadNavigationMode.NativeDevice;
     private string? _solidCraftStartError;
     private string? _fusionStartError;
 
@@ -29,7 +31,9 @@ public sealed class IntegrationManager : IAsyncDisposable
                     IntegrationTarget.SolidCraft => _solidCraftStartError ?? (_solidCraft.IsConnected
                         ? "SolidCraft bridge connected"
                         : "SolidCraft: enable Navigate with a device app on port 8765"),
-                    IntegrationTarget.MitCad => _mitCad.Status,
+                    IntegrationTarget.MitCad => _mitCadNavigationMode == MitCadNavigationMode.NativeDevice
+                        ? "MitCad: native motion/buttons (enable its device input); OpenSPMouse LCD/custom overrides"
+                        : _mitCad.Status,
                     IntegrationTarget.Fusion => _fusionStartError ?? (_fusion.IsConnected
                         ? "Fusion add-in connected"
                         : "Fusion: install and run the private OpenSPMouse add-in"),
@@ -75,12 +79,35 @@ public sealed class IntegrationManager : IAsyncDisposable
         NotifyStatus();
     }
 
+    public void SetMitCadNavigationMode(MitCadNavigationMode mode)
+    {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
+        lock (_gate)
+        {
+            if (_mitCadNavigationMode == mode) return;
+            _mitCadNavigationMode = mode;
+            // End a previous MCP stream before MitCad resumes direct device input.
+            _mitCad.UpdateMotion(MotionFrame.Zero);
+        }
+        NotifyStatus();
+    }
+
+    internal static MotionFrame MitCadMotion(MitCadNavigationMode mode, MotionFrame frame) =>
+        mode == MitCadNavigationMode.OpenSPMouseBridge ? frame : MotionFrame.Zero;
+
     public void UpdateMotion(MotionFrame frame)
     {
-        switch (_target)
+        IntegrationTarget target;
+        MitCadNavigationMode mitCadMode;
+        lock (_gate)
+        {
+            target = _target;
+            mitCadMode = _mitCadNavigationMode;
+        }
+        switch (target)
         {
             case IntegrationTarget.SolidCraft: _solidCraft.UpdateMotion(frame); break;
-            case IntegrationTarget.MitCad: _mitCad.UpdateMotion(frame); break;
+            case IntegrationTarget.MitCad: _mitCad.UpdateMotion(MitCadMotion(mitCadMode, frame)); break;
             case IntegrationTarget.Fusion: _fusion.UpdateMotion(frame); break;
         }
     }

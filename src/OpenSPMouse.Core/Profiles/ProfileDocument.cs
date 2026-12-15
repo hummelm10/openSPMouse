@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public List<ProfileDefinition> Profiles { get; set; } = [ProfileDefinition.CreateGlobal()];
@@ -48,6 +48,8 @@ public sealed class ProfileDefinition
     public bool IsGlobal { get; set; }
     public AxisConfiguration Axes { get; set; } = new();
     public List<ButtonBinding> Buttons { get; set; } = [];
+    public MitCadNavigationMode MitCadNavigationMode { get; set; } =
+        global::OpenSPMouse.Core.Profiles.MitCadNavigationMode.NativeDevice;
 
     public static ProfileDefinition CreateGlobal() => new()
     {
@@ -99,8 +101,17 @@ public sealed class ProfileDefinition
             throw new InvalidDataException($"Profile '{Name}' needs an executable name or path.");
         if (Buttons.Any(b => b.Key < 1 || b.Key > 128) || Buttons.Select(b => b.Key).Distinct().Count() != Buttons.Count)
             throw new InvalidDataException($"Profile '{Name}' has invalid or duplicate button numbers.");
+        if (!Enum.IsDefined<MitCadNavigationMode>(MitCadNavigationMode))
+            throw new InvalidDataException($"Profile '{Name}' has an unsupported MitCad navigation mode.");
         Axes.Validate();
     }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<MitCadNavigationMode>))]
+public enum MitCadNavigationMode
+{
+    NativeDevice,
+    OpenSPMouseBridge
 }
 
 public sealed class AxisConfiguration

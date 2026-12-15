@@ -211,10 +211,12 @@ public partial class MainWindow : Window
         {
             LastPressedText.Text = "Last pressed: " + edge.Key;
             if (edge.Key is >= 1 and <= 64) ButtonKeyCombo.SelectedItem = edge.Key;
+            UpdateForegroundProfile();
         }
         // Presses in the editor identify keys for mapping, without executing the
         // mapping against the editor or the previously focused CAD application.
         if (IsActive) return;
+        if (DelegateButtonToNativeMitCad(_activeProfile, _activeExecutable, edge.Key)) return;
         if (edge.Down)
         {
             if (_pressedAt.ContainsKey(edge.Key) || _forwardedButtons.Contains(edge.Key)) return;
@@ -262,6 +264,12 @@ public partial class MainWindow : Window
             ? binding.LongAction : binding.ShortAction;
         _ = ExecuteActionAsync(action);
     }
+
+    internal static bool DelegateButtonToNativeMitCad(ProfileDefinition profile, string? executable, int key) =>
+        profile.MitCadNavigationMode == MitCadNavigationMode.NativeDevice &&
+        !string.IsNullOrWhiteSpace(executable) &&
+        System.IO.Path.GetFileNameWithoutExtension(executable).Contains("mitcad", StringComparison.OrdinalIgnoreCase) &&
+        (profile.IsGlobal || profile.Buttons.All(binding => binding.Key != key));
 
     private async Task ExecuteActionAsync(ButtonAction action)
     {
@@ -325,6 +333,11 @@ public partial class MainWindow : Window
             if (_display?.IsConnected == true) RequestDisplayRefresh();
         }
         if (_reconnectTicks % 12 == 0) UpdateCompetingSoftwareWarning();
+        UpdateForegroundProfile();
+    }
+
+    private void UpdateForegroundProfile()
+    {
         var hwnd = GetForegroundWindow();
         if (hwnd == new WindowInteropHelper(this).Handle)
         {
@@ -348,6 +361,7 @@ public partial class MainWindow : Window
         _activeProfile = _profiles.ForExecutable(executable);
         var fileName = System.IO.Path.GetFileName(executable);
         ActiveAppStatus.Text = fileName + " → " + _activeProfile.Name;
+        _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         _integrations.SetActiveProcess(fileName);
         IntegrationStatus.Text = _integrations.Status;
         RequestDisplayRefresh();
@@ -417,6 +431,7 @@ public partial class MainWindow : Window
         SelectedExecutable.Text = _editingProfile.IsGlobal ? "Default for all applications" : _editingProfile.Executable;
         LoadAxes(_editingProfile);
         LoadButton(_editingProfile, _editingButtonKey);
+        LoadMitCadMode(_editingProfile);
         _loadingEditor = false;
         RequestDisplayRefresh();
     }
@@ -440,6 +455,30 @@ public partial class MainWindow : Window
             new AxisRow("Spin", profile.Axes.Rz)
         };
         _loadingEditor = false;
+    }
+
+    private void LoadMitCadMode(ProfileDefinition profile)
+    {
+        _loadingEditor = true;
+        MitCadModePanel.Visibility = profile.IsGlobal ||
+            profile.Executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible : Visibility.Collapsed;
+        MitCadNativeRadio.IsChecked = profile.MitCadNavigationMode == MitCadNavigationMode.NativeDevice;
+        MitCadBridgeRadio.IsChecked = profile.MitCadNavigationMode == MitCadNavigationMode.OpenSPMouseBridge;
+        _loadingEditor = false;
+    }
+
+    private void MitCadModeChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingEditor || _editingProfile is null) return;
+        _editingProfile.MitCadNavigationMode = MitCadBridgeRadio.IsChecked == true
+            ? MitCadNavigationMode.OpenSPMouseBridge : MitCadNavigationMode.NativeDevice;
+        _dirty = true;
+        if (_editingProfile == _activeProfile)
+            _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
+        MessageStatus.Text = _editingProfile.MitCadNavigationMode == MitCadNavigationMode.NativeDevice
+            ? "Native mode: turn MitCad's physical 3D mouse input back on"
+            : "MitCad MCP bridge selected; disable MitCad's physical 3D mouse input";
     }
 
     private void AxisChanged(object sender, RoutedEventArgs e)
@@ -604,6 +643,7 @@ public partial class MainWindow : Window
     private void ReevaluateActiveProfile()
     {
         _activeProfile = _profiles.ForExecutable(_activeExecutable);
+        _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         RequestDisplayRefresh();
     }
 

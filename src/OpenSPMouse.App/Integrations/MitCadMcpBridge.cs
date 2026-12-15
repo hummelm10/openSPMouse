@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -21,7 +22,7 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
     private long _nextId;
     private volatile bool _active;
     private volatile bool _connected;
-    private string _status = "MitCad: waiting for the application";
+    private string _status = "MitCad MCP: waiting for the application; turn off MitCad's physical 3D mouse input";
 
     public event Action? ConnectionChanged;
     public string Status => Volatile.Read(ref _status);
@@ -149,6 +150,22 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
     {
         var overridePath = Environment.GetEnvironmentVariable("OPENSPMOUSE_MITCAD_CLI");
         if (!string.IsNullOrWhiteSpace(overridePath) && File.Exists(overridePath)) return overridePath;
+        // A portable MitCad installation keeps its CLI beside the running GUI.
+        // Prefer that copy so the bridge matches the user's current MitCad version.
+        foreach (var process in Process.GetProcessesByName("mitcad"))
+        {
+            using (process)
+            {
+                try
+                {
+                    var directory = Path.GetDirectoryName(process.MainModule?.FileName);
+                    if (directory is null) continue;
+                    var path = Path.Combine(directory, "mitcad-cli.exe");
+                    if (File.Exists(path)) return path;
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException) { }
+            }
+        }
         var paths = new[]
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Mitcad", "bin", "mitcad-cli.exe"),
