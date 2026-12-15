@@ -474,6 +474,8 @@ public partial class MainWindow : Window
                 _dirty = true;
                 if (_editingProfile == _activeProfile) LoadAxes(_activeProfile);
                 RequestDisplayRefresh();
+                if (action.Kind is ButtonActionKind.ToggleTranslation or ButtonActionKind.ToggleRotation or ButtonActionKind.ToggleDominant)
+                    SaveProfiles();
             }
         }
         catch (Exception ex) { MessageStatus.Text = ex.Message; }
