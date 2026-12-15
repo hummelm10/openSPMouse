@@ -39,7 +39,8 @@ catalog; that check does not establish whether a command runs in a live tab.
 | Base Feature Solid | Passed: page changed while editing a base feature; all five taps and five holds matched and started once with Fusion responsive. |
 | Base Feature Surface | Passed: page changed and all five taps and five holds matched and started once; exiting the base feature restored the ordinary Design page and smooth single motion. |
 | Direct Mesh Editing | Passed: the opt-in probe observed `ParaMeshEnvironment`/`ParaMeshBaseFeatureTab`; after the exact-match fix, the LCD showed Direct Mesh Editing, all five taps and five holds worked with matching icons, and exit restored the ordinary Mesh page and smooth single motion. |
-| Assembly, Position, PCB, Package | Hidden or conditional at capture; live behavior unverified. Sketch contextual editing was tested separately. |
+| Assembly | A disposable Assembly design exposed `FusionSolidEnvironment`/`AssemblyTab` and its LCD page. Five taps and F1 hold New Component started once; two test components are ready for remaining holds. |
+| Position, PCB, Package | Hidden or conditional at capture; live behavior unverified. Sketch contextual editing was tested separately. |
 
 Record unavailable tabs as unverified rather than treating catalog presence as
 a live pass. After the physical checks, rebuild the private personal bundle,
