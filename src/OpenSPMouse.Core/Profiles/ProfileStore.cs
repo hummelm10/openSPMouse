@@ -25,6 +25,9 @@ public sealed class ProfileStore
         if (!File.Exists(FilePath)) return new ProfileDocument();
         var document = JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(FilePath), Options)
             ?? throw new InvalidDataException("The profile file is empty.");
+        // Schema 1 had no LCD brightness setting. The property initializer supplies
+        // 100 percent when that field is absent; upgrading stays in memory until Save.
+        if (document.SchemaVersion == 1) document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
         document.Validate();
         return document;
     }

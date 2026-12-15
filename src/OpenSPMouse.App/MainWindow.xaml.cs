@@ -38,8 +38,8 @@ public partial class MainWindow : Window
     private string? _loadError;
     private int _editingButtonKey = 13;
     private ushort _lastBezelMask;
-    private byte _brightness = 70;
-    private byte _savedBrightness = 70;
+    private byte _brightness = 100;
+    private byte _savedBrightness = 100;
     private bool _loadingEditor;
     private bool _exitRequested;
     private bool _dirty;
@@ -53,8 +53,11 @@ public partial class MainWindow : Window
             _profiles = new ProfileDocument();
             _loadError = ex.Message;
         }
+        _brightness = (byte)_profiles.LcdBrightnessPercent;
+        _savedBrightness = _brightness;
         _activeProfile = _profiles.GlobalProfile;
         InitializeComponent();
+        UpdateBrightnessLabel();
         _loadingEditor = true;
         ProfileList.ItemsSource = _profiles.Profiles;
         ButtonKeyCombo.ItemsSource = Enumerable.Range(1, 64).ToArray();
@@ -394,10 +397,11 @@ public partial class MainWindow : Window
         {
             if (_brightness != 0) { _savedBrightness = _brightness; _brightness = 0; }
             else _brightness = _savedBrightness;
+            UpdateBrightnessLabel();
             _ = ApplyBrightnessAsync();
         }
-        if ((pressed & 0x40) != 0) { _brightness = (byte)Math.Max(0, _brightness - 10); _ = ApplyBrightnessAsync(); }
-        if ((pressed & 0x80) != 0) { _brightness = (byte)Math.Min(100, _brightness + 10); _ = ApplyBrightnessAsync(); }
+        if ((pressed & 0x40) != 0) _ = SetPreferredBrightnessAsync((byte)Math.Max(0, _brightness - 10));
+        if ((pressed & 0x80) != 0) _ = SetPreferredBrightnessAsync((byte)Math.Min(100, _brightness + 10));
         if ((pressed & (0x01 | 0x04)) != 0) ShowFromTray(); // Settings or Menu
         if ((pressed & (0x02 | 0x08)) != 0) RequestDisplayRefresh(); // Back or OK
     }
@@ -604,6 +608,11 @@ public partial class MainWindow : Window
 
     private void SaveProfiles()
     {
+        if (_loadError is not null)
+        {
+            MessageStatus.Text = "Save blocked: repair or back up the unreadable profile file, then restart OpenSPMouse.";
+            return;
+        }
         try { _store.Save(_profiles); _dirty = false; MessageStatus.Text = "Profiles saved"; }
         catch (Exception ex) { MessageStatus.Text = "Save failed: " + ex.Message; }
     }
@@ -651,13 +660,30 @@ public partial class MainWindow : Window
     private async void RefreshDisplay_Click(object sender, RoutedEventArgs e) => await RefreshDisplayAsync();
     private async void BrightnessDown_Click(object sender, RoutedEventArgs e)
     {
-        _brightness = (byte)Math.Max(0, _brightness - 10);
-        await ApplyBrightnessAsync();
+        await SetPreferredBrightnessAsync((byte)Math.Max(0, _brightness - 10));
     }
     private async void BrightnessUp_Click(object sender, RoutedEventArgs e)
     {
-        _brightness = (byte)Math.Min(100, _brightness + 10);
+        await SetPreferredBrightnessAsync((byte)Math.Min(100, _brightness + 10));
+    }
+    private async Task SetPreferredBrightnessAsync(byte brightness)
+    {
+        _brightness = brightness;
+        _savedBrightness = brightness;
+        if (_profiles.LcdBrightnessPercent != brightness)
+        {
+            _profiles.LcdBrightnessPercent = brightness;
+            _dirty = true;
+            SaveProfiles();
+        }
+        UpdateBrightnessLabel();
         await ApplyBrightnessAsync();
+    }
+    private void UpdateBrightnessLabel()
+    {
+        BrightnessStatus.Text = _brightness == 0 && _profiles.LcdBrightnessPercent > 0
+            ? $"Brightness: off (saved {_profiles.LcdBrightnessPercent}%)"
+            : $"Brightness: {_brightness}%";
     }
     private async Task ApplyBrightnessAsync()
     {

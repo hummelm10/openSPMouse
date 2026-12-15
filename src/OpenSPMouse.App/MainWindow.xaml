@@ -111,7 +111,8 @@
                             <Border Background="Black" Width="640" Height="480" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">
                                 <Image x:Name="LcdPreviewImage" Stretch="Fill" Width="640" Height="480"/></Border>
                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
-                                <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/></StackPanel>
+                                <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/>
+                                <TextBlock x:Name="BrightnessStatus" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
                         </StackPanel></TabItem>
                     </TabControl>
                 </DockPanel>

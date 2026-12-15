@@ -24,6 +24,7 @@ public sealed class ProfileTests
         {
             var store = new ProfileStore(path);
             var document = new ProfileDocument();
+            document.LcdBrightnessPercent = 35;
             document.Profiles.Add(new ProfileDefinition { Name = "Fusion", Executable = "Fusion360.exe" });
             document.Profiles[1].GetOrCreateButton(13).ShortAction =
                 new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = "Extrude" };
@@ -32,7 +33,46 @@ public sealed class ProfileTests
             var loaded = store.Load();
             Assert.Equal("Fusion", loaded.ForExecutable(@"C:\Program Files\Autodesk\Fusion360.exe").Name);
             Assert.Equal(ButtonActionKind.AppCommand, loaded.Profiles[1].Buttons[0].ShortAction.Kind);
+            Assert.Equal(35, loaded.LcdBrightnessPercent);
             Assert.True(loaded.ForExecutable("unknown.exe").IsGlobal);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SchemaOneProfileLoadsWithFullBrightnessAndMigratesOnlyWhenSaved()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-v1-" + Guid.NewGuid() + ".json");
+        const string versionOne = """{"SchemaVersion":1,"Profiles":[{"Name":"Global","IsGlobal":true}]}""";
+        try
+        {
+            File.WriteAllText(path, versionOne);
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
+            Assert.Equal(100, loaded.LcdBrightnessPercent);
+            Assert.Equal(versionOne, File.ReadAllText(path));
+
+            loaded.LcdBrightnessPercent = 80;
+            store.Save(loaded);
+            Assert.Equal(80, store.Load().LcdBrightnessPercent);
+            Assert.Contains("\"SchemaVersion\": 2", File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(-1, 2)]
+    [InlineData(101, 2)]
+    [InlineData(50, 3)]
+    public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");
+        try
+        {
+            File.WriteAllText(path,
+                $$"""{"SchemaVersion":{{schemaVersion}},"LcdBrightnessPercent":{{brightness}},"Profiles":[{"Name":"Global","IsGlobal":true}]}""");
+            Assert.Throws<InvalidDataException>(() => new ProfileStore(path).Load());
         }
         finally { File.Delete(path); }
     }
