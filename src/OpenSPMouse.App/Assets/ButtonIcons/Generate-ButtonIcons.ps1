@@ -38,7 +38,8 @@ function Draw-Cube([System.Drawing.Graphics]$g, [string]$face) {
 
 $names = @(
     'fusion-design-fit', 'fusion-design-top', 'fusion-design-front',
-    'fusion-design-right', 'fusion-design-iso', 'fusion-sketch-line',
+    'fusion-design-right', 'fusion-design-iso', 'fusion-design-bottom',
+    'fusion-design-back', 'fusion-design-left', 'fusion-sketch-line',
     'fusion-sketch-rectangle', 'fusion-sketch-circle',
     'fusion-sketch-dimension', 'fusion-sketch-project'
 )
@@ -75,6 +76,24 @@ foreach ($name in $names) {
         'fusion-design-front' { Draw-Cube $graphics 'front' }
         'fusion-design-right' { Draw-Cube $graphics 'right' }
         'fusion-design-iso' { Draw-Cube $graphics 'iso' }
+        'fusion-design-bottom' {
+            $graphics.FillRectangle($navyFill, 27, 14, 42, 31)
+            $graphics.DrawRectangle($white, 27, 14, 42, 31)
+            $graphics.DrawLine($tealPen, 48, 45, 48, 75)
+            $graphics.DrawLines($amberPen, [System.Drawing.PointF[]]@((P 33 61),(P 48 76),(P 63 61)))
+        }
+        'fusion-design-back' {
+            $graphics.FillRectangle($navyFill, 27, 52, 42, 31)
+            $graphics.DrawRectangle($white, 27, 52, 42, 31)
+            $graphics.DrawLine($tealPen, 48, 52, 48, 21)
+            $graphics.DrawLines($amberPen, [System.Drawing.PointF[]]@((P 33 36),(P 48 21),(P 63 36)))
+        }
+        'fusion-design-left' {
+            $graphics.FillRectangle($navyFill, 52, 27, 31, 42)
+            $graphics.DrawRectangle($white, 52, 27, 31, 42)
+            $graphics.DrawLine($tealPen, 52, 48, 21, 48)
+            $graphics.DrawLines($amberPen, [System.Drawing.PointF[]]@((P 36 33),(P 21 48),(P 36 63)))
+        }
         'fusion-sketch-line' {
             $graphics.DrawLine($white, 20, 75, 75, 20)
             $graphics.FillEllipse($tealFill, 13, 68, 14, 14)
