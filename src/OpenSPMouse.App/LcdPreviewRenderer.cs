@@ -29,6 +29,7 @@ internal static class LcdPreviewRenderer
             var contextLabel = context?.Name;
             if (contextLabel is null && contextId == "fusion.sketch") contextLabel = "Sketch";
             if (contextLabel is null && (contextId == "fusion.design" ||
+                contextId?.StartsWith("fusion.tab.", StringComparison.Ordinal) == true ||
                 (string.IsNullOrEmpty(contextId) && profile.Executable?.Contains("fusion", StringComparison.OrdinalIgnoreCase) == true)))
                 contextLabel = "Design";
             Text(dc, contextLabel is null ? profile.Name : profile.Name + " · " + contextLabel,

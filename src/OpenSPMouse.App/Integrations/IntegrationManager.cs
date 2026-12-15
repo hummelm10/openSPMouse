@@ -133,7 +133,7 @@ public sealed class IntegrationManager : IAsyncDisposable
         {
             IntegrationTarget.SolidCraft => _solidCraft.SendView(command),
             IntegrationTarget.MitCad => await _mitCad.ExecuteCommandAsync(command, cancellationToken).ConfigureAwait(false),
-            IntegrationTarget.Fusion => _fusion.SendView(command),
+            IntegrationTarget.Fusion => _fusion.SendCommand(command),
             _ => false
         };
     }

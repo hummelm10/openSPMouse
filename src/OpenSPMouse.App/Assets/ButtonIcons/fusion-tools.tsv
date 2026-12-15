@@ -1,0 +1,48 @@
+slug	label
+create-sketch	Create Sketch
+extrude	Extrude
+revolve	Revolve
+fillet	Fillet
+hole	Hole
+surface-extrude	Surface Extrude
+surface-revolve	Surface Revolve
+surface-sweep	Surface Sweep
+surface-loft	Surface Loft
+surface-patch	Patch
+insert-mesh	Insert Mesh
+mesh-repair	Repair Mesh
+mesh-remesh	Remesh
+mesh-reduce	Reduce Mesh
+mesh-plane-cut	Plane Cut
+form-box	Form Box
+form-plane	Form Plane
+form-cylinder	Form Cylinder
+edit-form	Edit Form
+form-insert-edge	Insert Edge
+sheet-flange	Flange
+sheet-hem	Hem
+sheet-loft	Lofted Flange
+sheet-fold	Fold
+rib	Rib
+web	Web
+shell	Shell
+draft	Draft
+insert-component	Insert Component
+joint	Joint
+as-built-joint	As-Built Joint
+rigid-group	Rigid Group
+motion-study	Motion Study
+move	Move/Copy
+measure	Measure
+bill-of-materials	Bill of Materials
+print-3d	3D Print
+manage-materials	Manage Materials
+compute-all	Compute All
+interference	Interference
+create-pcb	Create PCB
+pcb-profile	PCB Profile
+edit-eagle-profile	Edit EAGLE Profile
+move-pcb-components	Move Components
+pcb-status	PCB Status
+package-generator	Package Generator
+press-pull	Press Pull

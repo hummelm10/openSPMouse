@@ -1,16 +1,19 @@
 # Default Fusion button pictograms
 
-The thirteen `fusion-*.png` files are original 96 × 96 transparent LCD pictograms.
-They use geometric cues for views and sketch tools, with no Autodesk, Fusion,
-3Dconnexion, or other vendor artwork. The same shapes remain legible when the
-LCD page reduces them to about 32 pixels. The held-view **bottom**, **back**,
-and **left** pictograms use larger directional shapes for the 12-pixel
-secondary-icon slot.
+The `fusion-*.png` files are original 96 × 96 transparent LCD pictograms.
+They use geometric cues for common views, sketch tools, and five Solid tools.
+The other Fusion toolbar tools use original geometric badges with short letter
+marks. No Autodesk, Fusion, 3Dconnexion, or other vendor artwork is included.
+The adjacent LCD label gives the full command name. The held-view **bottom**,
+**back**, and **left** pictograms use larger directional shapes for the 12-pixel
+secondary-icon slot on base-key mappings.
 
 To the extent contributors hold copyright or related rights in these PNG
 artworks, they dedicate those rights under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en).
 This dedication makes no warranty about rights held by anyone else.
 
-`Generate-ButtonIcons.ps1` is the editable source. On Windows, run it from any
-directory with PowerShell to regenerate the PNGs. The generator source is
-GPL-3.0-only under the repository's code license.
+`Generate-ButtonIcons.ps1` and `Generate-ToolIcons.ps1` are the editable sources.
+The latter reads `fusion-tools.tsv`, which also lists the friendly names used
+by the action picker. Run either generator from any directory with PowerShell
+on Windows to regenerate its PNGs. The generators are GPL-3.0-only under the
+repository's code license.

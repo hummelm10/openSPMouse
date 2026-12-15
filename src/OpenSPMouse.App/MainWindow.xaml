@@ -108,28 +108,46 @@
                                 <Button Content="Use inherited mapping" Click="ResetButton_Click" Margin="12,0,0,0"/>
                             </StackPanel>
                             <GroupBox Header="Short press" Margin="0,0,0,12" Padding="9"><Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <TextBlock Text="Display label"/><TextBox x:Name="ShortLabelBox" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
-                                <TextBlock Grid.Row="1" Text="Action"/><ComboBox x:Name="ShortKindCombo" Grid.Row="1" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
-                                <TextBox x:Name="ShortValueBox" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut or app command ID" TextChanged="ButtonEditor_Changed"/>
-                                <TextBlock Grid.Row="2" Text="Icon image"/><TextBox x:Name="ShortIconBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed"/>
-                                <Button Grid.Row="2" Grid.Column="3" Content="Browse…" Click="ShortIcon_Click"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/><ColumnDefinition Width="115"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <TextBlock Text="Choose action" VerticalAlignment="Center"/><ComboBox x:Name="ShortPresetCombo" Grid.Column="1" Grid.ColumnSpan="3" Margin="3" DisplayMemberPath="Label" SelectionChanged="ShortPreset_SelectionChanged" ToolTip="Choose a named action. Kind and value below remain editable for custom actions."/>
+                                <TextBlock Grid.Row="1" Text="Display label" VerticalAlignment="Center"/><TextBox x:Name="ShortLabelBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="2" Text="Advanced kind / value" VerticalAlignment="Center"/><ComboBox x:Name="ShortKindCombo" Grid.Row="2" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
+                                <TextBox x:Name="ShortValueBox" Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut chord or integration command ID. Choose a named action above if you do not know the ID." TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="3" Text="Icon image" VerticalAlignment="Center"/><TextBox x:Name="ShortIconBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed" ToolTip="Image file path or built-in icon ID"/>
+                                <Button Grid.Row="3" Grid.Column="3" Content="Browse…" Click="ShortIcon_Click"/>
+                                <TextBlock Grid.Row="4" Text="Icon preview" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="3,5,0,0">
+                                    <Border Width="56" Height="56" Background="#EAF0F6" BorderBrush="#C7D5E3" BorderThickness="1" CornerRadius="4">
+                                        <Image x:Name="ShortIconPreview" Width="48" Height="48" Stretch="Uniform"/>
+                                    </Border>
+                                    <TextBlock x:Name="ShortIconPreviewStatus" VerticalAlignment="Center" Margin="9,0,0,0" Foreground="#61758A" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button x:Name="ShortRestoreIconButton" Grid.Row="4" Grid.Column="3" Content="Restore default" VerticalAlignment="Center" Click="ShortRestoreIcon_Click"/>
                             </Grid></GroupBox>
                             <GroupBox Header="Press and hold" Padding="9"><Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <TextBlock Text="Display label"/><TextBox x:Name="LongLabelBox" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
-                                <TextBlock Grid.Row="1" Text="Action"/><ComboBox x:Name="LongKindCombo" Grid.Row="1" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
-                                <TextBox x:Name="LongValueBox" Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut or app command ID" TextChanged="ButtonEditor_Changed"/>
-                                <TextBlock Grid.Row="2" Text="Icon image"/><TextBox x:Name="LongIconBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed"/>
-                                <Button Grid.Row="2" Grid.Column="3" Content="Browse…" Click="LongIcon_Click"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="175"/><ColumnDefinition Width="*"/><ColumnDefinition Width="115"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <TextBlock Text="Choose action" VerticalAlignment="Center"/><ComboBox x:Name="LongPresetCombo" Grid.Column="1" Grid.ColumnSpan="3" Margin="3" DisplayMemberPath="Label" SelectionChanged="LongPreset_SelectionChanged" ToolTip="Choose a named hold action. Kind and value below remain editable for custom actions."/>
+                                <TextBlock Grid.Row="1" Text="Display label" VerticalAlignment="Center"/><TextBox x:Name="LongLabelBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="2" Text="Advanced kind / value" VerticalAlignment="Center"/><ComboBox x:Name="LongKindCombo" Grid.Row="2" Grid.Column="1" Margin="3" SelectionChanged="ButtonEditor_Changed"/>
+                                <TextBox x:Name="LongValueBox" Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" ToolTip="Shortcut chord or integration command ID. Choose a named action above if you do not know the ID." TextChanged="ButtonEditor_Changed"/>
+                                <TextBlock Grid.Row="3" Text="Icon image" VerticalAlignment="Center"/><TextBox x:Name="LongIconBox" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" TextChanged="ButtonEditor_Changed" ToolTip="Image file path or built-in icon ID"/>
+                                <Button Grid.Row="3" Grid.Column="3" Content="Browse…" Click="LongIcon_Click"/>
+                                <TextBlock Grid.Row="4" Text="Icon preview" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="3,5,0,0">
+                                    <Border Width="56" Height="56" Background="#EAF0F6" BorderBrush="#C7D5E3" BorderThickness="1" CornerRadius="4">
+                                        <Image x:Name="LongIconPreview" Width="48" Height="48" Stretch="Uniform"/>
+                                    </Border>
+                                    <TextBlock x:Name="LongIconPreviewStatus" VerticalAlignment="Center" Margin="9,0,0,0" Foreground="#61758A" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button x:Name="LongRestoreIconButton" Grid.Row="4" Grid.Column="3" Content="Restore default" VerticalAlignment="Center" Click="LongRestoreIcon_Click"/>
                             </Grid></GroupBox>
-                            <TextBlock Text="Shortcut example: Ctrl+Shift+Z. App commands need a supported integration." Foreground="#61758A" FontSize="11" Margin="0,12,0,0"/>
+                            <TextBlock Text="Choose a named action above, or enter a custom shortcut (for example Ctrl+Shift+Z). App commands require a supported integration." Foreground="#61758A" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </StackPanel></ScrollViewer></TabItem>
                         <TabItem Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="The preview follows the Design or Sketch choice in the Buttons tab. With Fusion active, the physical page follows its current edit mode. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                            <TextBlock Text="The preview follows the selected mapping context in the Buttons tab. With Fusion active, the physical page follows its current Design tab or Sketch mode. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,14"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
                                 <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/>
                                 <TextBlock x:Name="BrightnessStatus" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>

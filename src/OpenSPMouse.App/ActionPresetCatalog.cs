@@ -1,0 +1,200 @@
+using System.IO;
+using OpenSPMouse.Core.Profiles;
+
+namespace OpenSPMouse.App;
+
+/// <summary>
+/// Human-readable choices for the mapping editor. The Kind/Value fields remain the
+/// source of truth, so custom integrations can use commands not listed here.
+/// </summary>
+internal static class ActionPresetCatalog
+{
+    internal sealed record Preset(string Label, ButtonActionKind Kind, string Value = "",
+        string? SuggestedLabel = null, string? SuggestedIcon = null, bool IsCustom = false);
+
+    internal static readonly Preset Custom = new("Custom / current mapping (edit below)", ButtonActionKind.None, IsCustom: true);
+
+    // Keep these names and slugs aligned with Assets/ButtonIcons/fusion-tools.tsv.
+    // The private Fusion add-in maps tool:<slug> to a verified toolbar command.
+    private const string FusionToolEntries = """
+        create-sketch|Create Sketch
+        extrude|Extrude
+        revolve|Revolve
+        fillet|Fillet
+        hole|Hole
+        surface-extrude|Surface Extrude
+        surface-revolve|Surface Revolve
+        surface-sweep|Surface Sweep
+        surface-loft|Surface Loft
+        surface-patch|Patch
+        insert-mesh|Insert Mesh
+        mesh-repair|Repair Mesh
+        mesh-remesh|Remesh
+        mesh-reduce|Reduce Mesh
+        mesh-plane-cut|Plane Cut
+        form-box|Form Box
+        form-plane|Form Plane
+        form-cylinder|Form Cylinder
+        edit-form|Edit Form
+        form-insert-edge|Insert Edge
+        sheet-flange|Flange
+        sheet-hem|Hem
+        sheet-loft|Lofted Flange
+        sheet-fold|Fold
+        rib|Rib
+        web|Web
+        shell|Shell
+        draft|Draft
+        insert-component|Insert Component
+        joint|Joint
+        as-built-joint|As-Built Joint
+        rigid-group|Rigid Group
+        motion-study|Motion Study
+        move|Move/Copy
+        measure|Measure
+        bill-of-materials|Bill of Materials
+        print-3d|3D Print
+        manage-materials|Manage Materials
+        compute-all|Compute All
+        interference|Interference
+        create-pcb|Create PCB
+        pcb-profile|PCB Profile
+        edit-eagle-profile|Edit EAGLE Profile
+        move-pcb-components|Move Components
+        pcb-status|PCB Status
+        package-generator|Package Generator
+        press-pull|Press Pull
+        """;
+
+    private static readonly Preset[] FusionToolPresets = FusionToolEntries
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(entry => entry.Split('|', 2))
+        .Select(parts => new Preset("Fusion tool · " + parts[1], ButtonActionKind.AppCommand,
+            "tool:" + parts[0], parts[1], "builtin:fusion-tool-" + parts[0]))
+        .ToArray();
+
+    internal static IReadOnlyList<Preset> ForProfile(ProfileDefinition profile, string? contextId)
+    {
+        var presets = new List<Preset>
+        {
+            Custom,
+            new("No action", ButtonActionKind.None, SuggestedLabel: ""),
+            new("Settings · Open OpenSPMouse", ButtonActionKind.OpenSettings),
+            new("Device · Toggle pan and zoom", ButtonActionKind.ToggleTranslation),
+            new("Device · Toggle rotation", ButtonActionKind.ToggleRotation),
+            new("Device · Toggle dominant axis", ButtonActionKind.ToggleDominant),
+            new("Device · Increase sensitivity", ButtonActionKind.IncreaseSensitivity),
+            new("Device · Decrease sensitivity", ButtonActionKind.DecreaseSensitivity),
+            new("Mouse · Left click", ButtonActionKind.MouseLeftClick),
+            new("Mouse · Right click", ButtonActionKind.MouseRightClick),
+            new("Mouse · Middle click", ButtonActionKind.MouseMiddleClick),
+            new("Mouse · Wheel up", ButtonActionKind.WheelUp),
+            new("Mouse · Wheel down", ButtonActionKind.WheelDown),
+            new("Shortcut · Escape", ButtonActionKind.Shortcut, "Esc"),
+            new("Shortcut · Undo", ButtonActionKind.Shortcut, "Ctrl+Z"),
+            new("Shortcut · Redo", ButtonActionKind.Shortcut, "Ctrl+Shift+Z"),
+            new("Shortcut · Save", ButtonActionKind.Shortcut, "Ctrl+S"),
+            new("Shortcut · Copy", ButtonActionKind.Shortcut, "Ctrl+C"),
+            new("Shortcut · Paste", ButtonActionKind.Shortcut, "Ctrl+V"),
+            new("Shortcut · Alt (hold)", ButtonActionKind.Shortcut, "Alt"),
+            new("Shortcut · Shift (hold)", ButtonActionKind.Shortcut, "Shift"),
+            new("Shortcut · Ctrl (hold)", ButtonActionKind.Shortcut, "Ctrl")
+        };
+
+        var executable = Path.GetFileNameWithoutExtension(profile.Executable ?? string.Empty);
+        var isFusion = executable.Contains("fusion", StringComparison.OrdinalIgnoreCase);
+        var supportsViews = profile.IsGlobal || isFusion ||
+            executable.Contains("solidcraft", StringComparison.OrdinalIgnoreCase) ||
+            executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase);
+        if (supportsViews)
+        {
+            presets.AddRange(
+            [
+                new("View · Fit model", ButtonActionKind.AppCommand, "fit", "Fit", "builtin:fusion-design-fit"),
+                new("View · Isometric view", ButtonActionKind.AppCommand, "iso", "Isometric", "builtin:fusion-design-iso"),
+                new("View · Top", ButtonActionKind.AppCommand, "top", "Top", "builtin:fusion-design-top"),
+                new("View · Bottom", ButtonActionKind.AppCommand, "bottom", "Bottom", "builtin:fusion-design-bottom"),
+                new("View · Front", ButtonActionKind.AppCommand, "front", "Front", "builtin:fusion-design-front"),
+                new("View · Back", ButtonActionKind.AppCommand, "back", "Back", "builtin:fusion-design-back"),
+                new("View · Left", ButtonActionKind.AppCommand, "left", "Left", "builtin:fusion-design-left"),
+                new("View · Right", ButtonActionKind.AppCommand, "right", "Right", "builtin:fusion-design-right")
+            ]);
+            if (isFusion || executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase))
+                presets.Add(new("View · Home", ButtonActionKind.AppCommand, "home"));
+        }
+
+        if (isFusion)
+        {
+            if (string.Equals(contextId, "fusion.sketch", StringComparison.OrdinalIgnoreCase))
+            {
+                presets.AddRange(
+                [
+                    new("Sketch · Line", ButtonActionKind.Shortcut, "L", "Line", "builtin:fusion-sketch-line"),
+                    new("Sketch · Rectangle", ButtonActionKind.Shortcut, "R", "Rectangle", "builtin:fusion-sketch-rectangle"),
+                    new("Sketch · Circle", ButtonActionKind.Shortcut, "C", "Circle", "builtin:fusion-sketch-circle"),
+                    new("Sketch · Dimension", ButtonActionKind.Shortcut, "D", "Dimension", "builtin:fusion-sketch-dimension"),
+                    new("Sketch · Project", ButtonActionKind.Shortcut, "P", "Project", "builtin:fusion-sketch-project")
+                ]);
+            }
+
+            presets.AddRange(FusionToolPresets);
+
+            // Starter profile tool IDs come from our own integration catalog. This
+            // makes new Fusion toolbar pages immediately selectable as named actions.
+            var starter = new ProfileDocument().Profiles.FirstOrDefault(candidate => !candidate.IsGlobal &&
+                string.Equals(Path.GetFileName(candidate.Executable), Path.GetFileName(profile.Executable),
+                    StringComparison.OrdinalIgnoreCase));
+            if (starter is not null) AddFusionToolPresets(presets, starter, contextId);
+        }
+
+        return presets;
+    }
+
+    /// <summary>Adds any supported starter tool commands, prioritizing the edited context.</summary>
+    internal static void AddFusionToolPresets(List<Preset> presets, ProfileDefinition starter, string? contextId)
+    {
+        var contexts = starter.Contexts.OrderBy(context =>
+            string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
+        var bindings = contexts.SelectMany(context => context.Buttons).Concat(starter.Buttons);
+        foreach (var binding in bindings)
+        {
+            Add(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath);
+            Add(binding.LongAction, binding.LongLabel, binding.LongIconPath);
+        }
+        return;
+
+        void Add(ButtonAction action, string label, string? icon)
+        {
+            if (action.Kind != ButtonActionKind.AppCommand ||
+                !action.Value.StartsWith("tool:", StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(label) ||
+                presets.Any(existing => existing.Kind == action.Kind &&
+                    string.Equals(existing.Value, action.Value, StringComparison.OrdinalIgnoreCase))) return;
+            presets.Add(new Preset("Fusion tool · " + label, action.Kind, action.Value, label, icon));
+        }
+    }
+
+    internal static Preset Match(IReadOnlyList<Preset> presets, ButtonActionKind kind, string? value) =>
+        presets.FirstOrDefault(preset => !preset.IsCustom && preset.Kind == kind &&
+            string.Equals(preset.Value, value?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase)) ?? Custom;
+}
+
+/// <summary>The bundled icon for a stock app/context/key, independent of user edits.</summary>
+internal static class StarterIconCatalog
+{
+    internal static ButtonBinding? BindingFor(ProfileDefinition editedProfile, string? contextId, int key)
+    {
+        var starterDocument = new ProfileDocument();
+        var starterProfile = editedProfile.IsGlobal ? starterDocument.GlobalProfile :
+            starterDocument.Profiles.FirstOrDefault(candidate => !candidate.IsGlobal &&
+                string.Equals(Path.GetFileName(candidate.Executable), Path.GetFileName(editedProfile.Executable),
+                    StringComparison.OrdinalIgnoreCase));
+        return starterProfile is null ? null : starterDocument.ResolveButton(starterProfile, key, contextId);
+    }
+
+    internal static string? ForButton(ProfileDefinition editedProfile, string? contextId, int key, bool held)
+    {
+        var binding = BindingFor(editedProfile, contextId, key);
+        return held ? binding?.LongIconPath : binding?.ShortIconPath;
+    }
+}

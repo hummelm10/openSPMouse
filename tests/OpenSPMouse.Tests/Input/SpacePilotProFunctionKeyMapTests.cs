@@ -28,7 +28,7 @@ public sealed class SpacePilotProFunctionKeyMapTests
     }
 
     [Fact]
-    public void DirectHeldReportUsesDesignHeldActionWithoutRunningShortAction()
+    public void BlankStockHeldToolDoesNotRunTheTapAction()
     {
         var document = new ProfileDocument();
         var fusion = document.ForExecutable("Fusion360.exe");
@@ -36,9 +36,8 @@ public sealed class SpacePilotProFunctionKeyMapTests
         var action = SpacePilotProFunctionKeyMap.ResolveHoldAction(document, fusion, 19,
             "fusion.design");
 
-        Assert.Equal(ButtonActionKind.AppCommand, action?.Kind);
-        Assert.Equal("bottom", action?.Value);
-        Assert.Equal("top", document.ResolveButton(fusion, 14)?.ShortAction.Value);
+        Assert.Null(action);
+        Assert.Equal("tool:extrude", document.ResolveButton(fusion, 14)?.ShortAction.Value);
     }
 
     [Fact]
@@ -76,7 +75,7 @@ public sealed class SpacePilotProFunctionKeyMapTests
             "fusion.sketch");
 
         Assert.Equal("Ctrl+K", action?.Value);
-        Assert.Equal("bottom", SpacePilotProFunctionKeyMap.ResolveHoldAction(document,
+        Assert.Equal("Ctrl+K", SpacePilotProFunctionKeyMap.ResolveHoldAction(document,
             fusion, 19, "fusion.design")?.Value);
         Assert.Null(SpacePilotProFunctionKeyMap.ResolveHoldAction(document,
             fusion, 17, "fusion.design"));

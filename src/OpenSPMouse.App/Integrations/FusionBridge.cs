@@ -43,15 +43,32 @@ internal sealed class FusionBridge : IAsyncDisposable
         lock (_gate) _motion = frame;
     }
 
-    public bool SendView(string command)
+    public bool SendCommand(string command)
     {
         if (!IsConnected) return false;
+        return TryBuildCommandMessage(command, out var message) && _commands.Writer.TryWrite(message);
+    }
+
+    internal static bool TryBuildCommandMessage(string command, out string message)
+    {
+        message = string.Empty;
+        if (string.IsNullOrWhiteSpace(command)) return false;
         var name = command.Trim().ToLowerInvariant();
+        if (name.StartsWith("tool:", StringComparison.Ordinal))
+        {
+            var slug = name[5..];
+            if (slug.Length is < 1 or > 64 || slug.Any(ch =>
+                    !(char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) || ch == '-')))
+                return false;
+            message = JsonSerializer.Serialize(new { t = "tool", name = slug });
+            return true;
+        }
         if (name.StartsWith("view:", StringComparison.Ordinal)) name = name[5..];
         if (name.StartsWith("view.", StringComparison.Ordinal)) name = name[5..];
         if (name is not ("front" or "back" or "left" or "right" or "top" or "bottom" or "iso" or "fit" or "home"))
             return false;
-        return _commands.Writer.TryWrite(JsonSerializer.Serialize(new { t = "view", name }));
+        message = JsonSerializer.Serialize(new { t = "view", name });
+        return true;
     }
 
     private async Task AcceptLoopAsync(CancellationToken token)
@@ -155,11 +172,25 @@ internal sealed class FusionBridge : IAsyncDisposable
                 !root.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.String)
                 return false;
             var reported = value.GetString();
-            if (reported is not ("fusion.design" or "fusion.sketch")) return false;
+            if (reported is null ||
+                (reported is not ("fusion.design" or "fusion.sketch") && !IsValidTabContext(reported)))
+                return false;
             context = reported;
             return true;
         }
         catch (JsonException) { return false; }
+    }
+
+    private static bool IsValidTabContext(string? value)
+    {
+        const string prefix = "fusion.tab.";
+        if (value is null || !value.StartsWith(prefix, StringComparison.Ordinal)) return false;
+        var id = value.AsSpan(prefix.Length);
+        if (id.Length is < 1 or > 64) return false;
+        foreach (var ch in id)
+            if (!(char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) || ch is '-' or '_'))
+                return false;
+        return true;
     }
 
     private void SetContext(string context)

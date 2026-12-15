@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OpenSPMouse.App.Hardware;
@@ -12,6 +14,8 @@ using OpenSPMouse.App.Integrations;
 using OpenSPMouse.Core;
 using OpenSPMouse.Core.Profiles;
 using TextBox = System.Windows.Controls.TextBox;
+using ComboBox = System.Windows.Controls.ComboBox;
+using Image = System.Windows.Controls.Image;
 using Button = System.Windows.Controls.Button;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
@@ -42,6 +46,11 @@ public partial class MainWindow : Window
     private string _lastExternalProfile = "none";
     private string? _loadError;
     private int _editingButtonKey = 13;
+    private IReadOnlyList<ActionPresetCatalog.Preset> _actionPresets = [];
+    private string? _defaultShortIcon;
+    private string? _defaultLongIcon;
+    private string _defaultShortLabel = string.Empty;
+    private string _defaultLongLabel = string.Empty;
     private ushort _lastBezelMask;
     private byte _brightness = 100;
     private byte _savedBrightness = 100;
@@ -80,8 +89,10 @@ public partial class MainWindow : Window
         {
             if (!string.Equals(_activeContext, context, StringComparison.Ordinal)) ReleasePressedButtons();
             _activeContext = context;
-            RuntimeContextStatus.Text = context == "fusion.sketch" ? "Active: Sketch" :
-                context == "fusion.design" ? "Active: Design" : "";
+            var contextName = _activeProfile.Contexts.FirstOrDefault(item =>
+                string.Equals(item.Id, context, StringComparison.OrdinalIgnoreCase))?.Name;
+            RuntimeContextStatus.Text = string.IsNullOrEmpty(context) ? string.Empty :
+                "Active: " + (contextName ?? (context == "fusion.sketch" ? "Sketch" : "Design"));
             RequestDisplayRefresh();
         });
     }
@@ -613,15 +624,82 @@ public partial class MainWindow : Window
         LongKindCombo.SelectedItem = b.LongAction.Kind;
         ShortValueBox.Text = b.ShortAction.Value;
         LongValueBox.Text = b.LongAction.Value;
+        _actionPresets = ActionPresetCatalog.ForProfile(profile, _editingContextId);
+        ShortPresetCombo.ItemsSource = _actionPresets;
+        LongPresetCombo.ItemsSource = _actionPresets;
+        ShortPresetCombo.SelectedItem = ActionPresetCatalog.Match(_actionPresets, b.ShortAction.Kind, b.ShortAction.Value);
+        LongPresetCombo.SelectedItem = ActionPresetCatalog.Match(_actionPresets, b.LongAction.Kind, b.LongAction.Value);
+        var starter = StarterIconCatalog.BindingFor(profile, _editingContextId, key);
+        _defaultShortIcon = starter?.ShortIconPath;
+        _defaultLongIcon = starter?.LongIconPath;
+        _defaultShortLabel = starter?.ShortLabel ?? string.Empty;
+        _defaultLongLabel = starter?.LongLabel ?? string.Empty;
+        UpdateIconPreviews();
+        UpdateRestoreIconButtons();
         _loadingEditor = false;
     }
 
     private void ButtonEditor_Changed(object sender, RoutedEventArgs e)
     {
+        if (ReferenceEquals(sender, ShortIconBox) || ReferenceEquals(sender, LongIconBox))
+        {
+            UpdateIconPreviews();
+            UpdateRestoreIconButtons();
+        }
         if (_loadingEditor || _editingProfile is null) return;
+        if (ReferenceEquals(sender, ShortKindCombo) || ReferenceEquals(sender, ShortValueBox))
+            SelectMatchingPreset(ShortPresetCombo, ShortKindCombo, ShortValueBox);
+        if (ReferenceEquals(sender, LongKindCombo) || ReferenceEquals(sender, LongValueBox))
+            SelectMatchingPreset(LongPresetCombo, LongKindCombo, LongValueBox);
         SaveButton(_editingProfile, _editingButtonKey);
         RequestDisplayRefresh();
     }
+
+    private void SelectMatchingPreset(ComboBox picker, ComboBox kindBox, TextBox valueBox)
+    {
+        if (kindBox.SelectedItem is not ButtonActionKind kind) return;
+        _loadingEditor = true;
+        picker.SelectedItem = ActionPresetCatalog.Match(_actionPresets, kind, valueBox.Text);
+        _loadingEditor = false;
+    }
+
+    private void ShortPreset_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        ApplyActionPreset(ShortPresetCombo, ShortKindCombo, ShortValueBox, ShortLabelBox, ShortIconBox,
+            _defaultShortLabel, _defaultShortIcon);
+
+    private void LongPreset_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        ApplyActionPreset(LongPresetCombo, LongKindCombo, LongValueBox, LongLabelBox, LongIconBox,
+            _defaultLongLabel, _defaultLongIcon);
+
+    private void ApplyActionPreset(ComboBox picker, ComboBox kindBox, TextBox valueBox,
+        TextBox labelBox, TextBox iconBox, string defaultLabel, string? defaultIcon)
+    {
+        if (_loadingEditor || _editingProfile is null ||
+            picker.SelectedItem is not ActionPresetCatalog.Preset preset || preset.IsCustom) return;
+
+        var oldKind = kindBox.SelectedItem is ButtonActionKind kind ? kind : ButtonActionKind.None;
+        var previous = ActionPresetCatalog.Match(_actionPresets, oldKind, valueBox.Text);
+        var previousLabel = SuggestedLabel(previous);
+        var replaceLabel = string.IsNullOrWhiteSpace(labelBox.Text) ||
+            string.Equals(labelBox.Text, defaultLabel, StringComparison.Ordinal) ||
+            (!previous.IsCustom && string.Equals(labelBox.Text, previousLabel, StringComparison.Ordinal));
+        var replaceIcon = string.IsNullOrWhiteSpace(iconBox.Text) ||
+            string.Equals(iconBox.Text, defaultIcon, StringComparison.OrdinalIgnoreCase) ||
+            (!previous.IsCustom && string.Equals(iconBox.Text, previous.SuggestedIcon, StringComparison.OrdinalIgnoreCase));
+
+        _loadingEditor = true;
+        kindBox.SelectedItem = preset.Kind;
+        valueBox.Text = preset.Value;
+        if (replaceLabel) labelBox.Text = SuggestedLabel(preset);
+        if (replaceIcon) iconBox.Text = preset.SuggestedIcon ?? string.Empty;
+        _loadingEditor = false;
+        UpdateIconPreviews();
+        UpdateRestoreIconButtons();
+        ButtonEditor_Changed(picker, new RoutedEventArgs());
+    }
+
+    private static string SuggestedLabel(ActionPresetCatalog.Preset preset) =>
+        preset.SuggestedLabel ?? preset.Label[(preset.Label.LastIndexOf('·') + 1)..].Trim();
 
     private void SaveButton(ProfileDefinition profile, int key)
     {
@@ -776,10 +854,76 @@ public partial class MainWindow : Window
 
     private void ShortIcon_Click(object sender, RoutedEventArgs e) => ChooseIcon(ShortIconBox);
     private void LongIcon_Click(object sender, RoutedEventArgs e) => ChooseIcon(LongIconBox);
+    private void ShortRestoreIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (_defaultShortIcon is not null) ShortIconBox.Text = _defaultShortIcon;
+    }
+
+    private void LongRestoreIcon_Click(object sender, RoutedEventArgs e)
+    {
+        if (_defaultLongIcon is not null) LongIconBox.Text = _defaultLongIcon;
+    }
+
     private void ChooseIcon(TextBox destination)
     {
         var picker = new OpenFileDialog { Filter = "Images (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp", Title = "Choose a button icon" };
         if (picker.ShowDialog(this) == true) destination.Text = picker.FileName;
+    }
+
+    private void UpdateIconPreviews()
+    {
+        if (ShortIconPreview is null || LongIconPreview is null) return;
+        UpdateIconPreview(ShortIconBox, ShortIconPreview, ShortIconPreviewStatus, _defaultShortIcon);
+        UpdateIconPreview(LongIconBox, LongIconPreview, LongIconPreviewStatus, _defaultLongIcon);
+    }
+
+    private static void UpdateIconPreview(TextBox source, Image image, TextBlock status, string? defaultIcon)
+    {
+        image.Source = null;
+        var configured = source.Text.Trim();
+        if (configured.Length == 0)
+        {
+            status.Text = "No image selected";
+            return;
+        }
+        var resolved = LcdPreviewRenderer.ResolveIconPath(configured);
+        if (resolved is null || !File.Exists(resolved))
+        {
+            status.Text = "Image unavailable";
+            return;
+        }
+        try
+        {
+            var thumbnail = new BitmapImage();
+            thumbnail.BeginInit();
+            thumbnail.CacheOption = BitmapCacheOption.OnLoad;
+            thumbnail.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            thumbnail.DecodePixelWidth = 64;
+            thumbnail.UriSource = new Uri(Path.GetFullPath(resolved));
+            thumbnail.EndInit();
+            thumbnail.Freeze();
+            image.Source = thumbnail;
+            status.Text = string.Equals(configured, defaultIcon, StringComparison.OrdinalIgnoreCase)
+                ? "Default icon" : configured.StartsWith("builtin:", StringComparison.OrdinalIgnoreCase)
+                    ? "Built-in icon" : "Custom image";
+        }
+        catch
+        {
+            status.Text = "Image unavailable";
+        }
+    }
+
+    private void UpdateRestoreIconButtons()
+    {
+        if (ShortRestoreIconButton is null || LongRestoreIconButton is null) return;
+        ShortRestoreIconButton.IsEnabled = _defaultShortIcon is not null &&
+            !string.Equals(ShortIconBox.Text.Trim(), _defaultShortIcon, StringComparison.OrdinalIgnoreCase);
+        LongRestoreIconButton.IsEnabled = _defaultLongIcon is not null &&
+            !string.Equals(LongIconBox.Text.Trim(), _defaultLongIcon, StringComparison.OrdinalIgnoreCase);
+        ShortRestoreIconButton.ToolTip = _defaultShortIcon is null
+            ? "This button has no bundled short-press icon." : "Restore the bundled short-press icon.";
+        LongRestoreIconButton.ToolTip = _defaultLongIcon is null
+            ? "This button has no bundled hold icon." : "Restore the bundled hold icon.";
     }
 
     private void RequestDisplayRefresh()

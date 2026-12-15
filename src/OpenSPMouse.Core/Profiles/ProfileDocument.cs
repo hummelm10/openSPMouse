@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
@@ -55,10 +55,11 @@ public sealed class ProfileDocument
             Name = "Autodesk Fusion",
             Executable = executable,
             Axes = CopyAxes(global.Axes),
-            Buttons = CreateViewButtons(global)
+            Buttons = CreateFusionToolButtons(global)
         };
         AddStockFusionBaseViewButtons(profile, global);
         profile.Contexts.Add(CreateFusionSketchContext(global, profile));
+        AddFusionTabContexts(profile, global);
         profiles.Add(profile);
         return true;
     }
@@ -67,7 +68,7 @@ public sealed class ProfileDocument
 
     /// <summary>
     /// Adds held opposite views to the three dual-function base keys. It leaves
-    /// customized Global or Fusion bindings alone, and is safe to repeat on load.
+    /// customized Global or Fusion bindings alone. Only legacy migration calls it.
     /// </summary>
     public bool EnsureFusionBaseViewButtons()
     {
@@ -77,7 +78,7 @@ public sealed class ProfileDocument
         return true;
     }
 
-    /// <summary>Adds missing sketch defaults where design and Global keys are still stock.</summary>
+    /// <summary>Adds a missing sketch page; existing keys, including removed keys, are preserved.</summary>
     public bool EnsureFusionSketchContext()
     {
         var fusion = FindFusionProfile();
@@ -94,12 +95,79 @@ public sealed class ProfileDocument
             HasUnsavedProfileMigration = true;
             return true;
         }
-        var missing = eligible.Where(button => context.Buttons.All(existing => existing.Key != button.Key)).ToList();
-        if (missing.Count == 0) return false;
-        context.Buttons.AddRange(missing);
-        context.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
-        HasUnsavedProfileMigration = true;
-        return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Replaces only the exact generated v4 function-key views with Solid tools.
+    /// User-modified bindings and deliberate empty slots remain untouched.
+    /// </summary>
+    public bool MigrateFusionFunctionKeysToTools()
+    {
+        var fusion = FindFusionProfile();
+        if (fusion is null) return false;
+        var legacy = LegacyFusionDesignButtons().ToDictionary(button => button.Key);
+        var tools = FusionTabDefaults.SolidButtons().ToDictionary(button => button.Key);
+        var changed = false;
+        for (var index = 0; index < fusion.Buttons.Count; index++)
+        {
+            var current = fusion.Buttons[index];
+            if (!legacy.TryGetValue(current.Key, out var previous) || !SameBinding(current, previous))
+                continue;
+            fusion.Buttons[index] = tools[current.Key];
+            changed = true;
+        }
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    /// <summary>Adds missing Design toolbar pages without changing existing pages or keys.</summary>
+    public bool EnsureFusionTabContexts()
+    {
+        var fusion = FindFusionProfile();
+        if (fusion is null) return false;
+        var changed = AddFusionTabContexts(fusion, GlobalProfile);
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    private static bool AddFusionTabContexts(ProfileDefinition fusion, ProfileDefinition global)
+    {
+        var changed = false;
+        foreach (var tab in FusionTabDefaults.Tabs)
+        {
+            if (fusion.Contexts.Any(item => string.Equals(item.Id, tab.ContextId,
+                    StringComparison.OrdinalIgnoreCase)))
+                continue;
+            // Solid inherits the app's fallback page, so editing that page also
+            // edits the normal Solid page. Sketch uses the existing shortcuts.
+            var eligible = tab.ToolbarId switch
+            {
+                "solidtab" => [],
+                "sketchtab" => EligibleFusionSketchButtons(global, fusion),
+                _ => EligibleFusionToolButtons(global, fusion, FusionTabDefaults.ButtonsFor(tab))
+            };
+            fusion.Contexts.Add(new ProfileContextDefinition
+            {
+                Id = tab.ContextId, Name = tab.Name, Buttons = eligible
+            });
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static List<ButtonBinding> EligibleFusionToolButtons(ProfileDefinition global,
+        ProfileDefinition fusion, ButtonBinding[] defaults) => defaults.Where(button =>
+        global.Buttons.All(binding => binding.Key != button.Key) &&
+        IsUnmodifiedFusionFunctionKey(fusion.Buttons.FirstOrDefault(binding => binding.Key == button.Key),
+            button.Key)).ToList();
+
+    private static bool IsUnmodifiedFusionFunctionKey(ButtonBinding? candidate, int key)
+    {
+        if (candidate is null) return true;
+        var old = LegacyFusionDesignButtons().Single(button => button.Key == key);
+        var current = FusionTabDefaults.SolidButtons().Single(button => button.Key == key);
+        return SameBinding(candidate, old) || SameBinding(candidate, current);
     }
 
     private ProfileDefinition? FindFusionProfile() => Profiles.FirstOrDefault(profile => !profile.IsGlobal &&
@@ -169,12 +237,11 @@ public sealed class ProfileDocument
 
     private static List<ButtonBinding> EligibleFusionSketchButtons(ProfileDefinition global, ProfileDefinition fusion)
     {
-        var stockViews = FusionDesignButtons().ToDictionary(button => button.Key);
         return FusionSketchButtons().Where(button =>
         {
             if (global.Buttons.Any(binding => binding.Key == button.Key)) return false;
             var local = fusion.Buttons.FirstOrDefault(binding => binding.Key == button.Key);
-            return local is null || SameBinding(local, stockViews[button.Key]);
+            return IsUnmodifiedFusionFunctionKey(local, button.Key);
         }).ToList();
     }
 
@@ -203,13 +270,14 @@ public sealed class ProfileDocument
         ShortAction = new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = shortcut }
     };
 
-    private static List<ButtonBinding> CreateViewButtons(ProfileDefinition global)
+    private static List<ButtonBinding> CreateFusionToolButtons(ProfileDefinition global)
     {
         // A user's Global function-key assignment takes precedence during migration.
-        return FusionDesignButtons().Where(button => global.Buttons.All(b => b.Key != button.Key)).ToList();
+        return FusionTabDefaults.SolidButtons()
+            .Where(button => global.Buttons.All(b => b.Key != button.Key)).ToList();
     }
 
-    private static ButtonBinding[] FusionDesignButtons() =>
+    private static ButtonBinding[] LegacyFusionDesignButtons() =>
     [
             ViewButton(13, "Fit", "fit", "fusion-design-fit"),
             ViewButton(14, "Top", "top", "fusion-design-top", "Bottom", "bottom"),

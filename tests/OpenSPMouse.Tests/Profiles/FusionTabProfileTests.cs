@@ -1,0 +1,138 @@
+using OpenSPMouse.Core.Profiles;
+
+namespace OpenSPMouse.Tests.Profiles;
+
+public sealed class FusionTabProfileTests
+{
+    private static readonly string[] ToolbarIds =
+    [
+        "solidtab", "surfacetab", "parameshoutertab", "formtab", "sheetmetaltab",
+        "plastictab", "assemblytab", "managetab", "toolstab", "pcbtab",
+        "package3dtab", "basefeaturesolidtab", "basefeaturesurfacetab",
+        "sketchtab", "editsnapshottab", "parameshbasefeaturetab"
+    ];
+
+    [Fact]
+    public void NewFusionProfileHasToolPagesForAllCatalogedDesignTabs()
+    {
+        var document = new ProfileDocument();
+        var fusion = document.ForExecutable("Fusion360.exe");
+
+        Assert.Equal(ToolbarIds.Order(), fusion.Contexts.Where(context =>
+            context.Id.StartsWith("fusion.tab.", StringComparison.Ordinal))
+            .Select(context => context.Id["fusion.tab.".Length..]).Order());
+        Assert.Equal("tool:create-sketch", document.ResolveButton(fusion, 13, "fusion.design")?.ShortAction.Value);
+        Assert.Equal("tool:extrude", document.ResolveButton(fusion, 14, "fusion.tab.solidtab")?.ShortAction.Value);
+        Assert.Equal("tool:surface-extrude", document.ResolveButton(fusion, 13,
+            "fusion.tab.surfacetab")?.ShortAction.Value);
+        Assert.Equal("tool:joint", document.ResolveButton(fusion, 14,
+            "fusion.tab.assemblytab")?.ShortAction.Value);
+        Assert.Equal("tool:pcb-profile", document.ResolveButton(fusion, 14,
+            "fusion.tab.pcbtab")?.ShortAction.Value);
+        Assert.Equal("L", document.ResolveButton(fusion, 13, "fusion.tab.sketchtab")?.ShortAction.Value);
+
+        // Sparse pages carry explicit empty bindings so they do not inherit
+        // unrelated Solid commands in their unused slots.
+        Assert.Equal(ButtonActionKind.None, document.ResolveButton(fusion, 14,
+            "fusion.tab.managetab")?.ShortAction.Kind);
+        Assert.Equal(ButtonActionKind.None, document.ResolveButton(fusion, 17,
+            "fusion.tab.package3dtab")?.ShortAction.Kind);
+        Assert.Equal("fit", document.ResolveButton(fusion, 2, "fusion.tab.surfacetab")?.ShortAction.Value);
+
+        foreach (var context in new[] { "fusion.design" }.Concat(
+            ToolbarIds.Select(id => "fusion.tab." + id)))
+        {
+            for (var key = 13; key <= 17; key++)
+            {
+                var binding = document.ResolveButton(fusion, key, context);
+                Assert.NotNull(binding);
+                Assert.False(new[] { "fit", "top", "bottom", "left", "right", "front", "back", "iso" }
+                    .Contains(binding.ShortAction.Value));
+                Assert.Equal(ButtonActionKind.None, binding.LongAction.Kind);
+            }
+        }
+    }
+
+    [Fact]
+    public void SchemaFourMigrationReplacesOnlyExactStockViewsAndKeepsCustomKey()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-fusion-tab-v4-" + Guid.NewGuid() + ".json");
+        const string oldProfile = """
+            {"SchemaVersion":4,"LcdBrightnessPercent":88,"Profiles":[
+              {"Name":"Global","IsGlobal":true},
+              {"Name":"My Fusion","Executable":"Fusion360.exe","Buttons":[
+                {"Key":13,"ShortLabel":"Fit","ShortIconPath":"builtin:fusion-design-fit",
+                 "ShortAction":{"Kind":"AppCommand","Value":"fit"}},
+                {"Key":14,"ShortLabel":"Top","LongLabel":"Bottom",
+                 "ShortIconPath":"builtin:fusion-design-top",
+                 "LongIconPath":"builtin:fusion-design-bottom",
+                 "ShortAction":{"Kind":"AppCommand","Value":"top"},
+                 "LongAction":{"Kind":"AppCommand","Value":"bottom"}},
+                {"Key":15,"ShortLabel":"My command",
+                 "ShortAction":{"Kind":"Shortcut","Value":"Ctrl+M"}},
+                {"Key":16,"ShortLabel":"Right","LongLabel":"Left",
+                 "ShortIconPath":"builtin:fusion-design-right",
+                 "LongIconPath":"builtin:fusion-design-left",
+                 "ShortAction":{"Kind":"AppCommand","Value":"right"},
+                 "LongAction":{"Kind":"AppCommand","Value":"left"}},
+                {"Key":17,"ShortLabel":"Isometric","ShortIconPath":"builtin:fusion-design-iso",
+                 "ShortAction":{"Kind":"AppCommand","Value":"iso"}}
+              ]}
+            ]}
+            """;
+        try
+        {
+            File.WriteAllText(path, oldProfile);
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            var fusion = loaded.ForExecutable("Fusion360.exe");
+            Assert.Equal(5, loaded.SchemaVersion);
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Equal(88, loaded.LcdBrightnessPercent);
+            Assert.Equal("tool:create-sketch", loaded.ResolveButton(fusion, 13)?.ShortAction.Value);
+            Assert.Equal("tool:extrude", loaded.ResolveButton(fusion, 14)?.ShortAction.Value);
+            Assert.Equal("Ctrl+M", loaded.ResolveButton(fusion, 15)?.ShortAction.Value);
+            Assert.Equal("Ctrl+M", loaded.ResolveButton(fusion, 15,
+                "fusion.tab.surfacetab")?.ShortAction.Value);
+            Assert.Equal("tool:fillet", loaded.ResolveButton(fusion, 16)?.ShortAction.Value);
+            Assert.Equal("tool:hole", loaded.ResolveButton(fusion, 17)?.ShortAction.Value);
+            Assert.Equal(oldProfile, File.ReadAllText(path));
+
+            store.Save(loaded);
+            Assert.False(store.Load().HasUnsavedProfileMigration);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void CurrentSchemaPreservesRemovedTabAndSketchOverrides()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-fusion-tab-removal-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var store = new ProfileStore(path);
+            var document = new ProfileDocument();
+            var fusion = document.ForExecutable("Fusion360.exe");
+            var surface = fusion.Contexts.Single(context => context.Id == "fusion.tab.surfacetab");
+            surface.Buttons.RemoveAll(binding => binding.Key == 14);
+            var sketch = fusion.Contexts.Single(context => context.Id == "fusion.sketch");
+            sketch.Buttons.RemoveAll(binding => binding.Key == 13);
+            fusion.Buttons.RemoveAll(binding => binding.Key == 3);
+            store.Save(document);
+
+            var loaded = store.Load();
+            var loadedFusion = loaded.ForExecutable("Fusion360.exe");
+            Assert.False(loaded.HasUnsavedProfileMigration);
+            Assert.DoesNotContain(loadedFusion.Contexts.Single(context =>
+                context.Id == "fusion.tab.surfacetab").Buttons, binding => binding.Key == 14);
+            Assert.DoesNotContain(loadedFusion.Contexts.Single(context =>
+                context.Id == "fusion.sketch").Buttons, binding => binding.Key == 13);
+            Assert.DoesNotContain(loadedFusion.Buttons, binding => binding.Key == 3);
+            Assert.Equal("tool:extrude", loaded.ResolveButton(loadedFusion, 14,
+                "fusion.tab.surfacetab")?.ShortAction.Value);
+            Assert.Equal("tool:create-sketch", loaded.ResolveButton(loadedFusion, 13,
+                "fusion.sketch")?.ShortAction.Value);
+        }
+        finally { File.Delete(path); }
+    }
+}

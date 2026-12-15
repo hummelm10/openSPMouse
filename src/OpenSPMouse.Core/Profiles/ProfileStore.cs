@@ -25,19 +25,23 @@ public sealed class ProfileStore
         if (!File.Exists(FilePath)) return new ProfileDocument();
         var document = JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(FilePath), Options)
             ?? throw new InvalidDataException("The profile file is empty.");
-        // Older schemas had no starter profiles or Fusion sketch context. Add only
-        // missing app profiles; leave existing app/global mappings and brightness intact.
+        // Older schemas had no starter profiles or Fusion tool pages. Add only
+        // missing app profiles and replace exact stock v4 view bindings; leave
+        // edited app/global mappings and brightness intact.
         // Migration stays in memory until Save.
         if (document.SchemaVersion is >= 1 and < ProfileDocument.CurrentSchemaVersion)
         {
             if (document.Profiles is null || document.Profiles.Count(p => p.IsGlobal) != 1)
                 throw new InvalidDataException("Exactly one global profile is required.");
+            var previousSchema = document.SchemaVersion;
             document.AddMissingStarterProfiles();
+            if (previousSchema < 4) document.EnsureFusionBaseViewButtons();
+            document.MigrateFusionFunctionKeysToTools();
+            document.EnsureFusionSketchContext();
+            document.EnsureFusionTabContexts();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }
-        document.EnsureFusionBaseViewButtons();
-        document.EnsureFusionSketchContext();
         document.Validate();
         return document;
     }
