@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     private bool _exitRequested;
     private bool _dirty;
     private int _reconnectTicks;
+    private long _displayConnectionVersion;
     private long _displayRefreshVersion;
 
     public MainWindow()
@@ -242,6 +243,7 @@ public partial class MainWindow : Window
         _foregroundTimer.Stop();
         _displayTimer.Stop();
         _longHoldTimer.Stop();
+        Interlocked.Increment(ref _displayConnectionVersion);
         SaveCurrentEditor();
         if (_dirty) SaveProfiles();
         ReleasePressedButtons();
@@ -258,7 +260,12 @@ public partial class MainWindow : Window
         {
             bool connected = _display.TryOpen();
             DisplayStatus.Text = connected ? "Connected" : "Unavailable";
-            if (connected) _ = ApplyBrightnessAsync();
+            if (connected)
+            {
+                var connection = Interlocked.Increment(ref _displayConnectionVersion);
+                _ = ApplyBrightnessAsync();
+                _ = RefreshAfterDisplayConnectAsync(connection);
+            }
             if (!_display.IsConnected && _display.LastError is not null)
                 DisplayStatus.ToolTip = _display.LastError;
         }
@@ -267,6 +274,16 @@ public partial class MainWindow : Window
             DisplayStatus.Text = "Unavailable";
             DisplayStatus.ToolTip = ex.Message;
         }
+    }
+
+    private async Task RefreshAfterDisplayConnectAsync(long connection)
+    {
+        // WinUSB can accept the first full frame before the LCD has finished
+        // initializing. Send one current page again after it has settled.
+        await Task.Delay(TimeSpan.FromMilliseconds(900));
+        if (connection == Volatile.Read(ref _displayConnectionVersion) &&
+            _display?.IsConnected == true)
+            RequestDisplayRefresh();
     }
 
     private void OnInputConnectionChanged(bool connected)
