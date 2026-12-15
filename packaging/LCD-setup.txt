@@ -1,0 +1,29 @@
+OpenSPMouse LCD setup (SpacePilot Pro)
+
+The application is installed and needs no separate .NET runtime. Six-axis input and
+button mappings use the existing Windows HID interface (MI_01).
+
+The LCD and bezel keys need a one-time WinUSB binding of the separate MI_00
+interface. This installer does not yet contain a Microsoft-signed driver package,
+so complete this step with Zadig. No legacy 3DxWare installation is needed.
+If MI_00 already uses WinUSB and the app reports the LCD connected, skip this step.
+
+1. In Device Manager, inspect the SpacePilot Pro LCD child and confirm its
+   hardware ID is USB\VID_046D&PID_C629&MI_00. Note its current driver.
+2. Download Zadig from https://zadig.akeo.ie/ and run it as administrator.
+3. Choose Options > List All Devices. Select SpacePilot PRO LCM (Interface 0).
+   Check the USB ID is 046D:C629:00, then choose WinUSB > Replace Driver.
+4. Replug the mouse if prompted. Confirm MI_00 uses WinUSB and MI_01 still
+   appears as HID in Device Manager. Launch OpenSPMouse and check its status.
+
+Never bind the composite parent or MI_01 to WinUSB. Stop 3DxWare and Logitech
+LCD Manager if they are installed and running, to avoid duplicate button actions.
+
+If you need to restore a previous LCD driver, close OpenSPMouse. In Device
+Manager, use Update driver > Browse my computer > Let me pick on the MI_00
+child and select the prior driver if offered. Otherwise reinstall the legacy
+3DxWare package you saved before changing the binding. Replug the device and
+confirm MI_00 uses the previous driver while MI_01 still appears as HID.
+
+This guide is installed at the same location as OpenSPMouse.App.exe so it
+remains available without an internet connection.

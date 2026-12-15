@@ -13,11 +13,13 @@ dotnet test OpenSPMouse.slnx -c Release
 dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
 ```
 
+To build the current Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1`. It bundles the .NET runtime with the app. The LCD still needs the guided WinUSB step below; the [installer plan](docs/installer-plan.md) tracks the one-step clean-machine goal and its signed driver gate.
+
 HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the guided WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
 
 The desktop app checks every few seconds for `3DxService.exe`, `3dxnlserver.exe`, and Logitech `LCDMon.exe` and shows a warning when they are running. Stop them through Task Manager or Windows Services before navigating. Restarting Fusion can relaunch these legacy processes; check that the warning clears after Fusion starts. OpenSPMouse does not stop them automatically.
 
-Profiles are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned schema. The XML importer reads the file you select, shows converted labels and supported actions, and flags actions requiring manual mapping. It does not modify the source XML or copy vendor artwork.
+Profiles are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned schema. LCD brightness defaults to 100% and is saved there when changed with the GUI or the bezel Up/Down keys. The XML importer reads the file you select, shows converted labels and supported actions, and flags actions requiring manual mapping. It does not modify the source XML or copy vendor artwork.
 
 ## Application navigation
 

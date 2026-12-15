@@ -1,0 +1,35 @@
+; OpenSPMouse WinUSB binding for the SpacePilot Pro LCD interface.
+; Source-only template: this INF has no signed catalog until release signing.
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = USBDevice
+ClassGuid   = {88BAE032-5A81-49f0-BC3D-A4FF138216D6}
+Provider    = %ProviderName%
+CatalogFile = OpenSPMouseSpacePilotProLcd.cat
+DriverVer   = 12/15/2026,0.1.0.0
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = OpenSPMouseDevices,NTamd64.10.0
+
+[OpenSPMouseDevices.NTamd64.10.0]
+%LcdDeviceName% = LcdWinUsbInstall,USB\VID_046D&PID_C629&MI_00
+
+[LcdWinUsbInstall]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[LcdWinUsbInstall.Services]
+Include = winusb.inf
+Needs   = WINUSB.NT.Services
+
+[LcdWinUsbInstall.HW]
+AddReg = LcdDeviceInterfaceGuid
+
+[LcdDeviceInterfaceGuid]
+HKR,,DeviceInterfaceGUIDs,0x00010000,"{2e638c59-1885-4cae-8252-bd8a4397abbb}"
+
+[Strings]
+ProviderName  = "OpenSPMouse contributors"
+LcdDeviceName = "SpacePilot Pro LCD (OpenSPMouse WinUSB)"
