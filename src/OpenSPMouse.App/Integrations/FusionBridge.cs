@@ -23,9 +23,12 @@ internal sealed class FusionBridge : IAsyncDisposable
     private MotionFrame _motion = MotionFrame.Zero;
     private Task? _acceptLoop;
     private bool _connected;
+    private string _context = "fusion.design";
 
     public event Action? ConnectionChanged;
+    public event Action<string>? ContextChanged;
     public bool IsConnected => Volatile.Read(ref _connected);
+    public string Context => Volatile.Read(ref _context);
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -74,6 +77,7 @@ internal sealed class FusionBridge : IAsyncDisposable
         var line = await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
         if (line is null || !IsFusionHello(line)) return;
         await writer.WriteLineAsync(JsonSerializer.Serialize(new { t = "hello", server = "OpenSPMouse", version = 1 })).ConfigureAwait(false);
+        SetContext("fusion.design");
         Volatile.Write(ref _connected, true);
         ConnectionChanged?.Invoke();
 
@@ -87,18 +91,23 @@ internal sealed class FusionBridge : IAsyncDisposable
         finally
         {
             Volatile.Write(ref _connected, false);
+            SetContext("fusion.design");
             ConnectionChanged?.Invoke();
         }
     }
 
-    private static bool IsFusionHello(string line)
+    internal static bool IsFusionHello(string line)
     {
         if (line.Length > 4096) return false;
         try
         {
             using var json = JsonDocument.Parse(line);
-            return json.RootElement.TryGetProperty("t", out var type) && type.GetString() == "hello"
-                && json.RootElement.TryGetProperty("app", out var app) && app.GetString() == "openspmouse-fusion";
+            var root = json.RootElement;
+            return root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("t", out var type) && type.ValueKind == JsonValueKind.String &&
+                type.GetString() == "hello" &&
+                root.TryGetProperty("app", out var app) && app.ValueKind == JsonValueKind.String &&
+                app.GetString() == "openspmouse-fusion";
         }
         catch (JsonException) { return false; }
     }
@@ -125,9 +134,39 @@ internal sealed class FusionBridge : IAsyncDisposable
         }
     }
 
-    private static async Task DrainInputAsync(StreamReader reader, CancellationToken token)
+    private async Task DrainInputAsync(StreamReader reader, CancellationToken token)
     {
-        while (await reader.ReadLineAsync(token).ConfigureAwait(false) is not null) { }
+        string? line;
+        while ((line = await reader.ReadLineAsync(token).ConfigureAwait(false)) is not null)
+            if (TryReadContext(line, out var context)) SetContext(context);
+    }
+
+    internal static bool TryReadContext(string line, out string context)
+    {
+        context = string.Empty;
+        if (line.Length > 4096) return false;
+        try
+        {
+            using var json = JsonDocument.Parse(line);
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("t", out var type) || type.ValueKind != JsonValueKind.String ||
+                type.GetString() != "context" ||
+                !root.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.String)
+                return false;
+            var reported = value.GetString();
+            if (reported is not ("fusion.design" or "fusion.sketch")) return false;
+            context = reported;
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    private void SetContext(string context)
+    {
+        if (string.Equals(Context, context, StringComparison.Ordinal)) return;
+        Volatile.Write(ref _context, context);
+        ContextChanged?.Invoke(context);
     }
 
     public async ValueTask DisposeAsync()

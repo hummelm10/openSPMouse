@@ -4,10 +4,12 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
-    public List<ProfileDefinition> Profiles { get; set; } = [ProfileDefinition.CreateGlobal()];
+    public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
+    [JsonIgnore]
+    public bool HasUnsavedProfileMigration { get; private set; }
 
     public ProfileDefinition GlobalProfile => Profiles.First(p => p.IsGlobal);
 
@@ -24,6 +26,233 @@ public sealed class ProfileDocument
     public ButtonBinding? ResolveButton(ProfileDefinition profile, int key) =>
         profile.Buttons.FirstOrDefault(b => b.Key == key) ??
         (profile.IsGlobal ? null : GlobalProfile.Buttons.FirstOrDefault(b => b.Key == key));
+
+    private static List<ProfileDefinition> CreateDefaultProfiles()
+    {
+        var global = ProfileDefinition.CreateGlobal();
+        var profiles = new List<ProfileDefinition> { global };
+        AddMissingStarterProfiles(profiles, global);
+        return profiles;
+    }
+
+    /// <summary>Adds a missing Fusion starter profile during schema migration.</summary>
+    public bool AddMissingStarterProfiles()
+    {
+        if (!AddMissingStarterProfiles(Profiles, GlobalProfile)) return false;
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
+
+    private static bool AddMissingStarterProfiles(List<ProfileDefinition> profiles, ProfileDefinition global)
+    {
+        const string executable = "Fusion360.exe";
+        if (profiles.Any(p => !p.IsGlobal &&
+            string.Equals(Path.GetFileName(p.Executable ?? string.Empty), executable,
+                StringComparison.OrdinalIgnoreCase)))
+            return false;
+        var profile = new ProfileDefinition
+        {
+            Name = "Autodesk Fusion",
+            Executable = executable,
+            Axes = CopyAxes(global.Axes),
+            Buttons = CreateViewButtons(global)
+        };
+        AddStockFusionBaseViewButtons(profile, global);
+        profile.Contexts.Add(CreateFusionSketchContext(global, profile));
+        profiles.Add(profile);
+        return true;
+    }
+
+    internal void MarkUnsavedProfileMigration() => HasUnsavedProfileMigration = true;
+
+    /// <summary>
+    /// Adds held opposite views to the three dual-function base keys. It leaves
+    /// customized Global or Fusion bindings alone, and is safe to repeat on load.
+    /// </summary>
+    public bool EnsureFusionBaseViewButtons()
+    {
+        var fusion = FindFusionProfile();
+        if (fusion is null || !AddStockFusionBaseViewButtons(fusion, GlobalProfile)) return false;
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
+
+    /// <summary>Adds missing sketch defaults where design and Global keys are still stock.</summary>
+    public bool EnsureFusionSketchContext()
+    {
+        var fusion = FindFusionProfile();
+        if (fusion is null) return false;
+        var eligible = EligibleFusionSketchButtons(GlobalProfile, fusion);
+        var context = fusion.Contexts.FirstOrDefault(item =>
+            string.Equals(item.Id, "fusion.sketch", StringComparison.OrdinalIgnoreCase));
+        if (context is null)
+        {
+            fusion.Contexts.Add(new ProfileContextDefinition
+            {
+                Id = "fusion.sketch", Name = "Sketch", Buttons = eligible
+            });
+            HasUnsavedProfileMigration = true;
+            return true;
+        }
+        var missing = eligible.Where(button => context.Buttons.All(existing => existing.Key != button.Key)).ToList();
+        if (missing.Count == 0) return false;
+        context.Buttons.AddRange(missing);
+        context.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
+
+    private ProfileDefinition? FindFusionProfile() => Profiles.FirstOrDefault(profile => !profile.IsGlobal &&
+        string.Equals(Path.GetFileName(profile.Executable), "Fusion360.exe", StringComparison.OrdinalIgnoreCase));
+
+    private static bool AddStockFusionBaseViewButtons(ProfileDefinition fusion, ProfileDefinition global)
+    {
+        var stock = ProfileDefinition.CreateGlobal();
+        var changed = false;
+        foreach (var (key, shortLabel, shortCommand, longLabel, longCommand) in
+            new (int, string, string, string, string)[]
+            {
+                (3, "Top", "top", "Bottom", "bottom"),
+                (5, "Right", "right", "Left", "left"),
+                (6, "Front", "front", "Back", "back")
+            })
+        {
+            var stockBinding = stock.Buttons.Single(binding => binding.Key == key);
+            var globalBinding = global.Buttons.FirstOrDefault(binding => binding.Key == key);
+            if (!IsStockBinding(globalBinding, stockBinding)) continue;
+
+            var local = fusion.Buttons.FirstOrDefault(binding => binding.Key == key);
+            if (local is null)
+            {
+                fusion.Buttons.Add(ViewButton(key, shortLabel, shortCommand,
+                    "fusion-design-" + shortCommand, longLabel, longCommand));
+                changed = true;
+                continue;
+            }
+            // A prior local copy of the stock short action may gain its missing
+            // hold action. Labels or icons that were customized are left alone.
+            if (!IsStockBinding(local, stockBinding) &&
+                !(local.ShortLabel == stockBinding.ShortLabel &&
+                  string.IsNullOrEmpty(local.LongLabel) &&
+                  local.ShortIconPath == "builtin:fusion-design-" + shortCommand &&
+                  string.IsNullOrEmpty(local.LongIconPath) &&
+                  SameAction(local.ShortAction, stockBinding.ShortAction) &&
+                  IsEmptyAction(local.LongAction)))
+                continue;
+            local.LongLabel = longLabel;
+            local.LongIconPath = "builtin:fusion-design-" + longCommand;
+            local.LongAction = new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = longCommand };
+            changed = true;
+        }
+        if (changed) fusion.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
+        return changed;
+    }
+
+    private static bool IsStockBinding(ButtonBinding? candidate, ButtonBinding stock) =>
+        candidate is not null && candidate.ShortLabel == stock.ShortLabel &&
+        candidate.LongLabel == stock.LongLabel &&
+        string.IsNullOrEmpty(candidate.ShortIconPath) &&
+        string.IsNullOrEmpty(candidate.LongIconPath) &&
+        SameAction(candidate.ShortAction, stock.ShortAction) &&
+        IsEmptyAction(candidate.LongAction);
+
+    private static bool SameAction(ButtonAction? left, ButtonAction? right) =>
+        left is not null && right is not null && left.Kind == right.Kind && left.Value == right.Value;
+
+    private static bool IsEmptyAction(ButtonAction? action) =>
+        action is not null && action.Kind == ButtonActionKind.None && string.IsNullOrEmpty(action.Value);
+
+    private static ProfileContextDefinition CreateFusionSketchContext(ProfileDefinition global, ProfileDefinition fusion) => new()
+    {
+        Id = "fusion.sketch", Name = "Sketch", Buttons = EligibleFusionSketchButtons(global, fusion)
+    };
+
+    private static List<ButtonBinding> EligibleFusionSketchButtons(ProfileDefinition global, ProfileDefinition fusion)
+    {
+        var stockViews = FusionDesignButtons().ToDictionary(button => button.Key);
+        return FusionSketchButtons().Where(button =>
+        {
+            if (global.Buttons.Any(binding => binding.Key == button.Key)) return false;
+            var local = fusion.Buttons.FirstOrDefault(binding => binding.Key == button.Key);
+            return local is null || SameBinding(local, stockViews[button.Key]);
+        }).ToList();
+    }
+
+    private static bool SameBinding(ButtonBinding candidate, ButtonBinding stock) =>
+        candidate.Key == stock.Key && candidate.ShortLabel == stock.ShortLabel &&
+        candidate.LongLabel == stock.LongLabel &&
+        candidate.ShortIconPath == stock.ShortIconPath &&
+        candidate.LongIconPath == stock.LongIconPath &&
+        SameAction(candidate.ShortAction, stock.ShortAction) &&
+        SameAction(candidate.LongAction, stock.LongAction);
+
+    private static ButtonBinding[] FusionSketchButtons() =>
+    [
+        ShortcutButton(13, "Line", "L", "fusion-sketch-line"),
+        ShortcutButton(14, "Rectangle", "R", "fusion-sketch-rectangle"),
+        ShortcutButton(15, "Circle", "C", "fusion-sketch-circle"),
+        ShortcutButton(16, "Dimension", "D", "fusion-sketch-dimension"),
+        ShortcutButton(17, "Project", "P", "fusion-sketch-project")
+    ];
+
+    private static ButtonBinding ShortcutButton(int key, string label, string shortcut, string icon) => new()
+    {
+        Key = key,
+        ShortLabel = label,
+        ShortIconPath = "builtin:" + icon,
+        ShortAction = new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = shortcut }
+    };
+
+    private static List<ButtonBinding> CreateViewButtons(ProfileDefinition global)
+    {
+        // A user's Global function-key assignment takes precedence during migration.
+        return FusionDesignButtons().Where(button => global.Buttons.All(b => b.Key != button.Key)).ToList();
+    }
+
+    private static ButtonBinding[] FusionDesignButtons() =>
+    [
+            ViewButton(13, "Fit", "fit", "fusion-design-fit"),
+            ViewButton(14, "Top", "top", "fusion-design-top", "Bottom", "bottom"),
+            ViewButton(15, "Front", "front", "fusion-design-front", "Back", "back"),
+            ViewButton(16, "Right", "right", "fusion-design-right", "Left", "left"),
+            ViewButton(17, "Isometric", "iso", "fusion-design-iso")
+    ];
+
+    private static ButtonBinding ViewButton(int key, string shortLabel, string shortCommand,
+        string icon, string longLabel = "", string longCommand = "") => new()
+    {
+        Key = key,
+        ShortLabel = shortLabel,
+        ShortIconPath = "builtin:" + icon,
+        LongLabel = longLabel,
+        LongIconPath = string.IsNullOrEmpty(longCommand) ? null : "builtin:fusion-design-" + longCommand,
+        ShortAction = new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = shortCommand },
+        LongAction = string.IsNullOrEmpty(longCommand) ? new ButtonAction() :
+            new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = longCommand }
+    };
+
+    private static AxisConfiguration CopyAxes(AxisConfiguration source) => new()
+    {
+        DeadZone = source.DeadZone,
+        TranslationEnabled = source.TranslationEnabled,
+        RotationEnabled = source.RotationEnabled,
+        DominantAxisOnly = source.DominantAxisOnly,
+        Tx = CopyAxis(source.Tx), Ty = CopyAxis(source.Ty), Tz = CopyAxis(source.Tz),
+        Rx = CopyAxis(source.Rx), Ry = CopyAxis(source.Ry), Rz = CopyAxis(source.Rz)
+    };
+
+    private static AxisControl CopyAxis(AxisControl source) => new()
+    {
+        Sensitivity = source.Sensitivity,
+        Inverted = source.Inverted,
+        Enabled = source.Enabled
+    };
+
+    /// <summary>A context overrides one key and otherwise inherits the application and global mappings.</summary>
+    public ButtonBinding? ResolveButton(ProfileDefinition profile, int key, string? contextId) =>
+        profile.Contexts.FirstOrDefault(context =>
+            string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase))?
+            .Buttons.FirstOrDefault(binding => binding.Key == key) ?? ResolveButton(profile, key);
 
     public void Validate()
     {
@@ -48,6 +277,7 @@ public sealed class ProfileDefinition
     public bool IsGlobal { get; set; }
     public AxisConfiguration Axes { get; set; } = new();
     public List<ButtonBinding> Buttons { get; set; } = [];
+    public List<ProfileContextDefinition> Contexts { get; set; } = [];
     public MitCadNavigationMode MitCadNavigationMode { get; set; } =
         global::OpenSPMouse.Core.Profiles.MitCadNavigationMode.NativeDevice;
 
@@ -101,6 +331,9 @@ public sealed class ProfileDefinition
             throw new InvalidDataException($"Profile '{Name}' needs an executable name or path.");
         if (Buttons.Any(b => b.Key < 1 || b.Key > 128) || Buttons.Select(b => b.Key).Distinct().Count() != Buttons.Count)
             throw new InvalidDataException($"Profile '{Name}' has invalid or duplicate button numbers.");
+        if (Contexts is null || Contexts.GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() != 1))
+            throw new InvalidDataException($"Profile '{Name}' has missing or duplicate contexts.");
+        foreach (var context in Contexts) context.Validate();
         if (!Enum.IsDefined<MitCadNavigationMode>(MitCadNavigationMode))
             throw new InvalidDataException($"Profile '{Name}' has an unsupported MitCad navigation mode.");
         Axes.Validate();

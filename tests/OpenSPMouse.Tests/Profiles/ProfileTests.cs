@@ -36,19 +36,19 @@ public sealed class ProfileTests
             var store = new ProfileStore(path);
             var document = new ProfileDocument();
             document.LcdBrightnessPercent = 35;
-            document.Profiles.Add(new ProfileDefinition { Name = "Fusion", Executable = "Fusion360.exe" });
+            var fusion = document.ForExecutable("Fusion360.exe");
             document.Profiles.Add(new ProfileDefinition
             {
                 Name = "MitCad", Executable = "MitCad.exe",
                 MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge
             });
-            document.Profiles[1].GetOrCreateButton(13).ShortAction =
+            fusion.GetOrCreateButton(13).ShortAction =
                 new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = "Extrude" };
             store.Save(document);
 
             var loaded = store.Load();
-            Assert.Equal("Fusion", loaded.ForExecutable(@"C:\Program Files\Autodesk\Fusion360.exe").Name);
-            Assert.Equal(ButtonActionKind.AppCommand, loaded.Profiles[1].Buttons[0].ShortAction.Kind);
+            Assert.Equal("Autodesk Fusion", loaded.ForExecutable(@"C:\Program Files\Autodesk\Fusion360.exe").Name);
+            Assert.Equal("Extrude", loaded.ForExecutable("Fusion360.exe").GetOrCreateButton(13).ShortAction.Value);
             Assert.Equal(35, loaded.LcdBrightnessPercent);
             Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
                 loaded.ForExecutable("MitCad.exe").MitCadNavigationMode);
@@ -68,13 +68,15 @@ public sealed class ProfileTests
             var store = new ProfileStore(path);
             var loaded = store.Load();
             Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
+            Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(100, loaded.LcdBrightnessPercent);
             Assert.Equal(versionOne, File.ReadAllText(path));
 
             loaded.LcdBrightnessPercent = 80;
             store.Save(loaded);
             Assert.Equal(80, store.Load().LcdBrightnessPercent);
-            Assert.Contains("\"SchemaVersion\": 3", File.ReadAllText(path));
+            Assert.False(store.Load().HasUnsavedProfileMigration);
+            Assert.Contains("\"SchemaVersion\": 4", File.ReadAllText(path));
         }
         finally { File.Delete(path); }
     }
@@ -92,6 +94,176 @@ public sealed class ProfileTests
             Assert.Equal(65, loaded.LcdBrightnessPercent);
             Assert.Equal(MitCadNavigationMode.NativeDevice,
                 loaded.ForExecutable("MitCad.exe").MitCadNavigationMode);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void NewDocumentHasFusionDesignAndSketchDefaults()
+    {
+        var document = new ProfileDocument();
+        Assert.Equal(2, document.Profiles.Count);
+        var fusion = document.ForExecutable("Fusion360.exe");
+        Assert.Equal("Autodesk Fusion", fusion.Name);
+        Assert.True(document.ForExecutable("solidcraft.exe").IsGlobal);
+        Assert.True(document.ForExecutable("mitcad.exe").IsGlobal);
+        Assert.Equal("top", document.ResolveButton(fusion, 14)?.ShortAction.Value);
+        Assert.Equal("bottom", document.ResolveButton(fusion, 14)?.LongAction.Value);
+        Assert.Equal("builtin:fusion-design-bottom", document.ResolveButton(fusion, 14)?.LongIconPath);
+        Assert.Equal("builtin:fusion-design-top", document.ResolveButton(fusion, 14)?.ShortIconPath);
+        Assert.Equal("bottom", document.ResolveButton(fusion, 3)?.LongAction.Value);
+        Assert.Equal("left", document.ResolveButton(fusion, 5)?.LongAction.Value);
+        Assert.Equal("back", document.ResolveButton(fusion, 6)?.LongAction.Value);
+        Assert.Equal("L", document.ResolveButton(fusion, 13, "fusion.sketch")?.ShortAction.Value);
+        Assert.Equal("P", document.ResolveButton(fusion, 17, "fusion.sketch")?.ShortAction.Value);
+        Assert.Equal("builtin:fusion-sketch-project",
+            document.ResolveButton(fusion, 17, "fusion.sketch")?.ShortIconPath);
+        Assert.Equal(ButtonActionKind.AppCommand,
+            document.ResolveButton(fusion, 13, "fusion.unknown")?.ShortAction.Kind);
+
+        fusion.Axes.Ty.Inverted = true;
+        Assert.False(document.GlobalProfile.Axes.Ty.Inverted);
+    }
+
+    [Fact]
+    public void ExistingFusionProfileGetsOnlyStockBaseViewHoldsOnLoad()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-fusion-holds-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var store = new ProfileStore(path);
+            var document = new ProfileDocument();
+            var fusion = document.ForExecutable("Fusion360.exe");
+            fusion.Buttons.RemoveAll(button => button.Key is 3 or 5 or 6);
+            // A local stock short action can acquire its missing hold action.
+            fusion.Buttons.Add(new ButtonBinding
+            {
+                Key = 3, ShortLabel = "Top",
+                ShortAction = new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = "top" }
+            });
+            // A customized Global key and a customized local key must stay as they are.
+            document.GlobalProfile.GetOrCreateButton(5).ShortLabel = "My right view";
+            fusion.Buttons.Add(new ButtonBinding
+            {
+                Key = 6, ShortLabel = "My front shortcut",
+                ShortAction = new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+F" }
+            });
+            store.Save(document);
+            var original = File.ReadAllText(path);
+
+            var loaded = store.Load();
+            var loadedFusion = loaded.ForExecutable("Fusion360.exe");
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Equal("bottom", loaded.ResolveButton(loadedFusion, 3)?.LongAction.Value);
+            Assert.Equal("builtin:fusion-design-bottom", loaded.ResolveButton(loadedFusion, 3)?.LongIconPath);
+            Assert.DoesNotContain(loadedFusion.Buttons, button => button.Key == 5);
+            Assert.Equal("My right view", loaded.ResolveButton(loadedFusion, 5)?.ShortLabel);
+            Assert.Equal(ButtonActionKind.None, loaded.ResolveButton(loadedFusion, 5)?.LongAction.Kind);
+            Assert.Equal("Ctrl+F", loaded.ResolveButton(loadedFusion, 6)?.ShortAction.Value);
+            Assert.Equal(ButtonActionKind.None, loaded.ResolveButton(loadedFusion, 6)?.LongAction.Kind);
+            Assert.False(loaded.EnsureFusionBaseViewButtons());
+            Assert.Equal(original, File.ReadAllText(path));
+            store.Save(loaded);
+            Assert.False(store.Load().HasUnsavedProfileMigration);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SchemaThreeMigrationPreservesUserMappingsAndExistingMitCadBridge()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-v3-" + Guid.NewGuid() + ".json");
+        const string versionThree = """
+            {"SchemaVersion":3,"LcdBrightnessPercent":90,"Profiles":[
+              {"Name":"Global","IsGlobal":true,"Axes":{"Ty":{"Inverted":true}},
+               "Buttons":[{"Key":13,"ShortLabel":"My custom key","ShortAction":{"Kind":"Shortcut","Value":"Ctrl+L"}}]},
+              {"Name":"My MitCad","Executable":"MITCAD.EXE","MitCadNavigationMode":"OpenSPMouseBridge","Buttons":[]}
+            ]}
+            """;
+        try
+        {
+            File.WriteAllText(path, versionThree);
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+            Assert.Equal(4, loaded.SchemaVersion);
+            Assert.Equal(90, loaded.LcdBrightnessPercent);
+            Assert.Equal("My MitCad", loaded.ForExecutable("mitcad.exe").Name);
+            Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
+                loaded.ForExecutable("mitcad.exe").MitCadNavigationMode);
+            Assert.Equal(3, loaded.Profiles.Count);
+            Assert.True(loaded.ForExecutable("Fusion360.exe").Axes.Ty.Inverted);
+            Assert.Equal("Ctrl+L", loaded.ResolveButton(loaded.ForExecutable("Fusion360.exe"), 13)?.ShortAction.Value);
+            Assert.Equal("Ctrl+L", loaded.ResolveButton(loaded.ForExecutable("Fusion360.exe"), 13,
+                "fusion.sketch")?.ShortAction.Value);
+            Assert.Equal(versionThree, File.ReadAllText(path));
+
+            loaded.AddMissingStarterProfiles();
+            Assert.Equal(3, loaded.Profiles.Count);
+            store.Save(loaded);
+            Assert.Equal(3, store.Load().Profiles.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void MigrationAddsSketchContextWithoutChangingCustomFusionKey()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-fusion-v3-" + Guid.NewGuid() + ".json");
+        try
+        {
+            File.WriteAllText(path, """
+                {"SchemaVersion":3,"Profiles":[
+                  {"Name":"Global","IsGlobal":true},
+                  {"Name":"My Fusion","Executable":"FUSION360.EXE","Buttons":[
+                    {"Key":14,"ShortLabel":"My command","ShortAction":{"Kind":"Shortcut","Value":"Ctrl+M"}}]}
+                ]}
+                """);
+            var loaded = new ProfileStore(path).Load();
+            var fusion = loaded.ForExecutable("Fusion360.exe");
+            Assert.Equal("My Fusion", fusion.Name);
+            Assert.Equal("Ctrl+M", loaded.ResolveButton(fusion, 14)?.ShortAction.Value);
+            var sketch = Assert.Single(fusion.Contexts);
+            Assert.Equal("fusion.sketch", sketch.Id);
+            Assert.DoesNotContain(sketch.Buttons, button => button.Key == 14);
+            Assert.Equal("Ctrl+M", loaded.ResolveButton(fusion, 14, "fusion.sketch")?.ShortAction.Value);
+            Assert.Equal("L", loaded.ResolveButton(fusion, 13, "fusion.sketch")?.ShortAction.Value);
+            Assert.Equal("P", loaded.ResolveButton(fusion, 17, "fusion.sketch")?.ShortAction.Value);
+            Assert.Equal(2, loaded.Profiles.Count);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SketchMigrationAddsEligibleKeysWithoutOverwritingExistingOverrides()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-fusion-sketch-migration-" + Guid.NewGuid() + ".json");
+        try
+        {
+            var store = new ProfileStore(path);
+            var document = new ProfileDocument();
+            var fusion = document.ForExecutable("Fusion360.exe");
+            var sketch = Assert.Single(fusion.Contexts);
+            sketch.Buttons.Single(button => button.Key == 13).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Q" };
+            sketch.Buttons.RemoveAll(button => button.Key is 14 or 15 or 16);
+            fusion.Buttons.Single(button => button.Key == 14).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+M" };
+            document.GlobalProfile.GetOrCreateButton(15).ShortAction =
+                new ButtonAction { Kind = ButtonActionKind.Shortcut, Value = "Ctrl+G" };
+            store.Save(document);
+            var original = File.ReadAllText(path);
+
+            var loaded = store.Load();
+            var loadedFusion = loaded.ForExecutable("Fusion360.exe");
+            var loadedSketch = Assert.Single(loadedFusion.Contexts);
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Equal("Q", loaded.ResolveButton(loadedFusion, 13, "fusion.sketch")?.ShortAction.Value);
+            Assert.DoesNotContain(loadedSketch.Buttons, button => button.Key is 14 or 15);
+            Assert.Equal("Ctrl+M", loaded.ResolveButton(loadedFusion, 14, "fusion.sketch")?.ShortAction.Value);
+            Assert.Equal("D", loaded.ResolveButton(loadedFusion, 16, "fusion.sketch")?.ShortAction.Value);
+            Assert.Equal("P", loaded.ResolveButton(loadedFusion, 17, "fusion.sketch")?.ShortAction.Value);
+            Assert.False(loaded.EnsureFusionSketchContext());
+            Assert.Equal(original, File.ReadAllText(path));
         }
         finally { File.Delete(path); }
     }
@@ -129,7 +301,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 4)]
+    [InlineData(50, 5)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");

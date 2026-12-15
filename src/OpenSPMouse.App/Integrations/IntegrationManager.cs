@@ -19,6 +19,12 @@ public sealed class IntegrationManager : IAsyncDisposable
     private string? _fusionStartError;
 
     public event Action<string>? StatusChanged;
+    public event Action<string>? ActiveContextChanged;
+
+    public string ActiveContext
+    {
+        get { lock (_gate) return _target == IntegrationTarget.Fusion ? _fusion.Context : string.Empty; }
+    }
 
     public string Status
     {
@@ -35,7 +41,7 @@ public sealed class IntegrationManager : IAsyncDisposable
                         ? "MitCad: native motion/buttons (enable its device input); OpenSPMouse LCD/custom overrides"
                         : _mitCad.Status,
                     IntegrationTarget.Fusion => _fusionStartError ?? (_fusion.IsConnected
-                        ? "Fusion add-in connected"
+                        ? _fusion.Context == "fusion.sketch" ? "Fusion add-in connected (Sketch)" : "Fusion add-in connected (Design)"
                         : "Fusion: install and run the private OpenSPMouse add-in"),
                     _ => "Generic button profile; native 6-axis navigation is unavailable"
                 };
@@ -53,6 +59,7 @@ public sealed class IntegrationManager : IAsyncDisposable
         catch (SocketException ex) { _fusionStartError = "Fusion port 39030 is unavailable: " + ex.Message; }
         _solidCraft.ConnectionChanged += NotifyStatus;
         _fusion.ConnectionChanged += NotifyStatus;
+        _fusion.ContextChanged += OnFusionContextChanged;
         _mitCad.ConnectionChanged += NotifyStatus;
         NotifyStatus();
     }
@@ -77,6 +84,7 @@ public sealed class IntegrationManager : IAsyncDisposable
             _mitCad.SetActive(next == IntegrationTarget.MitCad);
         }
         NotifyStatus();
+        ActiveContextChanged?.Invoke(ActiveContext);
     }
 
     public void SetMitCadNavigationMode(MitCadNavigationMode mode)
@@ -132,10 +140,17 @@ public sealed class IntegrationManager : IAsyncDisposable
 
     private void NotifyStatus() => StatusChanged?.Invoke(Status);
 
+    private void OnFusionContextChanged(string _)
+    {
+        NotifyStatus();
+        ActiveContextChanged?.Invoke(ActiveContext);
+    }
+
     public async ValueTask DisposeAsync()
     {
         _solidCraft.ConnectionChanged -= NotifyStatus;
         _fusion.ConnectionChanged -= NotifyStatus;
+        _fusion.ContextChanged -= OnFusionContextChanged;
         _mitCad.ConnectionChanged -= NotifyStatus;
         await _solidCraft.DisposeAsync().ConfigureAwait(false);
         await _fusion.DisposeAsync().ConfigureAwait(false);

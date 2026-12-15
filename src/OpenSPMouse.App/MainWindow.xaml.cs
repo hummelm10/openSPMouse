@@ -25,8 +25,9 @@ public partial class MainWindow : Window
     private readonly IntegrationManager _integrations = new();
     private readonly DispatcherTimer _foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
-    private readonly Dictionary<int, DateTimeOffset> _pressedAt = [];
-    private readonly Dictionary<int, ButtonBinding> _pressedBindings = [];
+    private readonly DispatcherTimer _longHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
+    private readonly Stopwatch _buttonClock = Stopwatch.StartNew();
+    private readonly ButtonGestureTracker _buttonGestures = new();
     private readonly HashSet<int> _forwardedButtons = [];
     private readonly Dictionary<int, string> _heldModifiers = [];
     private SpacePilotProInput? _input;
@@ -35,6 +36,9 @@ public partial class MainWindow : Window
     private ProfileDefinition? _editingProfile;
     private ProfileDefinition _activeProfile;
     private string? _activeExecutable;
+    private string _activeContext = string.Empty;
+    private string _editingContextId = string.Empty;
+    private string _lastExternalProfile = "none";
     private string? _loadError;
     private int _editingButtonKey = 13;
     private ushort _lastBezelMask;
@@ -55,6 +59,7 @@ public partial class MainWindow : Window
         }
         _brightness = (byte)_profiles.LcdBrightnessPercent;
         _savedBrightness = _brightness;
+        _dirty = _profiles.HasUnsavedProfileMigration;
         _activeProfile = _profiles.GlobalProfile;
         InitializeComponent();
         UpdateBrightnessLabel();
@@ -68,7 +73,16 @@ public partial class MainWindow : Window
         ButtonKeyCombo.SelectedItem = _editingButtonKey;
         _foregroundTimer.Tick += ForegroundTimer_Tick;
         _displayTimer.Tick += DisplayTimer_Tick;
+        _longHoldTimer.Tick += LongHoldTimer_Tick;
         _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() => IntegrationStatus.Text = status);
+        _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
+        {
+            if (!string.Equals(_activeContext, context, StringComparison.Ordinal)) ReleasePressedButtons();
+            _activeContext = context;
+            RuntimeContextStatus.Text = context == "fusion.sketch" ? "Active: Sketch" :
+                context == "fusion.design" ? "Active: Design" : "";
+            RequestDisplayRefresh();
+        });
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -136,12 +150,14 @@ public partial class MainWindow : Window
 
     private void DeactivateForEditor()
     {
-        if (_activeExecutable is null && ActiveAppStatus.Text == "OpenSPMouse editor") return;
+        if (_activeExecutable is null && ActiveAppStatus.Text == "Editor") return;
         ReleasePressedButtons();
         _integrations.SetActiveProcess(null);
         _activeExecutable = null;
         _activeProfile = _profiles.GlobalProfile;
-        ActiveAppStatus.Text = "OpenSPMouse editor";
+        _activeContext = string.Empty;
+        RuntimeContextStatus.Text = string.Empty;
+        ActiveAppStatus.Text = "Editor";
         IntegrationStatus.Text = _integrations.Status;
         RequestDisplayRefresh();
     }
@@ -156,6 +172,7 @@ public partial class MainWindow : Window
         }
         _foregroundTimer.Stop();
         _displayTimer.Stop();
+        _longHoldTimer.Stop();
         SaveCurrentEditor();
         if (_dirty) SaveProfiles();
         ReleasePressedButtons();
@@ -193,13 +210,13 @@ public partial class MainWindow : Window
 
     private void ReleasePressedButtons()
     {
+        _longHoldTimer.Stop();
         foreach (var key in _forwardedButtons)
             _integrations.ForwardButton(new ButtonEvent(key, false));
         _forwardedButtons.Clear();
         foreach (var modifier in _heldModifiers.Values) ShortcutSender.KeyUp(modifier);
         _heldModifiers.Clear();
-        _pressedAt.Clear();
-        _pressedBindings.Clear();
+        _buttonGestures.CancelAll();
     }
 
     private void OnMotion(MotionFrame motion)
@@ -221,17 +238,15 @@ public partial class MainWindow : Window
         if (DelegateButtonToNativeMitCad(_activeProfile, _activeExecutable, edge.Key)) return;
         if (edge.Down)
         {
-            if (_pressedAt.ContainsKey(edge.Key) || _forwardedButtons.Contains(edge.Key)) return;
-            var pressedBinding = _profiles.ResolveButton(_activeProfile, edge.Key);
+            var pressedBinding = _profiles.ResolveButton(_activeProfile, edge.Key, _activeContext);
+            if (!_buttonGestures.PressKey(edge.Key, pressedBinding, _buttonClock.Elapsed)) return;
             if (pressedBinding is null)
             {
-                _pressedAt[edge.Key] = DateTimeOffset.UtcNow;
                 _forwardedButtons.Add(edge.Key);
                 _integrations.ForwardButton(edge);
                 return;
             }
-            _pressedBindings[edge.Key] = pressedBinding;
-            _pressedAt.TryAdd(edge.Key, DateTimeOffset.UtcNow);
+            if (pressedBinding.LongAction.Kind != ButtonActionKind.None) _longHoldTimer.Start();
             var value = pressedBinding.ShortAction.Value.Trim();
             if (pressedBinding.LongAction.Kind == ButtonActionKind.None &&
                 pressedBinding.ShortAction.Kind == ButtonActionKind.Shortcut &&
@@ -243,28 +258,41 @@ public partial class MainWindow : Window
             }
             return;
         }
+        if (!_buttonGestures.TryRelease(edge.Key, _buttonClock.Elapsed, out var decision)) return;
+        if (!_buttonGestures.HasPendingLong) _longHoldTimer.Stop();
         if (_forwardedButtons.Remove(edge.Key))
         {
             _integrations.ForwardButton(edge);
-            if (_pressedAt.Remove(edge.Key, out var forwardedAt))
-                MessageStatus.Text = DateTimeOffset.UtcNow - forwardedAt >= TimeSpan.FromMilliseconds(500)
-                    ? $"Button {edge.Key} held" : $"Button {edge.Key} pressed";
+            MessageStatus.Text = decision.WasHeld ? $"Button {edge.Key} held" : $"Button {edge.Key} pressed";
             return;
         }
         if (_heldModifiers.Remove(edge.Key, out var heldKey))
         {
             ShortcutSender.KeyUp(heldKey);
-            _pressedAt.Remove(edge.Key);
-            _pressedBindings.Remove(edge.Key);
             return;
         }
-        if (!_pressedAt.Remove(edge.Key, out var downAt)) return;
-        if (!_pressedBindings.Remove(edge.Key, out var binding)) return;
-        var held = DateTimeOffset.UtcNow - downAt >= TimeSpan.FromMilliseconds(500);
-        MessageStatus.Text = held ? $"Button {edge.Key} held" : $"Button {edge.Key} pressed";
-        var action = held && binding.LongAction.Kind != ButtonActionKind.None
-            ? binding.LongAction : binding.ShortAction;
+        if (decision.Binding is null) return;
+        MessageStatus.Text = decision.WasHeld ? $"Button {edge.Key} held" : $"Button {edge.Key} pressed";
+        if (decision.LongAlreadySent) return;
+        var action = decision.RunLongOnRelease ? decision.Binding.LongAction : decision.Binding.ShortAction;
         _ = ExecuteActionAsync(action);
+    }
+
+    private void LongHoldTimer_Tick(object? sender, EventArgs e)
+    {
+        // A focus change can occur between foreground polls while a key is held.
+        UpdateForegroundProfile();
+        if (IsActive)
+        {
+            ReleasePressedButtons();
+            return;
+        }
+        foreach (var due in _buttonGestures.Due(_buttonClock.Elapsed))
+        {
+            MessageStatus.Text = $"Button {due.Key} held";
+            _ = ExecuteActionAsync(due.Action);
+        }
+        if (!_buttonGestures.HasPendingLong) _longHoldTimer.Stop();
     }
 
     internal static bool DelegateButtonToNativeMitCad(ProfileDefinition profile, string? executable, int key) =>
@@ -363,8 +391,11 @@ public partial class MainWindow : Window
         _activeProfile = _profiles.ForExecutable(executable);
         var fileName = System.IO.Path.GetFileName(executable);
         ActiveAppStatus.Text = fileName + " → " + _activeProfile.Name;
+        _lastExternalProfile = fileName + " → " + _activeProfile.Name;
+        LastActiveProfileText.Text = "Last active: " + _lastExternalProfile;
         _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         _integrations.SetActiveProcess(fileName);
+        _activeContext = _integrations.ActiveContext;
         IntegrationStatus.Text = _integrations.Status;
         RequestDisplayRefresh();
     }
@@ -432,6 +463,7 @@ public partial class MainWindow : Window
         SelectedProfileName.Text = _editingProfile.Name;
         SelectedExecutable.Text = _editingProfile.IsGlobal ? "Default for all applications" : _editingProfile.Executable;
         LoadAxes(_editingProfile);
+        LoadButtonContext(_editingProfile);
         LoadButton(_editingProfile, _editingButtonKey);
         LoadMitCadMode(_editingProfile);
         _loadingEditor = false;
@@ -463,7 +495,7 @@ public partial class MainWindow : Window
     {
         _loadingEditor = true;
         MitCadModePanel.Visibility = profile.IsGlobal ||
-            profile.Executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase)
+            profile.Executable?.Contains("mitcad", StringComparison.OrdinalIgnoreCase) == true
             ? Visibility.Visible : Visibility.Collapsed;
         MitCadNativeRadio.IsChecked = profile.MitCadNavigationMode == MitCadNavigationMode.NativeDevice;
         MitCadBridgeRadio.IsChecked = profile.MitCadNavigationMode == MitCadNavigationMode.OpenSPMouseBridge;
@@ -502,13 +534,44 @@ public partial class MainWindow : Window
         LoadButton(_editingProfile, key);
     }
 
+    private void LoadButtonContext(ProfileDefinition profile)
+    {
+        _loadingEditor = true;
+        var fusionProfile = profile.Executable?.Contains("fusion", StringComparison.OrdinalIgnoreCase) == true;
+        var options = new List<ButtonContextOption> { new("", fusionProfile ? "Design (default)" : "Default") };
+        options.AddRange(profile.Contexts.Select(context => new ButtonContextOption(context.Id, context.Name)));
+        if (fusionProfile && options.All(option => option.Id != "fusion.sketch"))
+            options.Add(new ButtonContextOption("fusion.sketch", "Sketch"));
+        ButtonContextPanel.Visibility = options.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ButtonContextCombo.ItemsSource = options;
+        var choice = options.FirstOrDefault(option => option.Id == _editingContextId) ?? options[0];
+        ButtonContextCombo.SelectedItem = choice;
+        _editingContextId = choice.Id;
+        _loadingEditor = false;
+    }
+
+    private void ButtonContextCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingEditor || _editingProfile is null || ButtonContextCombo.SelectedItem is not ButtonContextOption option)
+            return;
+        _editingContextId = option.Id;
+        LoadButton(_editingProfile, _editingButtonKey);
+        RequestDisplayRefresh();
+    }
+
     private void LoadButton(ProfileDefinition profile, int key)
     {
         _loadingEditor = true;
-        var local = profile.Buttons.FirstOrDefault(item => item.Key == key);
-        var b = _profiles.ResolveButton(profile, key) ?? new ButtonBinding { Key = key };
-        BindingSourceText.Text = profile.IsGlobal ? "Global mapping" :
-            local is null ? "Using global mapping; edit a field to override this key." : "Application override";
+        var context = profile.Contexts.FirstOrDefault(item => item.Id == _editingContextId);
+        var local = string.IsNullOrEmpty(_editingContextId)
+            ? profile.Buttons.FirstOrDefault(item => item.Key == key)
+            : context?.Buttons.FirstOrDefault(item => item.Key == key);
+        var b = _profiles.ResolveButton(profile, key, _editingContextId) ?? new ButtonBinding { Key = key };
+        BindingSourceText.Text = string.IsNullOrEmpty(_editingContextId)
+            ? profile.IsGlobal ? "Global mapping" :
+                local is null ? "Using global mapping; edit a field to override this key." : "Application override"
+            : local is null ? "Using application/global mapping; edit a field for this context." :
+                "Context override: " + (context?.Name ?? _editingContextId);
         ShortLabelBox.Text = b.ShortLabel;
         LongLabelBox.Text = b.LongLabel;
         ShortIconBox.Text = b.ShortIconPath ?? "";
@@ -530,14 +593,29 @@ public partial class MainWindow : Window
     private void SaveButton(ProfileDefinition profile, int key)
     {
         if (_loadingEditor) return;
-        var b = profile.GetOrCreateButton(key);
+        ButtonBinding b;
+        if (string.IsNullOrEmpty(_editingContextId))
+            b = profile.GetOrCreateButton(key);
+        else
+        {
+            var context = profile.Contexts.FirstOrDefault(item => item.Id == _editingContextId);
+            if (context is null)
+            {
+                var name = (ButtonContextCombo.SelectedItem as ButtonContextOption)?.Name ?? _editingContextId;
+                context = new ProfileContextDefinition { Id = _editingContextId, Name = name };
+                profile.Contexts.Add(context);
+            }
+            b = context.GetOrCreateButton(key);
+        }
         b.ShortLabel = ShortLabelBox.Text.Trim();
         b.LongLabel = LongLabelBox.Text.Trim();
         b.ShortIconPath = EmptyToNull(ShortIconBox.Text);
         b.LongIconPath = EmptyToNull(LongIconBox.Text);
         b.ShortAction = new ButtonAction { Kind = ShortKindCombo.SelectedItem is ButtonActionKind sk ? sk : ButtonActionKind.None, Value = ShortValueBox.Text.Trim() };
         b.LongAction = new ButtonAction { Kind = LongKindCombo.SelectedItem is ButtonActionKind lk ? lk : ButtonActionKind.None, Value = LongValueBox.Text.Trim() };
-        BindingSourceText.Text = profile.IsGlobal ? "Global mapping" : "Application override";
+        BindingSourceText.Text = string.IsNullOrEmpty(_editingContextId)
+            ? profile.IsGlobal ? "Global mapping" : "Application override"
+            : "Context override: " + (profile.Contexts.First(item => item.Id == _editingContextId).Name);
         _dirty = true;
     }
 
@@ -552,9 +630,12 @@ public partial class MainWindow : Window
     private void ResetButton_Click(object sender, RoutedEventArgs e)
     {
         if (_editingProfile is null || _editingProfile.IsGlobal) return;
-        var local = _editingProfile.Buttons.FirstOrDefault(b => b.Key == _editingButtonKey);
+        var bindings = string.IsNullOrEmpty(_editingContextId)
+            ? _editingProfile.Buttons
+            : _editingProfile.Contexts.FirstOrDefault(context => context.Id == _editingContextId)?.Buttons;
+        var local = bindings?.FirstOrDefault(b => b.Key == _editingButtonKey);
         if (local is null) return;
-        _editingProfile.Buttons.Remove(local);
+        bindings!.Remove(local);
         LoadButton(_editingProfile, _editingButtonKey);
         _dirty = true;
         RequestDisplayRefresh();
@@ -685,11 +766,12 @@ public partial class MainWindow : Window
         try
         {
             var preview = LcdPreviewRenderer.Render(_editingProfile ?? _activeProfile,
-                _profiles.GlobalProfile, _brightness);
+                _profiles.GlobalProfile, _brightness,
+                _editingProfile is null ? _activeContext : _editingContextId);
             LcdPreviewImage.Source = preview.Preview;
             if (_display?.IsConnected != true) return;
-            var active = _editingProfile == _activeProfile ? preview :
-                LcdPreviewRenderer.Render(_activeProfile, _profiles.GlobalProfile, _brightness);
+            var active = IsActive ? preview :
+                LcdPreviewRenderer.Render(_activeProfile, _profiles.GlobalProfile, _brightness, _activeContext);
             await _display.WriteFrameAsync(active.Rgb565);
             DisplayStatus.Text = "Connected";
         }
@@ -740,4 +822,5 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 
     private sealed record AxisRow(string Name, AxisControl Control);
+    private sealed record ButtonContextOption(string Id, string Name);
 }

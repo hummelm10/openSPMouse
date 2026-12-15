@@ -25,10 +25,19 @@ public sealed class ProfileStore
         if (!File.Exists(FilePath)) return new ProfileDocument();
         var document = JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(FilePath), Options)
             ?? throw new InvalidDataException("The profile file is empty.");
-        // Schema 1 had no LCD brightness field; schemas 1 and 2 had no MitCad mode.
-        // Property initializers supply safe defaults. Migration stays in memory until Save.
-        if (document.SchemaVersion is 1 or 2)
+        // Older schemas had no starter profiles or Fusion sketch context. Add only
+        // missing app profiles; leave existing app/global mappings and brightness intact.
+        // Migration stays in memory until Save.
+        if (document.SchemaVersion is >= 1 and < ProfileDocument.CurrentSchemaVersion)
+        {
+            if (document.Profiles is null || document.Profiles.Count(p => p.IsGlobal) != 1)
+                throw new InvalidDataException("Exactly one global profile is required.");
+            document.AddMissingStarterProfiles();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
+            document.MarkUnsavedProfileMigration();
+        }
+        document.EnsureFusionBaseViewButtons();
+        document.EnsureFusionSketchContext();
         document.Validate();
         return document;
     }

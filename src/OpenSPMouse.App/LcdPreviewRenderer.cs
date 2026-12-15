@@ -16,7 +16,7 @@ namespace OpenSPMouse.App;
 internal static class LcdPreviewRenderer
 {
     public static (BitmapSource Preview, byte[] Rgb565) Render(ProfileDefinition profile,
-        ProfileDefinition? globalFallback = null, byte brightness = 100)
+        ProfileDefinition? globalFallback = null, byte brightness = 100, string? contextId = null)
     {
         const int width = 320, height = 240;
         var canvas = new DrawingVisual();
@@ -24,13 +24,22 @@ internal static class LcdPreviewRenderer
         {
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(11, 21, 34)), null, new Rect(0, 0, width, height));
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(30, 56, 81)), null, new Rect(0, 0, width, 30));
-            Text(dc, profile.Name, 11, 7, 15, Brushes.White, 205);
+            var context = profile.Contexts.FirstOrDefault(item =>
+                string.Equals(item.Id, contextId, StringComparison.OrdinalIgnoreCase));
+            var contextLabel = context?.Name;
+            if (contextLabel is null && contextId == "fusion.sketch") contextLabel = "Sketch";
+            if (contextLabel is null && (contextId == "fusion.design" ||
+                (string.IsNullOrEmpty(contextId) && profile.Executable?.Contains("fusion", StringComparison.OrdinalIgnoreCase) == true)))
+                contextLabel = "Design";
+            Text(dc, contextLabel is null ? profile.Name : profile.Name + " · " + contextLabel,
+                11, 7, 15, Brushes.White, 205);
             Text(dc, $"T:{(profile.Axes.TranslationEnabled ? "on" : "off")} R:{(profile.Axes.RotationEnabled ? "on" : "off")}",
                 220, 10, 9, new SolidColorBrush(Color.FromRgb(167, 224, 255)), 95);
             for (var i = 0; i < 5; i++)
             {
                 var key = i + 13;
-                var binding = profile.Buttons.FirstOrDefault(b => b.Key == key) ??
+                var binding = context?.Buttons.FirstOrDefault(b => b.Key == key) ??
+                    profile.Buttons.FirstOrDefault(b => b.Key == key) ??
                     (profile.IsGlobal ? null : globalFallback?.Buttons.FirstOrDefault(b => b.Key == key));
                 var top = 34 + i * 40;
                 dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(21, 39, 57)),
@@ -71,20 +80,32 @@ internal static class LcdPreviewRenderer
 
     private static bool DrawIcon(DrawingContext dc, string? path, int x, int y, int size)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+        var resolved = ResolveIconPath(path);
+        if (resolved is null || !File.Exists(resolved)) return false;
         try
         {
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.DecodePixelWidth = size * 2;
-            image.UriSource = new Uri(Path.GetFullPath(path));
+            image.UriSource = new Uri(Path.GetFullPath(resolved));
             image.EndInit();
             image.Freeze();
             dc.DrawImage(image, new Rect(x, y, size, size));
             return true;
         }
         catch { return false; }
+    }
+
+    internal static string? ResolveIconPath(string? configured)
+    {
+        if (string.IsNullOrWhiteSpace(configured)) return null;
+        const string prefix = "builtin:";
+        if (!configured.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return configured;
+        var name = configured[prefix.Length..];
+        if (name.Length is 0 or > 64 || name.Any(ch => !(char.IsAsciiLetterOrDigit(ch) || ch == '-')))
+            return null;
+        return Path.Combine(AppContext.BaseDirectory, "Assets", "ButtonIcons", name + ".png");
     }
 
     private static string Shorten(string? value, string fallback) =>

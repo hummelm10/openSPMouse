@@ -43,8 +43,10 @@
                     <StackPanel><TextBlock Text="PROFILES" FontWeight="Bold" Foreground="#385371" Margin="4,2,0,8"/>
                         <ListBox x:Name="ProfileList" DisplayMemberPath="Name" SelectionChanged="ProfileList_SelectionChanged"
                                  MinHeight="250" BorderThickness="0"/>
-                        <TextBlock Text="Profiles switch with the foreground application." TextWrapping="Wrap"
+                        <TextBlock Text="Select a profile to edit here. Active mappings switch with the foreground application." TextWrapping="Wrap"
                                    Foreground="#66788B" FontSize="11" Margin="5,10,5,0"/>
+                        <TextBlock x:Name="LastActiveProfileText" Text="Last active: none" TextWrapping="Wrap"
+                                   Foreground="#385371" FontSize="11" Margin="5,7,5,0"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -91,12 +93,19 @@
                         <TabItem Header="Buttons" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Button mappings" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
                             <TextBlock Text="Press a button to select it. Function keys 13–17 have separate held actions." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="ButtonContextPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,12">
+                                <TextBlock Text="Mapping context" Width="110" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="ButtonContextCombo" Width="180" DisplayMemberPath="Name"
+                                          SelectionChanged="ButtonContextCombo_SelectionChanged"/>
+                                <TextBlock x:Name="RuntimeContextStatus" Margin="13,0,0,0" VerticalAlignment="Center"
+                                           Foreground="#61758A"/>
+                            </StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Text="Physical button" Width="110" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="ButtonKeyCombo" Width="115" SelectionChanged="ButtonKeyCombo_SelectionChanged"/>
                                 <TextBlock x:Name="LastPressedText" Text="Press a button to identify it" Foreground="#61758A" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
                                 <TextBlock x:Name="BindingSourceText" Foreground="#61758A" VerticalAlignment="Center"/>
-                                <Button Content="Use global mapping" Click="ResetButton_Click" Margin="12,0,0,0"/>
+                                <Button Content="Use inherited mapping" Click="ResetButton_Click" Margin="12,0,0,0"/>
                             </StackPanel>
                             <GroupBox Header="Short press" Margin="0,0,0,12" Padding="9"><Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/><ColumnDefinition Width="95"/></Grid.ColumnDefinitions>
@@ -120,7 +129,7 @@
                         </StackPanel></ScrollViewer></TabItem>
                         <TabItem Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="Shows one page with the active application and five function keys with held actions. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                            <TextBlock Text="The preview follows the Design or Sketch choice in the Buttons tab. With Fusion active, the physical page follows its current edit mode. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,14"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button Content="Refresh display" Click="RefreshDisplay_Click"/>
                                 <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/>
                                 <TextBlock x:Name="BrightnessStatus" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>

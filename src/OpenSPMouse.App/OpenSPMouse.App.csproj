@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Resource Include="..\..\assets\branding\openspmouse.ico" Link="Assets\openspmouse.ico" />
+    <Content Include="Assets\ButtonIcons\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
