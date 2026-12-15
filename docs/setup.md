@@ -2,7 +2,7 @@
 
 These steps change only the USB display interface of a SpacePilot Pro. Read the entire rollback section before changing a driver binding.
 
-The release target is a [single clean-machine installer](installer-plan.md) that includes the app and a Microsoft-trusted `MI_00` WinUSB package. The current app installer is self-contained but still needs the guided LCD driver step below. Zadig is a development and recovery path until the signed package and installer are verified.
+The release target is a [single clean-machine installer](installer-plan.md) that includes the app and a retail-appropriate signed `MI_00` WinUSB package. The current app installer is self-contained but still needs the guided LCD driver step below. Zadig is a development and recovery path until the signed package and installer are verified.
 
 ## Build and prepare
 

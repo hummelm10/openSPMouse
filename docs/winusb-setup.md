@@ -2,7 +2,7 @@
 
 The SpacePilot Pro is a composite USB device. Six-axis input and buttons are on `MI_01`; the LCD and bezel keys are on `MI_00`. OpenSPMouse reads `MI_01` through Windows HID. The LCD needs the Windows WinUSB driver bound **only** to `USB\VID_046D&PID_C629&MI_00`.
 
-The [current app installer](installer-plan.md) is self-contained, but this release still uses a guided manual binding for the LCD. The planned final installer will include a Microsoft-trusted `MI_00` package. OpenSPMouse does not require legacy 3DxWare. If its Logitech LCD driver is present, changing the LCD binding temporarily replaces that driver and its applets; keep its installer available for rollback.
+The [current app installer](installer-plan.md) is self-contained, but this release still uses a guided manual binding for the LCD. The planned final installer will include a retail-appropriate signed `MI_00` package. OpenSPMouse does not require legacy 3DxWare. If its Logitech LCD driver is present, changing the LCD binding temporarily replaces that driver and its applets; keep its installer available for rollback.
 
 ## Before changing the binding
 

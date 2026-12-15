@@ -4,7 +4,7 @@ The application is installed and needs no separate .NET runtime. Six-axis input 
 button mappings use the existing Windows HID interface (MI_01).
 
 The LCD and bezel keys need a one-time WinUSB binding of the separate MI_00
-interface. This installer does not yet contain a Microsoft-signed driver package,
+interface. This installer does not yet contain a release-signed driver package,
 so complete this step with Zadig. No legacy 3DxWare installation is needed.
 If MI_00 already uses WinUSB and the app reports the LCD connected, skip this step.
 
