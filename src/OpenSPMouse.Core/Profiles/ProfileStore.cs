@@ -25,17 +25,20 @@ public sealed class ProfileStore
         if (!File.Exists(FilePath)) return new ProfileDocument();
         var document = JsonSerializer.Deserialize<ProfileDocument>(File.ReadAllText(FilePath), Options)
             ?? throw new InvalidDataException("The profile file is empty.");
+        document.EnsureGlobalProfile();
         // Schema 6 adds generic Global keys. Earlier schemas also need Fusion
         // tool pages. Schema 7 adds stock numbered-key holds. Schema 8 corrects
         // one Direct Mesh hold. Schema 9 adds the separate 3D PCB page.
         // Schema 10 adds independent LCD applet preferences with defaults.
-        // Schema 11 adds MitCad's editable tap/hold tool page.
+        // Schema 11 adds MitCad's editable tap/hold tool page. Schema 12 adds
+        // selected-ribbon-tab pages while preserving existing main-page edits.
+        // Schema 13 fills the Manage page in early schema 12 profile files.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
         if (document.SchemaVersion is >= 1 and < ProfileDocument.CurrentSchemaVersion)
         {
-            if (document.Profiles is null || document.Profiles.Count(p => p.IsGlobal) != 1)
+            if (document.Profiles.Count(p => p.IsGlobal) != 1)
                 throw new InvalidDataException("Exactly one global profile is required.");
             var previousSchema = document.SchemaVersion;
             if (previousSchema < 5)
@@ -51,6 +54,7 @@ public sealed class ProfileStore
             if (previousSchema == 7) document.MigrateDirectMeshStockHoldFromSchemaSeven();
             if (previousSchema < 9) document.EnsureFusion3DPcbContext();
             if (previousSchema < 11) document.EnsureMitCadStarterProfileAndButtons();
+            if (previousSchema < 13) document.EnsureMitCadTabContexts();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }

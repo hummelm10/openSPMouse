@@ -184,6 +184,14 @@ public partial class MainWindow
             RequestDisplayRefresh();
     }
 
+    private void NoteApplicationAppletActivity()
+    {
+        var previousMode = _applets.Mode;
+        var previousPicture = _applets.PictureIndex;
+        if (_applets.NoteApplicationActivity(_appletClock.Elapsed))
+            AppletStateChanged(previousMode, previousPicture);
+    }
+
     private async Task ScanPicturesAsync()
     {
         _pictureScanCancel?.Cancel();

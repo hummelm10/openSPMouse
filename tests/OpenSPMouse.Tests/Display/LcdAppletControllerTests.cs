@@ -120,6 +120,41 @@ public sealed class LcdAppletControllerTests
     }
 
     [Fact]
+    public void TabChangePostponesIdleAndRestoresOnlyAutomaticallyOpenedViewer()
+    {
+        var lcd = new LcdAppletController
+        {
+            IdleAfter = TimeSpan.FromSeconds(5),
+            IdleApplet = LcdAppletPage.PictureViewer
+        };
+        lcd.SetPictureCount(2);
+
+        Assert.False(lcd.Tick(TimeSpan.FromSeconds(4)));
+        Assert.False(lcd.NoteApplicationActivity(TimeSpan.FromSeconds(4)));
+        Assert.False(lcd.Tick(TimeSpan.FromSeconds(5)));
+        Assert.True(lcd.Tick(TimeSpan.FromSeconds(9)));
+        Assert.Equal(LcdDisplayMode.PictureViewer, lcd.Mode);
+
+        Assert.True(lcd.NoteApplicationActivity(TimeSpan.FromSeconds(10)));
+        Assert.Equal(LcdDisplayMode.FunctionPage, lcd.Mode);
+        Assert.False(lcd.Tick(TimeSpan.FromSeconds(14)));
+
+        // An explicit Picture Viewer choice remains open through app/tab changes.
+        Assert.True(lcd.ShowApplet(LcdAppletPage.PictureViewer, TimeSpan.FromSeconds(15)));
+        Assert.False(lcd.NoteApplicationActivity(TimeSpan.FromSeconds(16)));
+        Assert.Equal(LcdDisplayMode.PictureViewer, lcd.Mode);
+        Assert.True(lcd.AdvancePicture());
+
+        lcd.HandleBezel(LcdBezelKey.Back, TimeSpan.FromSeconds(17));
+        lcd.HandleBezel(LcdBezelKey.Menu, TimeSpan.FromSeconds(18));
+        lcd.HandleBezel(LcdBezelKey.Down, TimeSpan.FromSeconds(19));
+        lcd.HandleBezel(LcdBezelKey.Ok, TimeSpan.FromSeconds(20));
+        Assert.Equal(LcdDisplayMode.PictureViewer, lcd.Mode);
+        Assert.False(lcd.NoteApplicationActivity(TimeSpan.FromSeconds(21)));
+        Assert.Equal(LcdDisplayMode.PictureViewer, lcd.Mode);
+    }
+
+    [Fact]
     public void SettingsScreenOwnsBrightnessAndDesktopSettingsActions()
     {
         var lcd = new LcdAppletController();

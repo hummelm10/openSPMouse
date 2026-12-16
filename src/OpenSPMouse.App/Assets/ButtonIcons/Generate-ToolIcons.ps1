@@ -19,7 +19,8 @@ function New-Brush([string]$hex) {
     return [System.Drawing.SolidBrush]::new([System.Drawing.ColorTranslator]::FromHtml($hex))
 }
 
-function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$label) {
+function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$label,
+                   [string]$badge = '') {
     $white = New-Pen '#F4F9FF' 6
     $teal = New-Pen '#1CC7BB' 6
     $amber = New-Pen '#FFAF32' 6
@@ -225,7 +226,7 @@ function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$l
                     $graphics.DrawLine($accent, 19, 80, 77, 80)
                     $graphics.FillEllipse($accentBrush, 12, 12, 12, 12)
                     $parts = @($slug.Split('-') | Where-Object { $_.Length -gt 0 })
-                    $glyph = if ($parts.Count -ge 2) {
+                    $glyph = if ($badge) { $badge } elseif ($parts.Count -ge 2) {
                         ($parts[0].Substring(0, 1) + $parts[1].Substring(0, 1)).ToUpperInvariant()
                     } else { $slug.Substring(0, [Math]::Min(2, $slug.Length)).ToUpperInvariant() }
                     $font = [System.Drawing.Font]::new('Segoe UI', 30, [System.Drawing.FontStyle]::Bold,
@@ -246,25 +247,36 @@ function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$l
     }
 }
 
-$manifest = Join-Path $PSScriptRoot 'fusion-tools.tsv'
-if (-not (Test-Path -LiteralPath $manifest)) { throw "Icon manifest is missing: $manifest" }
-foreach ($row in (Get-Content -LiteralPath $manifest -Encoding UTF8)) {
-    if ([string]::IsNullOrWhiteSpace($row) -or $row.StartsWith('#')) { continue }
-    $columns = $row.Split("`t", 2)
-    if ($columns.Length -ne 2) { throw "Invalid icon manifest row: $row" }
-    $slug = $columns[0]
-    if ($slug -eq 'slug' -and $columns[1] -eq 'label') { continue }
-    if ($slug -notmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') { throw "Invalid tool slug: $slug" }
-    $bitmap = [System.Drawing.Bitmap]::new(96, 96, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    try {
-        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
-        $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $graphics.Clear([System.Drawing.Color]::Transparent)
-        Draw-Tool $graphics $slug $columns[1]
-        $destination = Join-Path $PSScriptRoot "fusion-tool-$slug.png"
-        $bitmap.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
-        Write-Output $destination
-    } finally { $graphics.Dispose(); $bitmap.Dispose() }
+foreach ($source in @(
+    @{ Manifest = 'fusion-tools.tsv'; Prefix = 'fusion-tool-' },
+    @{ Manifest = 'mitcad-tabs.tsv'; Prefix = 'mitcad-tab-' }
+)) {
+    $manifest = Join-Path $PSScriptRoot $source.Manifest
+    if (-not (Test-Path -LiteralPath $manifest)) { throw "Icon manifest is missing: $manifest" }
+    foreach ($row in (Get-Content -LiteralPath $manifest -Encoding UTF8)) {
+        if ([string]::IsNullOrWhiteSpace($row) -or $row.StartsWith('#')) { continue }
+        $columns = $row.Split("`t")
+        if ($columns.Length -lt 2 -or $columns.Length -gt 3) {
+            throw "Invalid icon manifest row: $row"
+        }
+        $slug = $columns[0]
+        if ($slug -eq 'slug' -and $columns[1] -eq 'label') { continue }
+        if ($slug -notmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') { throw "Invalid tool slug: $slug" }
+        $badge = if ($columns.Length -eq 3) { $columns[2] } else { '' }
+        if ($badge -and $badge -cnotmatch '^[A-Z0-9]{1,2}$') {
+            throw "Invalid icon badge: $badge"
+        }
+        $bitmap = [System.Drawing.Bitmap]::new(96, 96, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        try {
+            $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+            $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+            $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $graphics.Clear([System.Drawing.Color]::Transparent)
+            Draw-Tool $graphics $slug $columns[1] $badge
+            $destination = Join-Path $PSScriptRoot ($source.Prefix + $slug + '.png')
+            $bitmap.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
+            Write-Output $destination
+        } finally { $graphics.Dispose(); $bitmap.Dispose() }
+    }
 }

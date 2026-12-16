@@ -80,6 +80,49 @@ public sealed class ProfileTests
     }
 
     [Fact]
+    public void LoadRestoresMissingGlobalWithoutChangingSavedApplicationMappings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-missing-global-" + Guid.NewGuid() + ".json");
+        var savedJson = $$"""{"SchemaVersion":{{ProfileDocument.CurrentSchemaVersion}},"Profiles":[{"Name":"My App","Executable":"mycad.exe","Buttons":[{"Key":13,"ShortLabel":"My Custom"}]}]}""";
+        try
+        {
+            File.WriteAllText(path, savedJson);
+            var store = new ProfileStore(path);
+            var loaded = store.Load();
+
+            Assert.True(loaded.HasUnsavedProfileMigration);
+            Assert.Single(loaded.Profiles, profile => profile.IsGlobal);
+            Assert.Equal("My Custom", loaded.ForExecutable("mycad.exe").GetOrCreateButton(13).ShortLabel);
+            Assert.Equal(savedJson, File.ReadAllText(path));
+
+            store.Save(loaded);
+            var reloaded = store.Load();
+            Assert.False(reloaded.HasUnsavedProfileMigration);
+            Assert.Single(reloaded.Profiles, profile => profile.IsGlobal);
+            Assert.Equal("My Custom", reloaded.ForExecutable("mycad.exe").GetOrCreateButton(13).ShortLabel);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void LegacyFileMissingGlobalStillReceivesFusionToolsBeforeGenericKeys()
+    {
+        var path = Path.Combine(Path.GetTempPath(),
+            "openspmouse-legacy-missing-global-" + Guid.NewGuid() + ".json");
+        try
+        {
+            File.WriteAllText(path, """{"SchemaVersion":3,"Profiles":[]}""");
+            var loaded = new ProfileStore(path).Load();
+            var fusion = loaded.ForExecutable("Fusion360.exe");
+
+            Assert.Equal("tool:extrude", loaded.ResolveButton(fusion, 14)?.ShortAction.Value);
+            Assert.Equal(ButtonActionKind.MouseRightClick,
+                loaded.ResolveButton(loaded.GlobalProfile, 14)?.ShortAction.Kind);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void SchemaTwoProfilesDefaultToNativeMitCadNavigation()
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-v2-" + Guid.NewGuid() + ".json");
@@ -300,7 +343,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 12)]
+    [InlineData(50, 14)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");

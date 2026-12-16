@@ -120,7 +120,11 @@ public partial class MainWindow : Window
         _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() => IntegrationStatus.Text = status);
         _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
         {
-            if (!string.Equals(_activeContext, context, StringComparison.Ordinal)) ReleasePressedButtons();
+            if (!string.Equals(_activeContext, context, StringComparison.Ordinal))
+            {
+                ReleasePressedButtons();
+                if (_activeExecutable is not null) NoteApplicationAppletActivity();
+            }
             _activeContext = context;
             if (!_editorPreviewMode && _activeExecutable is not null) _lastExternalPreviewContext = context;
             var contextName = _activeProfile.Contexts.FirstOrDefault(item =>
@@ -201,6 +205,7 @@ public partial class MainWindow : Window
     {
         var wasEditorPreview = _editorPreviewMode;
         _editorPreviewMode = true;
+        if (!wasEditorPreview) NoteApplicationAppletActivity();
         if (_activeExecutable is null && ActiveAppStatus.Text == "Editor")
         {
             if (!wasEditorPreview) RequestDisplayRefresh();
@@ -569,6 +574,7 @@ public partial class MainWindow : Window
         _activeExecutable = executable;
         _activeProfile = _profiles.ForExecutable(executable);
         _editorPreviewMode = false;
+        NoteApplicationAppletActivity();
         var fileName = System.IO.Path.GetFileName(executable);
         ActiveAppStatus.Text = fileName + " → " + _activeProfile.Name;
         _lastExternalProfile = fileName + " → " + _activeProfile.Name;
@@ -632,6 +638,7 @@ public partial class MainWindow : Window
         if (_editorPreviewMode && !_automaticPreviewSelection) PinEditorPreview();
         SaveCurrentEditor();
         _editingProfile = ProfileList.SelectedItem as ProfileDefinition;
+        RemoveProfileButton.IsEnabled = _editingProfile is { IsGlobal: false };
         if (_editingProfile is null) return;
         _loadingEditor = true;
         SelectedProfileName.Text = _editingProfile.Name;

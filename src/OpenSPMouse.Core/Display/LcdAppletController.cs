@@ -61,6 +61,7 @@ public sealed class LcdAppletController
     private LcdDisplayMode _chooserReturnMode = LcdDisplayMode.FunctionPage;
     private LcdDisplayMode _settingsReturnMode = LcdDisplayMode.FunctionPage;
     private int _pictureCount;
+    private bool _automaticIdleApplet;
 
     public static readonly TimeSpan SettingsAutoCloseAfter = TimeSpan.FromSeconds(30);
 
@@ -127,6 +128,7 @@ public sealed class LcdAppletController
     {
         if (!Enum.IsDefined(page)) throw new ArgumentOutOfRangeException(nameof(page));
         NoteDeviceActivity(now);
+        _automaticIdleApplet = false;
         var next = ToMode(page);
         if (Mode == next) return false;
         Mode = next;
@@ -137,6 +139,7 @@ public sealed class LcdAppletController
     {
         if (!Enum.IsDefined(key)) throw new ArgumentOutOfRangeException(nameof(key));
         NoteDeviceActivity(now);
+        _automaticIdleApplet = false;
         var changed = false;
         switch (key)
         {
@@ -259,6 +262,7 @@ public sealed class LcdAppletController
     public bool HandleNumberedKey(TimeSpan now)
     {
         NoteDeviceActivity(now);
+        _automaticIdleApplet = false;
         if (Mode == LcdDisplayMode.FunctionPage) return false;
         Mode = LcdDisplayMode.FunctionPage;
         return true;
@@ -268,6 +272,7 @@ public sealed class LcdAppletController
     public bool HandleCapMotion(TimeSpan now)
     {
         NoteDeviceActivity(now);
+        _automaticIdleApplet = false;
         if (Mode == LcdDisplayMode.FunctionPage) return false;
         Mode = LcdDisplayMode.FunctionPage;
         return true;
@@ -276,6 +281,21 @@ public sealed class LcdAppletController
     public void NoteDeviceActivity(TimeSpan now)
     {
         if (now > _lastActivity) _lastActivity = now;
+    }
+
+    /// <summary>
+    /// A real application or context change postpones the idle screen. If that
+    /// screen is already showing automatically, return to function keys. A page
+    /// deliberately chosen through the bezel or desktop UI stays selected.
+    /// </summary>
+    public bool NoteApplicationActivity(TimeSpan now)
+    {
+        NoteDeviceActivity(now);
+        if (!_automaticIdleApplet || Mode is not
+            (LcdDisplayMode.PictureViewer or LcdDisplayMode.Clock)) return false;
+        _automaticIdleApplet = false;
+        Mode = LcdDisplayMode.FunctionPage;
+        return true;
     }
 
     /// <summary>Open the configured idle page once after device inactivity.</summary>
@@ -297,6 +317,7 @@ public sealed class LcdAppletController
             ? LcdAppletPage.Clock : _idleApplet;
         if (target == LcdAppletPage.FunctionPage) return false;
         Mode = ToMode(target);
+        _automaticIdleApplet = true;
         return true;
     }
 

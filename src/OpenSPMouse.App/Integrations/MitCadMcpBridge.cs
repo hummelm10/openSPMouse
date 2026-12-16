@@ -11,6 +11,7 @@ namespace OpenSPMouse.App.Integrations;
 internal sealed class MitCadMcpBridge : IAsyncDisposable
 {
     private readonly Func<IMitCadMcpTransport> _createTransport;
+    private readonly Func<MitCadTabSelection> _readSelectedTab;
     private readonly TimeSpan _reconnectDelay;
     private readonly TimeSpan _requestTimeout;
     private readonly CancellationTokenSource _stop = new();
@@ -29,6 +30,7 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
     private Task? _readLoop;
     private IMitCadMcpTransport? _transport;
     private long _nextId;
+    private int _activationGeneration;
     private volatile bool _active;
     private volatile bool _connected;
     private volatile bool _supportsState;
@@ -37,6 +39,7 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
     private volatile bool _supportsDocuments;
     private volatile bool _supportsBounds;
     private string _context = string.Empty;
+    private string _lastTabContext = string.Empty;
     private string _status = "MitCad MCP: waiting for the application; turn off MitCad's physical 3D mouse input";
 
     public event Action? ConnectionChanged;
@@ -49,9 +52,11 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
         TimeSpan.FromMilliseconds(400)) { }
 
     internal MitCadMcpBridge(Func<IMitCadMcpTransport> createTransport,
-        TimeSpan reconnectDelay, TimeSpan requestTimeout, TimeSpan? viewDuration = null)
+        TimeSpan reconnectDelay, TimeSpan requestTimeout, TimeSpan? viewDuration = null,
+        Func<MitCadTabSelection>? readSelectedTab = null)
     {
         _createTransport = createTransport ?? throw new ArgumentNullException(nameof(createTransport));
+        _readSelectedTab = readSelectedTab ?? MitCadTabDetector.ReadSelectedTab;
         if (reconnectDelay <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(reconnectDelay));
         if (requestTimeout <= TimeSpan.Zero)
@@ -65,11 +70,14 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
 
     public void SetActive(bool active)
     {
+        if (_active != active) Interlocked.Increment(ref _activationGeneration);
         _active = active;
         if (!active)
         {
             CancelViewAnimation();
             UpdateMotion(MotionFrame.Zero);
+            Volatile.Write(ref _lastTabContext, string.Empty);
+            SetContext(string.Empty);
             return;
         }
         _loop ??= Task.Run(() => MotionLoopAsync(_stop.Token));
@@ -455,13 +463,22 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
             {
                 try
                 {
+                    var activationGeneration = Volatile.Read(ref _activationGeneration);
                     var transport = _transport;
                     var result = await CallToolAsync("ui_state", new { }, token)
                         .ConfigureAwait(false);
+                    var tab = _readSelectedTab();
                     // A focus change or reconnect may finish while ui_state is
                     // pending. Never restore a context from the old session.
-                    if (_active && _connected && ReferenceEquals(_transport, transport))
-                        SetContext(ContextFromState(result));
+                    if (_active && _connected && ReferenceEquals(_transport, transport) &&
+                        activationGeneration == Volatile.Read(ref _activationGeneration))
+                    {
+                        if (tab.HasSelectedTab)
+                            Volatile.Write(ref _lastTabContext, tab.Context);
+                        var sketchContext = ContextFromState(result);
+                        SetContext(sketchContext.Length > 0 ? sketchContext :
+                            Volatile.Read(ref _lastTabContext));
+                    }
                     else SetContext(string.Empty);
                 }
                 catch (Exception ex) when (ex is IOException or InvalidOperationException or
@@ -470,7 +487,11 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
                     SetContext(string.Empty);
                 }
             }
-            else SetContext(string.Empty);
+            else
+            {
+                Volatile.Write(ref _lastTabContext, string.Empty);
+                SetContext(string.Empty);
+            }
             await Task.Delay(350, token).ConfigureAwait(false);
         }
     }
@@ -674,6 +695,7 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
         _supportsRender = false;
         _supportsDocuments = false;
         _supportsBounds = false;
+        Volatile.Write(ref _lastTabContext, string.Empty);
         SetContext(string.Empty);
         _lastSent = MotionFrame.Zero;
         var transport = _transport;

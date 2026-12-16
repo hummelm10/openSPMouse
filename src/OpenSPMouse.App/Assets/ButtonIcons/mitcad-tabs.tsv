@@ -1,0 +1,26 @@
+slug	label	badge
+flat-pattern	Flat Pattern	FP
+bend	Bend	BE
+corner-relief	Corner Relief	CR
+sheet-cut	Sheet Cut	SC
+assembly-pose	Pose	PO
+pocket-insert	Pocket Insert	PI
+constraint	Constraint	CN
+contact-set	Contact Set	CS
+explode-step	Explode Step	EX
+build-profile	Build Profile	PR
+build-panel	Build Panel	PA
+build-linear	Build Linear	LI
+build-timber	Build Timber	TI
+build-wall	Build Wall	WA
+floor-roof	Floor/Roof	FR
+weld	Weld	WE
+gear-drive	Gear Drive	GD
+casework	Casework	CA
+favorite-parameters	Favorite Parameters	FV
+plastic-rules	Plastic Rules	PL
+appearances	Appearances	AP
+check-geometry	Check Geometry	CG
+section	Section	SE
+draft-analysis	Draft Analysis	DA
+symmetry-check	Symmetry Check	SY

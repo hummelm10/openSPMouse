@@ -24,6 +24,36 @@ public sealed class MitCadMcpBridgeTests
     }
 
     [Fact]
+    public async Task RibbonPageFollowsTabsAndSketchWithoutLosingTheLastValidTab()
+    {
+        var fake = new FakeTransport { EnableState = true };
+        string? tab = "Solid";
+        await using var bridge = new MitCadMcpBridge(() => fake,
+            TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(1),
+            readSelectedTab: () => tab is null ? default :
+                MitCadTabDetector.FromTabs([(tab, true)]));
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Context == "mitcad.tab.solid");
+
+        tab = "Surface";
+        await UntilAsync(() => bridge.Context == "mitcad.tab.surface");
+        tab = null; // Qt temporarily removes the ribbon during a command panel.
+        await Task.Delay(450);
+        Assert.Equal("mitcad.tab.surface", bridge.Context);
+
+        fake.SketchActive = true;
+        tab = "Sketch";
+        await UntilAsync(() => bridge.Context == "mitcad.sketch");
+        fake.SketchActive = false;
+        await UntilAsync(() => bridge.Context == "mitcad.tab.surface");
+
+        tab = "3D Print"; // An unrelated tab must not show Surface tools.
+        await UntilAsync(() => bridge.Context == string.Empty);
+        bridge.SetActive(false);
+        Assert.Equal(string.Empty, bridge.Context);
+    }
+
+    [Fact]
     public async Task HandshakeSendsNormalizedCommandAndReportsRejection()
     {
         var fake = new FakeTransport();
@@ -246,6 +276,8 @@ public sealed class MitCadMcpBridgeTests
         public bool RejectCommands { get; set; }
         public bool OmitNavigateTool { get; set; }
         public bool EnableAnimation { get; set; }
+        public bool EnableState { get; set; }
+        public bool SketchActive { get; set; }
         public bool SelectionBounds { get; set; }
         public bool RejectStream { get; set; }
         public bool IsDisposed { get; private set; }
@@ -281,6 +313,7 @@ public sealed class MitCadMcpBridgeTests
                         ? new[] { "ui_command", "ui_navigate", "ui_camera", "ui_bounds",
                             "model_render", "document_list" }
                         : new[] { "ui_command", "ui_navigate" })
+                    .Concat(EnableState ? ["ui_state"] : [])
                     .Select(name => new { name }).ToArray() },
                 "tools/call" => ToolResult(request),
                 _ => new { }
@@ -296,6 +329,14 @@ public sealed class MitCadMcpBridgeTests
             var parameters = request.GetProperty("params");
             var name = parameters.GetProperty("name").GetString();
             var arguments = parameters.GetProperty("arguments");
+            if (name == "ui_state") return new
+            {
+                isError = false,
+                structuredContent = new
+                {
+                    sketch = SketchActive ? new { uid = "test-sketch" } : null
+                }
+            };
             if (name == "document_list") return new
             {
                 isError = false,

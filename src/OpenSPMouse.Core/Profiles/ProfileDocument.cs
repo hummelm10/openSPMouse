@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 11;
+    public const int CurrentSchemaVersion = 13;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
@@ -13,6 +13,20 @@ public sealed class ProfileDocument
     public bool HasUnsavedProfileMigration { get; private set; }
 
     public ProfileDefinition GlobalProfile => Profiles.First(p => p.IsGlobal);
+
+    /// <summary>Restore the required Global profile in older or edited files that omit it.</summary>
+    public bool EnsureGlobalProfile()
+    {
+        Profiles ??= [];
+        if (Profiles.Any(profile => profile.IsGlobal)) return false;
+        // Early migrations seed Fusion tools before schema 6 adds generic
+        // numbered keys. Recreate that sequence for a file missing Global.
+        Profiles.Insert(0, SchemaVersion < 6
+            ? ProfileDefinition.CreateGlobalWithoutGenericFunctions()
+            : ProfileDefinition.CreateGlobal());
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
 
     public ProfileDefinition ForExecutable(string? executablePath)
     {
@@ -77,7 +91,8 @@ public sealed class ProfileDocument
                 Axes = CopyAxes(global.Axes),
                 MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge,
                 Buttons = MitCadDefaults.Buttons().ToList(),
-                Contexts = [CreateMitCadSketchContext()]
+                Contexts = [.. MitCadTabDefaults.Tabs.Select(CreateMitCadTabContext),
+                    CreateMitCadSketchContext()]
             });
             return true;
         }
@@ -109,6 +124,56 @@ public sealed class ProfileDocument
         Id = "mitcad.sketch",
         Name = "Sketch",
         Buttons = MitCadDefaults.SketchButtons().ToList()
+    };
+
+    /// <summary>
+    /// Schema 12/13 adds selected-ribbon-tab pages. A key customized or removed on
+    /// MitCad's main page remains inherited instead of being hidden by a new
+    /// stock context override. Existing contexts are never replaced.
+    /// </summary>
+    public bool EnsureMitCadTabContexts()
+    {
+        var changed = false;
+        foreach (var profile in Profiles.Where(candidate => !candidate.IsGlobal &&
+            string.Equals(Path.GetFileName(candidate.Executable), "mitcad.exe",
+                StringComparison.OrdinalIgnoreCase)))
+            changed |= AddMitCadTabContexts(profile, preserveMainEdits: true);
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    private static bool AddMitCadTabContexts(ProfileDefinition profile, bool preserveMainEdits)
+    {
+        var changed = false;
+        var stockMainButtons = MitCadDefaults.Buttons();
+        foreach (var tab in MitCadTabDefaults.Tabs)
+        {
+            if (profile.Contexts.Any(context => string.Equals(context.Id, tab.Id,
+                    StringComparison.OrdinalIgnoreCase))) continue;
+            var buttons = MitCadTabDefaults.ButtonsFor(tab);
+            if (preserveMainEdits)
+                buttons = buttons.Where(button =>
+                {
+                    var main = profile.Buttons.FirstOrDefault(candidate => candidate.Key == button.Key);
+                    var stock = stockMainButtons.Single(candidate => candidate.Key == button.Key);
+                    return main is not null && SameBinding(main, stock);
+                }).ToArray();
+            profile.Contexts.Add(new ProfileContextDefinition
+            {
+                Id = tab.Id,
+                Name = tab.Name,
+                Buttons = buttons.ToList()
+            });
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static ProfileContextDefinition CreateMitCadTabContext(MitCadTabDefaults.Tab tab) => new()
+    {
+        Id = tab.Id,
+        Name = tab.Name,
+        Buttons = MitCadTabDefaults.ButtonsFor(tab).ToList()
     };
 
     private static bool AddMissingStarterProfiles(List<ProfileDefinition> profiles, ProfileDefinition global,
