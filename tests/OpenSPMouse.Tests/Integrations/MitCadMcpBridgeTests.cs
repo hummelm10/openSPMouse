@@ -98,8 +98,129 @@ public sealed class MitCadMcpBridgeTests
             request.GetProperty("params").GetProperty("name").GetString() == "ui_camera"));
     }
 
-    private static MitCadMcpBridge CreateBridge(Func<IMitCadMcpTransport> factory) =>
-        new(factory, TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(1));
+    [Fact]
+    public async Task StandardViewStreamsAnExactPoseWithoutCallingTheJumpingViewCommand()
+    {
+        var fake = new FakeTransport { EnableAnimation = true };
+        await using var bridge = CreateBridge(() => fake);
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Status.StartsWith("MitCad MCP navigation connected"));
+
+        Assert.True(await bridge.ExecuteCommandAsync("view:front", CancellationToken.None));
+        Assert.DoesNotContain(fake.Requests, request => IsCommand(request, "view.front"));
+        Assert.Contains(fake.Requests, request => IsTool(request, "model_render"));
+        var poses = fake.Requests.Where(request => IsTool(request, "ui_camera") &&
+            request.GetProperty("params").GetProperty("arguments")
+                .TryGetProperty("motion", out _)).ToArray();
+        Assert.True(poses.Length >= 2);
+        Assert.Contains(poses, request => CameraMotion(request) == "move");
+        Assert.Equal("end", CameraMotion(poses[^1]));
+        Assert.Equal(new[] { 0d, -10d, 0d }, fake.CameraEye);
+    }
+
+    [Fact]
+    public async Task FitUsesSelectedBoundsAndKeepsTheCurrentDirection()
+    {
+        var fake = new FakeTransport { EnableAnimation = true, SelectionBounds = true };
+        await using var bridge = CreateBridge(() => fake);
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Status.StartsWith("MitCad MCP navigation connected"));
+
+        Assert.True(await bridge.ExecuteCommandAsync("fit", CancellationToken.None));
+        var render = fake.Requests.Single(request => IsTool(request, "model_render"));
+        var arguments = render.GetProperty("params").GetProperty("arguments");
+        Assert.Equal(JsonValueKind.Object, arguments.GetProperty("view").ValueKind);
+        Assert.Equal(new[] { 1d, 2d, 3d }, arguments.GetProperty("fit")
+            .GetProperty("min").EnumerateArray().Select(item => item.GetDouble()));
+        Assert.Equal("end", CameraMotion(fake.Requests.Last(request =>
+            IsTool(request, "ui_camera") && request.GetProperty("params")
+                .GetProperty("arguments").TryGetProperty("motion", out _))));
+    }
+
+    [Fact]
+    public async Task RefusedPoseStreamingFallsBackToTheNativeViewCommand()
+    {
+        var fake = new FakeTransport { EnableAnimation = true, RejectStream = true };
+        await using var bridge = CreateBridge(() => fake);
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Status.StartsWith("MitCad MCP navigation connected"));
+
+        Assert.True(await bridge.ExecuteCommandAsync("front", CancellationToken.None));
+        Assert.Contains(fake.Requests, request => IsCommand(request, "view.front"));
+    }
+
+    [Fact]
+    public async Task RefusedRollStreamFallsBackToSingleCameraSet()
+    {
+        var fake = new FakeTransport { EnableAnimation = true, RejectStream = true };
+        await using var bridge = CreateBridge(() => fake);
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Status.StartsWith("MitCad MCP navigation connected"));
+
+        Assert.True(await bridge.ExecuteCommandAsync("view:roll90", CancellationToken.None));
+        Assert.Equal(new[] { -1d, 0d, 0d }, fake.CameraUp);
+        var lastCamera = fake.Requests.Last(request => IsTool(request, "ui_camera"));
+        Assert.False(lastCamera.GetProperty("params").GetProperty("arguments")
+            .TryGetProperty("motion", out _));
+    }
+
+    [Fact]
+    public async Task RollAlsoUsesThePoseStreamWithoutChangingThePivot()
+    {
+        var fake = new FakeTransport { EnableAnimation = true };
+        await using var bridge = CreateBridge(() => fake);
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Status.StartsWith("MitCad MCP navigation connected"));
+
+        Assert.True(await bridge.ExecuteCommandAsync("view:roll90", CancellationToken.None));
+        Assert.Equal(new[] { 0d, 0d, 10d }, fake.CameraEye);
+        Assert.Equal(new[] { 0d, 0d, 0d }, fake.CameraTarget);
+        Assert.Equal(new[] { -1d, 0d, 0d }, fake.CameraUp);
+        Assert.Equal("end", CameraMotion(fake.Requests.Last(request =>
+            IsTool(request, "ui_camera") && request.GetProperty("params")
+                .GetProperty("arguments").TryGetProperty("motion", out _))));
+    }
+
+    [Fact]
+    public async Task CapMotionSettlesTheCurrentPoseBeforeNavigating()
+    {
+        var fake = new FakeTransport { EnableAnimation = true };
+        await using var bridge = CreateBridge(() => fake,
+            TimeSpan.FromMilliseconds(300));
+        bridge.SetActive(true);
+        await UntilAsync(() => bridge.Status.StartsWith("MitCad MCP navigation connected"));
+
+        var view = bridge.ExecuteCommandAsync("front", CancellationToken.None);
+        await UntilAsync(() => fake.Requests.Any(request =>
+            IsTool(request, "ui_camera") &&
+            request.GetProperty("params").GetProperty("arguments")
+                .TryGetProperty("motion", out var motion) && motion.GetString() == "move"));
+        bridge.UpdateMotion(new OpenSPMouse.Core.MotionFrame(0.2, 0, 0, 0, 0, 0));
+        Assert.True(await view);
+        await UntilAsync(() => fake.Requests.Any(request => IsTool(request, "ui_navigate")));
+        var requests = fake.Requests.ToArray();
+        var endIndex = Array.FindIndex(requests, request =>
+            IsTool(request, "ui_camera") &&
+            request.GetProperty("params").GetProperty("arguments")
+                .TryGetProperty("motion", out var motion) && motion.GetString() == "end");
+        var navigateIndex = Array.FindIndex(requests, request => IsTool(request, "ui_navigate"));
+        Assert.True(endIndex >= 0 && navigateIndex > endIndex);
+        Assert.False(requests[endIndex].GetProperty("params").GetProperty("arguments")
+            .TryGetProperty("eye", out _));
+        Assert.False(fake.CameraEye.SequenceEqual(new[] { 0d, -10d, 0d }));
+    }
+
+    private static MitCadMcpBridge CreateBridge(Func<IMitCadMcpTransport> factory,
+        TimeSpan? viewDuration = null) =>
+        new(factory, TimeSpan.FromMilliseconds(40), TimeSpan.FromSeconds(1),
+            viewDuration ?? TimeSpan.FromMilliseconds(50));
+
+    private static bool IsTool(JsonElement request, string name) =>
+        request.GetProperty("method").GetString() == "tools/call" &&
+        request.GetProperty("params").GetProperty("name").GetString() == name;
+
+    private static string? CameraMotion(JsonElement request) => request.GetProperty("params")
+        .GetProperty("arguments").GetProperty("motion").GetString();
 
     private static bool IsCommand(JsonElement request, string command)
     {
@@ -124,8 +245,14 @@ public sealed class MitCadMcpBridgeTests
         public ConcurrentQueue<JsonElement> Requests { get; } = new();
         public bool RejectCommands { get; set; }
         public bool OmitNavigateTool { get; set; }
+        public bool EnableAnimation { get; set; }
+        public bool SelectionBounds { get; set; }
+        public bool RejectStream { get; set; }
         public bool IsDisposed { get; private set; }
         public double[] CameraUp { get; private set; } = [0, 1, 0];
+        public double[] CameraEye { get; private set; } = [0, 0, 10];
+        public double[] CameraTarget { get; private set; } = [0, 0, 0];
+        public double CameraHeight { get; private set; } = 10;
         public TextReader Output { get; }
         public TextWriter Input { get; }
         public TextReader Error => TextReader.Null;
@@ -148,9 +275,13 @@ public sealed class MitCadMcpBridgeTests
             object result = method switch
             {
                 "initialize" => new { protocolVersion = "2025-11-25" },
-                "tools/list" => new { tools = OmitNavigateTool
-                    ? new[] { new { name = "ui_command" } }
-                    : new[] { new { name = "ui_command" }, new { name = "ui_navigate" } } },
+                "tools/list" => new { tools = (OmitNavigateTool
+                    ? new[] { "ui_command" }
+                    : EnableAnimation
+                        ? new[] { "ui_command", "ui_navigate", "ui_camera", "ui_bounds",
+                            "model_render", "document_list" }
+                        : new[] { "ui_command", "ui_navigate" })
+                    .Select(name => new { name }).ToArray() },
                 "tools/call" => ToolResult(request),
                 _ => new { }
             };
@@ -163,11 +294,47 @@ public sealed class MitCadMcpBridgeTests
         private object ToolResult(JsonElement request)
         {
             var parameters = request.GetProperty("params");
-            if (parameters.GetProperty("name").GetString() != "ui_camera")
-                return new { isError = RejectCommands };
+            var name = parameters.GetProperty("name").GetString();
             var arguments = parameters.GetProperty("arguments");
+            if (name == "document_list") return new
+            {
+                isError = false,
+                structuredContent = new { documents = new[] { new { document = "test-doc", active = true } } }
+            };
+            if (name == "ui_bounds")
+            {
+                var selected = arguments.GetProperty("of").GetString() == "selection";
+                object? box = selected && SelectionBounds
+                    ? new { min = new[] { 1d, 2d, 3d }, max = new[] { 4d, 5d, 6d } }
+                    : selected ? null
+                    : new { min = new[] { -1d, -1d, -1d }, max = new[] { 1d, 1d, 1d } };
+                return new { isError = false, structuredContent = new
+                    { count = box is null ? 0 : 1, bounds = box } };
+            }
+            if (name == "model_render")
+            {
+                var view = arguments.GetProperty("view");
+                var front = view.ValueKind == JsonValueKind.String && view.GetString() == "front";
+                return new { isError = false, structuredContent = new { camera = new
+                {
+                    eye = front ? new[] { 0d, -10d, 0d } : CameraEye,
+                    target = CameraTarget,
+                    up = front ? new[] { 0d, 0d, 1d } : CameraUp,
+                    height = front ? 8d : CameraHeight,
+                    projection = "orthographic"
+                } } };
+            }
+            if (name != "ui_camera") return new { isError = RejectCommands };
+            if (arguments.TryGetProperty("motion", out _) && RejectStream)
+                return new { isError = true };
+            if (arguments.TryGetProperty("eye", out var newEye))
+                CameraEye = newEye.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+            if (arguments.TryGetProperty("target", out var newTarget))
+                CameraTarget = newTarget.EnumerateArray().Select(item => item.GetDouble()).ToArray();
             if (arguments.TryGetProperty("up", out var newUp))
                 CameraUp = newUp.EnumerateArray().Select(item => item.GetDouble()).ToArray();
+            if (arguments.TryGetProperty("height", out var newHeight))
+                CameraHeight = newHeight.GetDouble();
             return new
             {
                 isError = false,
@@ -176,10 +343,11 @@ public sealed class MitCadMcpBridgeTests
                     changed = newUp.ValueKind == JsonValueKind.Array,
                     camera = new
                     {
-                        eye = new[] { 0d, 0d, 10d },
-                        target = new[] { 0d, 0d, 0d },
-                        up = CameraUp
-                    }
+                        eye = CameraEye, target = CameraTarget, up = CameraUp,
+                        height = CameraHeight, projection = "orthographic",
+                        projection_mode = "orthographic"
+                    },
+                    viewport = new { aspect = 1.6 }
                 }
             };
         }

@@ -55,21 +55,35 @@ only its `up` vector, retaining eye and target.
   previous pose. Automated tests cover the 90° math, MCP handshake, command
   rejection, EOF reconnect, and profile migration without replacing edited
   actions, icons, or the user's MCP mode.
+- Physical main-page check: numbered key 1 tapped for Create Sketch and held
+  for Press Pull. Each started once, matched its large/small LCD icon, and
+  MitCad remained responsive with native device input off.
+- Physical main-page taps 2–5 started Extrude, Revolve, Fillet, and Hole once
+  each, matched their large LCD icons, and left MitCad responsive.
+- Physical main-page holds 2–5 started Draft, Loft, Chamfer, and Shell once
+  each, matched their smaller LCD icons, and left MitCad responsive.
+- Physical Sketch entry changed the LCD to **MitCad · Sketch** with five tap
+  and five hold icons. Numbered key 1 tapped for Line and held for 3-Point Arc;
+  both started once with matching icons and MitCad responsive.
+- Physical 90° base keys rolled clockwise and counterclockwise by one quarter
+  turn each, smoothly and with the box centered; MitCad remained responsive.
+- Physical FRONT/RIGHT taps and their BACK/LEFT holds, plus TOP's BOTTOM hold,
+  reached the named view once each with smooth fitted transitions and MitCad
+  responsive.
+- Physical FIT and Isometric each ran once with a smooth fitted transition and
+  MitCad responsive. Together with TOP and the two 90° keys, the dedicated
+  view-button set has passed on the disposable box.
 
 ## Physical completion gate
 
-1. On the current installed build, check the LCD main page and all five tap and
-   five hold actions, including correct labels, large/small icons, and one
-   action per press. Cancel each tool before the next.
-2. Enter and leave a sketch; check prompt LCD switching and the ten Sketch
-   actions. A tool's expected selection prompt counts as starting. The LCD
-   must stay on Sketch during Project, Offset, and Mirror panels.
-3. Check both 90° base keys for direction, one quarter-turn, preserved framing,
-   and responsiveness. Check the other base view keys and view holds.
-4. Check all six cap axes, rest, mode buttons, sensitivity keys, foreground
+1. Complete the Sketch check: verify keys 2–5 on tap/hold, prompt LCD switching
+   during Project, Offset, and Mirror panels, and the return to the main page
+   when the sketch closes. The ten command IDs and context signal have already
+   passed live MCP checks; physical key 1 on tap/hold has also passed.
+2. Check all six cap axes, rest, mode buttons, sensitivity keys, foreground
    switching away and back, device unplug/replug, bridge restart, and sustained
    use. No motion or button action may occur twice.
-5. Switch to Native mode only after turning MitCad's own device input on, and
+3. Switch to Native mode only after turning MitCad's own device input on, and
    verify the banner and effective ownership. Return to MCP Bridge with native
    input off for the default button page. Save and restart OpenSPMouse; verify
    the user's chosen mode and mappings persist.
@@ -78,3 +92,22 @@ Do not mark MitCad complete until these physical checks pass. Windows 10 device
 testing is a separate release gate because no Windows 10 computer is currently
 available. [MitCad MCP documentation](https://github.com/mitcad/Mitcad/blob/main/docs/mcp.md)
 describes `ui_navigate`, `ui_command`, `ui_state`, and `ui_camera`.
+
+## View animation finding
+
+The previous build's physical base views jumped when OpenSPMouse invoked MitCad's
+MCP `view.*` commands. MitCad's Smooth view transitions preference was already on.
+In MitCad 0.89.0, the [MCP handler](https://github.com/mitcad/Mitcad/blob/v0.89.0/app/MainWindowMcpUi.cpp)
+settles `view.*` animations before replying. The new bridge computes a target
+camera with read-only `model_render`, using selected bounds for Fit, then streams
+original interpolated `ui_camera` poses for standard views, Fit, and 90° roll.
+It ends the stream before cap motion takes over. Optional MCP tools and projection
+modes that cannot stream safely fall back to the established command. Fake MCP
+tests cover endpoints, Fit selection, older-tool fallback, and cap handoff.
+The current build's physical TOP key glided smoothly to a fitted view and left
+MitCad responsive. MitCad's session log recorded 14 poses drawn across 29
+frames for that transition. Read-only `model_render` queries returned centered,
+fitted target cameras in the expected directions for Front, Back, Left, Right,
+Top, Bottom, and Isometric. Both physical 90° roll keys then passed with smooth
+quarter-turns and preserved centering. FRONT/RIGHT taps, BACK/LEFT/BOTTOM holds,
+FIT, and Isometric all passed with smooth fitted transitions as well.
