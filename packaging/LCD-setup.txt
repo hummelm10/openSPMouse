@@ -34,6 +34,8 @@ offers removal only when the exact MI_00 child uses a third-party package
 whose INF names only MI_00 and no other installed device uses that INF. It
 asks you to type REMOVE MI_00 and requests administrator approval. It never
 deletes MI_01, vendor packages, Microsoft inbox drivers, or Zadig certificates.
+If you choose Yes to driver removal in the app uninstaller, the same exact
+checks run after your approval without a second typed confirmation.
 If the checks fail, use Device Manager > Update driver > Browse my computer >
 Let me pick on MI_00. Choose the prior driver if offered, or reinstall the
 legacy 3DxWare package saved before switching. Replug and verify MI_01 HID.

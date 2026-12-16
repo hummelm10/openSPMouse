@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Status', 'Guide', 'Verify', 'CheckTool', 'AuditRemoval', 'Remove', 'Rollback')]
-    [string]$Action = 'Status'
+    [string]$Action = 'Status',
+    [switch]$ConfirmedByUninstaller
 )
 
 $ErrorActionPreference = 'Stop'
@@ -150,9 +151,13 @@ function Remove-ExactLcdPackage($state) {
     Write-Host "Only $($state.Lcd.InstanceId) uses $inf ($($state.Lcd.Provider))."
     Write-Host 'Removing this package may leave MI_00 unbound until the old vendor installer is run or Windows selects another driver.'
     Write-Host 'MI_01 HID and unrelated driver packages will not be targeted. Zadig trust certificates are not removed because other devices may use them.'
-    if ((Read-Host "Type REMOVE MI_00 to remove $inf, or press Enter to cancel") -cne 'REMOVE MI_00') {
-        Write-Host 'No driver package was removed.'
-        return $false
+    if ($ConfirmedByUninstaller) {
+        Write-Host 'The uninstaller already confirmed driver removal. Proceeding after the exact-device audit.'
+    } else {
+        if ((Read-Host "Type REMOVE MI_00 to remove $inf, or press Enter to cancel") -cne 'REMOVE MI_00') {
+            Write-Host 'No driver package was removed.'
+            return $false
+        }
     }
     $pnputil = Join-Path $env:WINDIR 'System32\pnputil.exe'
     & $pnputil /delete-driver $inf /uninstall
@@ -171,6 +176,9 @@ function Remove-ExactLcdPackage($state) {
 }
 
 try {
+    if ($ConfirmedByUninstaller -and $Action -ne 'Remove') {
+        throw '-ConfirmedByUninstaller is valid only with -Action Remove.'
+    }
     if (-not (Get-Command Get-PnpDevice -ErrorAction SilentlyContinue) -or
         -not (Get-Command Get-PnpDeviceProperty -ErrorAction SilentlyContinue)) {
         throw 'Windows PnP device commands are unavailable.'
@@ -197,6 +205,7 @@ try {
     if ($Action -eq 'Remove' -and -not (Test-IsAdministrator)) {
         $quotedScript = $PSCommandPath.Replace("'", "''")
         $command = "& '$quotedScript' -Action Remove"
+        if ($ConfirmedByUninstaller) { $command += ' -ConfirmedByUninstaller' }
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
         $elevated = Start-Process -FilePath (Join-Path $env:WINDIR `
             'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs `
