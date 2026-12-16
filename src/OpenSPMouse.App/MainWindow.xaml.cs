@@ -622,11 +622,8 @@ public partial class MainWindow : Window
             OpenDisplay();
             if (_display?.IsConnected == true) RequestDisplayRefresh();
         }
-        if (_reconnectTicks % 12 == 0)
-        {
-            UpdateCompetingSoftwareWarning();
-            UpdateFusionAddInNotice();
-        }
+        if (_reconnectTicks % 12 == 0) UpdateCompetingSoftwareWarning();
+        if (_reconnectTicks % 3 == 0) UpdateFusionAddInNotice();
         UpdateForegroundProfile();
     }
 
@@ -808,35 +805,54 @@ public partial class MainWindow : Window
 
     private void UpdateFusionAddInNotice()
     {
-        var selectedFusion = IsFusionExecutable(_editingProfile?.Executable);
-        var activeFusion = IsFusionExecutable(_activeExecutable);
-        if ((!selectedFusion && !activeFusion) || _integrations.FusionConnected)
+        var fusionProfileRelevant = IsFusionExecutable(_editingProfile?.Executable) ||
+            IsFusionExecutable(_activeExecutable);
+        var addInConnected = _integrations.FusionConnected;
+        var inspectFiles = fusionProfileRelevant && !addInConnected;
+        var presence = inspectFiles ? FusionAddInLocator.Inspect().Presence :
+            FusionAddInPresence.NotFoundInDefaultLocations;
+        var fusionRunning = inspectFiles && presence == FusionAddInPresence.CompleteInDefaultLocation &&
+            IsFusionRunning();
+        var state = FusionAddInNoticePolicy.Evaluate(fusionProfileRelevant, presence,
+            fusionRunning, addInConnected);
+        if (state == FusionAddInNoticeState.None)
         {
             FusionAddInNotice.Visibility = Visibility.Collapsed;
             return;
         }
 
-        var presence = FusionAddInLocator.Inspect().Presence;
-        var filesPresent = presence == FusionAddInPresence.CompleteInDefaultLocation;
-        FusionAddInNotice.Background = filesPresent ? FusionPendingBackground : FusionErrorBackground;
-        FusionAddInNotice.BorderBrush = filesPresent ? FusionPendingBorder : FusionErrorBorder;
-        FusionAddInNoticeTitle.Foreground = filesPresent ? FusionPendingTitle : FusionErrorTitle;
-        FusionAddInNoticeText.Foreground = filesPresent ? FusionPendingTitle : FusionErrorText;
-        FusionAddInNoticeTitle.Text = presence switch
+        var disconnected = state == FusionAddInNoticeState.Disconnected;
+        FusionAddInNotice.Background = disconnected ? FusionPendingBackground : FusionErrorBackground;
+        FusionAddInNotice.BorderBrush = disconnected ? FusionPendingBorder : FusionErrorBorder;
+        FusionAddInNoticeTitle.Foreground = disconnected ? FusionPendingTitle : FusionErrorTitle;
+        FusionAddInNoticeText.Foreground = disconnected ? FusionPendingTitle : FusionErrorText;
+        FusionAddInNoticeTitle.Text = state switch
         {
-            FusionAddInPresence.CompleteInDefaultLocation => "Fusion add-in not connected",
-            FusionAddInPresence.IncompleteInDefaultLocation => "Fusion add-in installation incomplete",
+            FusionAddInNoticeState.Disconnected => "Fusion add-in not connected",
+            FusionAddInNoticeState.Incomplete => "Fusion add-in installation incomplete",
             _ => "Fusion add-in missing"
         };
-        FusionAddInNoticeText.Text = presence switch
+        FusionAddInNoticeText.Text = state switch
         {
-            FusionAddInPresence.CompleteInDefaultLocation =>
-                "Six-axis navigation and Fusion tool commands are unavailable until the add-in connects. Open Fusion and enable OpenSPMouseFusion in Utilities → Scripts and Add-Ins.",
-            FusionAddInPresence.IncompleteInDefaultLocation =>
+            FusionAddInNoticeState.Disconnected =>
+                "Fusion is running, but the add-in has not connected. Six-axis navigation and Fusion tool commands are unavailable. Enable OpenSPMouseFusion in Utilities → Scripts and Add-Ins.",
+            FusionAddInNoticeState.Incomplete =>
                 "Six-axis navigation and Fusion tool commands will not work. Reinstall the separate OpenSPMouse Fusion Add-In. This profile remains editable.",
             _ => "Six-axis navigation and Fusion tool commands will not work. Install the separate OpenSPMouse Fusion Add-In, or connect a copy loaded from a custom location. This profile remains editable."
         };
         FusionAddInNotice.Visibility = Visibility.Visible;
+    }
+
+    private static bool IsFusionRunning()
+    {
+        Process[] matches;
+        try { matches = Process.GetProcessesByName("Fusion360"); }
+        catch (Win32Exception) { return false; }
+        try { return matches.Length > 0; }
+        finally
+        {
+            foreach (var process in matches) process.Dispose();
+        }
     }
 
     private static bool IsFusionExecutable(string? executable) =>
