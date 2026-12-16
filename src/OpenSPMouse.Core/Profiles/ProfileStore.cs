@@ -29,6 +29,7 @@ public sealed class ProfileStore
         // tool pages. Schema 7 adds stock numbered-key holds. Schema 8 corrects
         // one Direct Mesh hold. Schema 9 adds the separate 3D PCB page.
         // Schema 10 adds independent LCD applet preferences with defaults.
+        // Schema 11 adds MitCad's editable tap/hold tool page.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
@@ -49,6 +50,7 @@ public sealed class ProfileStore
             if (previousSchema < 7) document.MigrateStockNumberedHoldsFromSchemaSix();
             if (previousSchema == 7) document.MigrateDirectMeshStockHoldFromSchemaSeven();
             if (previousSchema < 9) document.EnsureFusion3DPcbContext();
+            if (previousSchema < 11) document.EnsureMitCadStarterProfileAndButtons();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }

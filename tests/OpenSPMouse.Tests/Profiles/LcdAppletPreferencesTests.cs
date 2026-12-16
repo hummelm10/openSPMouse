@@ -54,7 +54,7 @@ public sealed class LcdAppletPreferencesTests
             const string original = """{"SchemaVersion":9,"LcdBrightnessPercent":87,"Profiles":[{"Name":"Global","IsGlobal":true}]}""";
             File.WriteAllText(file, original);
             var loaded = new ProfileStore(file).Load();
-            Assert.Equal(10, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(87, loaded.LcdBrightnessPercent);
             Assert.Equal(LcdAppletPage.PictureViewer, loaded.LcdApplets.IdleApplet);

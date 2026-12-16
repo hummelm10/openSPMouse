@@ -37,11 +37,8 @@ public sealed class ProfileTests
             var document = new ProfileDocument();
             document.LcdBrightnessPercent = 35;
             var fusion = document.ForExecutable("Fusion360.exe");
-            document.Profiles.Add(new ProfileDefinition
-            {
-                Name = "MitCad", Executable = "MitCad.exe",
-                MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge
-            });
+            document.ForExecutable("MitCad.exe").MitCadNavigationMode =
+                MitCadNavigationMode.OpenSPMouseBridge;
             fusion.GetOrCreateButton(13).ShortAction =
                 new ButtonAction { Kind = ButtonActionKind.AppCommand, Value = "Extrude" };
             store.Save(document);
@@ -100,14 +97,14 @@ public sealed class ProfileTests
     }
 
     [Fact]
-    public void NewDocumentHasFusionDesignAndSketchDefaults()
+    public void NewDocumentHasFusionAndMitCadStarters()
     {
         var document = new ProfileDocument();
-        Assert.Equal(2, document.Profiles.Count);
+        Assert.Equal(3, document.Profiles.Count);
         var fusion = document.ForExecutable("Fusion360.exe");
         Assert.Equal("Autodesk Fusion", fusion.Name);
         Assert.True(document.ForExecutable("solidcraft.exe").IsGlobal);
-        Assert.True(document.ForExecutable("mitcad.exe").IsGlobal);
+        Assert.Equal("MitCad", document.ForExecutable("mitcad.exe").Name);
         Assert.Equal("tool:create-sketch", document.ResolveButton(fusion, 13)?.ShortAction.Value);
         Assert.Equal("tool:extrude", document.ResolveButton(fusion, 14)?.ShortAction.Value);
         Assert.Equal("tool:sweep", document.ResolveButton(fusion, 14)?.LongAction.Value);
@@ -229,7 +226,7 @@ public sealed class ProfileTests
             Assert.Equal("Ctrl+M", loaded.ResolveButton(fusion, 14, "fusion.sketch")?.ShortAction.Value);
             Assert.Equal("L", loaded.ResolveButton(fusion, 13, "fusion.sketch")?.ShortAction.Value);
             Assert.Equal("P", loaded.ResolveButton(fusion, 17, "fusion.sketch")?.ShortAction.Value);
-            Assert.Equal(2, loaded.Profiles.Count);
+            Assert.Equal(3, loaded.Profiles.Count);
         }
         finally { File.Delete(path); }
     }
@@ -272,20 +269,19 @@ public sealed class ProfileTests
     }
 
     [Fact]
-    public void NativeMitCadDelegatesInheritedButtonsButRunsExplicitAppOverrides()
+    public void NativeMitCadDelegatesAllButtonsEvenWhenStarterMappingsExist()
     {
         var global = ProfileDefinition.CreateGlobal();
-        Assert.True(MainWindow.DelegateButtonToNativeMitCad(global, @"C:\Apps\MitCad.exe", 2));
-        Assert.False(MainWindow.DelegateButtonToNativeMitCad(global, @"C:\Apps\Fusion360.exe", 2));
+        Assert.True(MainWindow.DelegateButtonToNativeMitCad(global, @"C:\Apps\MitCad.exe"));
+        Assert.False(MainWindow.DelegateButtonToNativeMitCad(global, @"C:\Apps\Fusion360.exe"));
 
         var mitCad = new ProfileDefinition { Name = "MitCad", Executable = "MitCad.exe" };
-        Assert.True(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 2));
+        Assert.True(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe"));
         mitCad.GetOrCreateButton(2).ShortAction = new ButtonAction
             { Kind = ButtonActionKind.AppCommand, Value = "fit" };
-        Assert.False(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 2));
-        Assert.True(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 3));
+        Assert.True(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe"));
         mitCad.MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge;
-        Assert.False(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe", 3));
+        Assert.False(MainWindow.DelegateButtonToNativeMitCad(mitCad, "MitCad.exe"));
     }
 
     [Fact]
@@ -304,7 +300,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 11)]
+    [InlineData(50, 12)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");

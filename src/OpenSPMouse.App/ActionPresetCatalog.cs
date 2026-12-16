@@ -123,9 +123,10 @@ internal static class ActionPresetCatalog
 
         var executable = Path.GetFileNameWithoutExtension(profile.Executable ?? string.Empty);
         var isFusion = executable.Contains("fusion", StringComparison.OrdinalIgnoreCase);
+        var isMitCad = executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase);
         var supportsViews = profile.IsGlobal || isFusion ||
             executable.Contains("solidcraft", StringComparison.OrdinalIgnoreCase) ||
-            executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase);
+            isMitCad;
         if (supportsViews)
         {
             presets.AddRange(
@@ -139,7 +140,7 @@ internal static class ActionPresetCatalog
                 new("View · Left", ButtonActionKind.AppCommand, "left", "Left", "builtin:fusion-design-left"),
                 new("View · Right", ButtonActionKind.AppCommand, "right", "Right", "builtin:fusion-design-right")
             ]);
-            if (isFusion || executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase))
+            if (isFusion || isMitCad)
                 presets.Add(new("View · Home", ButtonActionKind.AppCommand, "home"));
             presets.Add(new("View · Rotate 90° clockwise", ButtonActionKind.AppCommand,
                 "view:roll90", "Rotate 90° clockwise", "builtin:fusion-design-roll90"));
@@ -171,7 +172,34 @@ internal static class ActionPresetCatalog
             if (starter is not null) AddFusionToolPresets(presets, starter, contextId);
         }
 
+        if (isMitCad)
+        {
+            var starter = new ProfileDocument().Profiles.First(candidate => !candidate.IsGlobal &&
+                string.Equals(Path.GetFileName(candidate.Executable), "mitcad.exe",
+                    StringComparison.OrdinalIgnoreCase));
+            var bindings = starter.Contexts.OrderBy(context =>
+                string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .SelectMany(context => context.Buttons)
+                .Concat(starter.Buttons);
+            foreach (var binding in bindings.Where(button => button.Key is >= 13 and <= 17))
+            {
+                AddMitCadCommand(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath);
+                AddMitCadCommand(binding.LongAction, binding.LongLabel, binding.LongIconPath);
+            }
+        }
+
         return presets;
+
+        void AddMitCadCommand(ButtonAction action, string label, string? icon)
+        {
+            if (action.Kind != ButtonActionKind.AppCommand ||
+                string.IsNullOrWhiteSpace(action.Value) ||
+                presets.Any(existing => existing.Kind == action.Kind &&
+                    string.Equals(existing.Value, action.Value,
+                        StringComparison.OrdinalIgnoreCase))) return;
+            presets.Add(new Preset("MitCad tool · " + label, action.Kind,
+                action.Value, label, icon));
+        }
     }
 
     /// <summary>Adds any supported starter tool commands, prioritizing the edited context.</summary>

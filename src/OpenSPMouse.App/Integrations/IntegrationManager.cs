@@ -25,7 +25,13 @@ public sealed class IntegrationManager : IAsyncDisposable
 
     public string ActiveContext
     {
-        get { lock (_gate) return _target == IntegrationTarget.Fusion ? _fusion.Context : string.Empty; }
+        get { lock (_gate) return _target switch
+        {
+            IntegrationTarget.Fusion => _fusion.Context,
+            IntegrationTarget.MitCad when _mitCadNavigationMode == MitCadNavigationMode.OpenSPMouseBridge
+                => _mitCad.Context,
+            _ => string.Empty
+        }; }
     }
 
     public string Status
@@ -40,7 +46,7 @@ public sealed class IntegrationManager : IAsyncDisposable
                         ? "SolidCraft bridge connected"
                         : "SolidCraft: enable Navigate with a device app on port 8765"),
                     IntegrationTarget.MitCad => _mitCadNavigationMode == MitCadNavigationMode.NativeDevice
-                        ? "MitCad: native motion/buttons (enable its device input); OpenSPMouse LCD/custom overrides"
+                        ? "MitCad: native motion/buttons (enable its device input); OpenSPMouse mappings inactive"
                         : _mitCad.Status,
                     IntegrationTarget.Fusion => _fusionStartError ?? (_fusion.IsConnected
                         ? $"Fusion add-in connected ({FusionContextName(_fusion.Context)})"
@@ -85,6 +91,7 @@ public sealed class IntegrationManager : IAsyncDisposable
         _fusion.ConnectionChanged += NotifyStatus;
         _fusion.ContextChanged += OnFusionContextChanged;
         _mitCad.ConnectionChanged += NotifyStatus;
+        _mitCad.ContextChanged += OnMitCadContextChanged;
         NotifyStatus();
     }
 
@@ -105,7 +112,8 @@ public sealed class IntegrationManager : IAsyncDisposable
             _fusion.UpdateMotion(MotionFrame.Zero);
             _mitCad.UpdateMotion(MotionFrame.Zero);
             _target = next;
-            _mitCad.SetActive(next == IntegrationTarget.MitCad);
+            _mitCad.SetActive(next == IntegrationTarget.MitCad &&
+                _mitCadNavigationMode == MitCadNavigationMode.OpenSPMouseBridge);
         }
         NotifyStatus();
         ActiveContextChanged?.Invoke(ActiveContext);
@@ -120,8 +128,11 @@ public sealed class IntegrationManager : IAsyncDisposable
             _mitCadNavigationMode = mode;
             // End a previous MCP stream before MitCad resumes direct device input.
             _mitCad.UpdateMotion(MotionFrame.Zero);
+            _mitCad.SetActive(_target == IntegrationTarget.MitCad &&
+                mode == MitCadNavigationMode.OpenSPMouseBridge);
         }
         NotifyStatus();
+        ActiveContextChanged?.Invoke(ActiveContext);
     }
 
     internal static MotionFrame MitCadMotion(MitCadNavigationMode mode, MotionFrame frame) =>
@@ -156,8 +167,10 @@ public sealed class IntegrationManager : IAsyncDisposable
         return _target switch
         {
             IntegrationTarget.SolidCraft => SentOrUnavailable(_solidCraft.SendView(command)),
-            IntegrationTarget.MitCad => SentOrUnavailable(
-                await _mitCad.ExecuteCommandAsync(command, cancellationToken).ConfigureAwait(false)),
+            IntegrationTarget.MitCad => _mitCadNavigationMode == MitCadNavigationMode.OpenSPMouseBridge
+                ? SentOrUnavailable(await _mitCad.ExecuteCommandAsync(command, cancellationToken)
+                    .ConfigureAwait(false))
+                : AppCommandOutcome.Unavailable,
             IntegrationTarget.Fusion => await _fusion.SendCommandAsync(command, cancellationToken).ConfigureAwait(false),
             _ => AppCommandOutcome.Unavailable
         };
@@ -174,12 +187,19 @@ public sealed class IntegrationManager : IAsyncDisposable
         ActiveContextChanged?.Invoke(ActiveContext);
     }
 
+    private void OnMitCadContextChanged(string _)
+    {
+        NotifyStatus();
+        ActiveContextChanged?.Invoke(ActiveContext);
+    }
+
     public async ValueTask DisposeAsync()
     {
         _solidCraft.ConnectionChanged -= NotifyStatus;
         _fusion.ConnectionChanged -= NotifyStatus;
         _fusion.ContextChanged -= OnFusionContextChanged;
         _mitCad.ConnectionChanged -= NotifyStatus;
+        _mitCad.ContextChanged -= OnMitCadContextChanged;
         await _solidCraft.DisposeAsync().ConfigureAwait(false);
         await _fusion.DisposeAsync().ConfigureAwait(false);
         await _mitCad.DisposeAsync().ConfigureAwait(false);

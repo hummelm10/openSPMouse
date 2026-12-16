@@ -25,6 +25,10 @@
                     <TextBlock Text="Last LCD key:" FontWeight="Bold"/>
                     <TextBlock x:Name="LastLcdKeyStatus" Text="None yet" Margin="4,0,0,0"/>
                 </StackPanel>
+                <Border x:Name="MitCadRuntimeNotice" Visibility="Collapsed" Background="#FFF3D6"
+                        BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
+                    <TextBlock x:Name="MitCadRuntimeNoticeText" Foreground="#6E4800" TextWrapping="Wrap"/>
+                </Border>
                 <Border x:Name="CompetingSoftwareWarning" Visibility="Collapsed" Background="#FFF3D6"
                         BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
                     <TextBlock x:Name="CompetingSoftwareWarningText" Foreground="#6E4800" TextWrapping="Wrap"/>
@@ -85,7 +89,7 @@
                                                  Content="Use MitCad's own 3D mouse input" Checked="MitCadModeChanged" Margin="0,3"/>
                                     <RadioButton x:Name="MitCadBridgeRadio" GroupName="MitCadNavigation"
                                                  Content="Use the OpenSPMouse MCP bridge" Checked="MitCadModeChanged" Margin="0,3"/>
-                                    <TextBlock Text="This choice applies to the selected profile. A MitCad profile takes precedence over Global. Native mode uses MitCad's own button assignments, which may differ from the SpacePilot Pro's FIT/TOP labels. Choose MCP bridge for OpenSPMouse profile mappings and turn off MitCad's own 3D mouse input first. Turn it back on when returning to Native. Explicit OpenSPMouse button overrides in Native mode may duplicate MitCad button jobs."
+                                    <TextBlock x:Name="MitCadModeHelp"
                                                Foreground="#526B84" TextWrapping="Wrap" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>

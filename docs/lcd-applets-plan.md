@@ -70,6 +70,7 @@ showed Clock and a rotating test-picture folder; the two-second idle test
 switched from Function Page to Clock. On the physical LCD, Menu showed all three
 choices, Up/Down moved the selection, Settings and Left/Right changed brightness,
 and the user's Picture Viewer slides changed with transitions while bezel
-controls remained responsive. Physical clock minute update, selected-applet
-reconnect, and foreground-context checks remain before this applet phase is
+controls remained responsive. The physical Clock showed the current local time
+and date, updated at the minute, and remained readable. Selected-applet
+reconnect and foreground-context checks remain before this applet phase is
 complete. Finish those before MitCad and SolidCraft.

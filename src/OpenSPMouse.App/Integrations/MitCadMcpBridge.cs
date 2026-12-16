@@ -10,22 +10,46 @@ namespace OpenSPMouse.App.Integrations;
 /// <summary>Persistent MCP stdio client for MitCad's documented live ui_navigate tool.</summary>
 internal sealed class MitCadMcpBridge : IAsyncDisposable
 {
+    private readonly Func<IMitCadMcpTransport> _createTransport;
+    private readonly TimeSpan _reconnectDelay;
+    private readonly TimeSpan _requestTimeout;
     private readonly CancellationTokenSource _stop = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
+    private readonly SemaphoreSlim _commandGate = new(1, 1);
     private readonly object _motionGate = new();
     private MotionFrame _motion = MotionFrame.Zero;
     private MotionFrame _lastSent = MotionFrame.Zero;
     private Task? _loop;
+    private Task? _contextLoop;
     private Task? _readLoop;
-    private Process? _process;
+    private IMitCadMcpTransport? _transport;
     private long _nextId;
     private volatile bool _active;
     private volatile bool _connected;
+    private volatile bool _supportsState;
+    private string _context = string.Empty;
     private string _status = "MitCad MCP: waiting for the application; turn off MitCad's physical 3D mouse input";
 
     public event Action? ConnectionChanged;
+    public event Action<string>? ContextChanged;
     public string Status => Volatile.Read(ref _status);
+    public string Context => Volatile.Read(ref _context);
+
+    public MitCadMcpBridge() : this(StartProcessTransport,
+        TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(3)) { }
+
+    internal MitCadMcpBridge(Func<IMitCadMcpTransport> createTransport,
+        TimeSpan reconnectDelay, TimeSpan requestTimeout)
+    {
+        _createTransport = createTransport ?? throw new ArgumentNullException(nameof(createTransport));
+        if (reconnectDelay <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(reconnectDelay));
+        if (requestTimeout <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(requestTimeout));
+        _reconnectDelay = reconnectDelay;
+        _requestTimeout = requestTimeout;
+    }
 
     public void SetActive(bool active)
     {
@@ -36,6 +60,7 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
             return;
         }
         _loop ??= Task.Run(() => MotionLoopAsync(_stop.Token));
+        _contextLoop ??= Task.Run(() => ContextLoopAsync(_stop.Token));
     }
 
     public void UpdateMotion(MotionFrame frame)
@@ -47,20 +72,55 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
     {
         if (!_connected || string.IsNullOrWhiteSpace(command)) return false;
         var id = command.Trim();
-        if (id.StartsWith("view:", StringComparison.OrdinalIgnoreCase)) id = "view." + id[5..];
-        if (id is "front" or "back" or "left" or "right" or "top" or "bottom" or "iso" or "fit" or "home")
-            id = "view." + id;
         try
         {
-            var result = await CallToolAsync("ui_command", new { id }, cancellationToken)
-                .ConfigureAwait(false);
-            return !result.TryGetProperty("isError", out var error) || !error.GetBoolean();
+            await _commandGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (id is "view:roll90" or "view.roll90" or "roll90")
+                    return await RollCameraAsync(clockwise: true, cancellationToken)
+                        .ConfigureAwait(false);
+                if (id is "view:roll90-ccw" or "view.roll90-ccw" or "roll90-ccw")
+                    return await RollCameraAsync(clockwise: false, cancellationToken)
+                        .ConfigureAwait(false);
+                if (id.StartsWith("view:", StringComparison.OrdinalIgnoreCase))
+                    id = "view." + id[5..];
+                if (id is "front" or "back" or "left" or "right" or "top" or
+                    "bottom" or "iso" or "fit" or "home")
+                    id = "view." + id;
+                await CallToolAsync("ui_command", new { id }, cancellationToken)
+                    .ConfigureAwait(false);
+                return true;
+            }
+            finally { _commandGate.Release(); }
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException or TimeoutException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or
+            OperationCanceledException or TimeoutException or JsonException or KeyNotFoundException)
         {
             SetStatus("MitCad command failed: " + ex.Message);
             return false;
         }
+    }
+
+    private async Task<bool> RollCameraAsync(bool clockwise, CancellationToken token)
+    {
+        var result = await CallToolAsync("ui_camera", new { }, token).ConfigureAwait(false);
+        var camera = result.GetProperty("structuredContent").GetProperty("camera");
+        var eye = ReadVector(camera, "eye");
+        var target = ReadVector(camera, "target");
+        var up = ReadVector(camera, "up");
+        var nextUp = MitCadCameraRoll.RotateUp(eye, target, up, clockwise);
+        await CallToolAsync("ui_camera", new { eye, target, up = nextUp }, token)
+            .ConfigureAwait(false);
+        return true;
+    }
+
+    private static double[] ReadVector(JsonElement camera, string name)
+    {
+        var array = camera.GetProperty(name);
+        if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() != 3)
+            throw new InvalidOperationException("MitCad returned an invalid camera " + name);
+        return array.EnumerateArray().Select(value => value.GetDouble()).ToArray();
     }
 
     private async Task MotionLoopAsync(CancellationToken token)
@@ -75,12 +135,16 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
             }
             if (!_connected)
             {
+                // EOF leaves the old transport allocated until it is explicitly
+                // closed. Never replace it with a new CLI before doing that.
+                if (_transport is not null) await DisconnectAsync().ConfigureAwait(false);
                 try { await ConnectAsync(token).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or JsonException)
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or
+                    TimeoutException or JsonException or Win32Exception)
                 {
                     SetStatus("MitCad bridge unavailable: " + ex.Message);
                     await DisconnectAsync().ConfigureAwait(false);
-                    await Task.Delay(2000, token).ConfigureAwait(false);
+                    await Task.Delay(_reconnectDelay, token).ConfigureAwait(false);
                     continue;
                 }
             }
@@ -106,25 +170,55 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
         }
     }
 
+    private async Task ContextLoopAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            if (_active && _connected && _supportsState)
+            {
+                try
+                {
+                    var transport = _transport;
+                    var result = await CallToolAsync("ui_state", new { }, token)
+                        .ConfigureAwait(false);
+                    // A focus change or reconnect may finish while ui_state is
+                    // pending. Never restore a context from the old session.
+                    if (_active && _connected && ReferenceEquals(_transport, transport))
+                        SetContext(ContextFromState(result));
+                    else SetContext(string.Empty);
+                }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or
+                    TimeoutException or JsonException or KeyNotFoundException)
+                {
+                    SetContext(string.Empty);
+                }
+            }
+            else SetContext(string.Empty);
+            await Task.Delay(350, token).ConfigureAwait(false);
+        }
+    }
+
+    internal static string ContextFromState(JsonElement result)
+    {
+        if (!result.TryGetProperty("structuredContent", out var state) ||
+            !state.TryGetProperty("sketch", out var sketch) ||
+            sketch.ValueKind != JsonValueKind.Object) return string.Empty;
+        return "mitcad.sketch";
+    }
+
+    private void SetContext(string context)
+    {
+        if (string.Equals(Volatile.Read(ref _context), context, StringComparison.Ordinal)) return;
+        Volatile.Write(ref _context, context);
+        ContextChanged?.Invoke(context);
+    }
+
     private async Task ConnectAsync(CancellationToken token)
     {
-        var cli = FindCli();
-        if (cli is null) throw new InvalidOperationException("mitcad-cli.exe was not found");
-        var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(cli, "mcp --connect")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            }
-        };
-        if (!process.Start()) throw new IOException("MitCad CLI could not start");
-        _process = process;
-        _readLoop = ReadOutputAsync(process, _stop.Token);
-        _ = DrainErrorsAsync(process, _stop.Token);
+        var transport = _createTransport();
+        _transport = transport;
+        _readLoop = ReadOutputAsync(transport, _stop.Token);
+        _ = DrainErrorsAsync(transport, _stop.Token);
 
         var initialization = await RequestAsync("initialize", new
         {
@@ -142,8 +236,36 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
         var names = list.EnumerateArray().Select(item => item.GetProperty("name").GetString()).ToHashSet();
         if (!names.Contains("ui_navigate") || !names.Contains("ui_command"))
             throw new InvalidOperationException("MitCad lacks ui_navigate or ui_command; update MitCad");
+        _supportsState = names.Contains("ui_state");
         _connected = true;
         SetStatus("MitCad MCP navigation connected; turn off MitCad's physical 3D mouse input");
+    }
+
+    private static IMitCadMcpTransport StartProcessTransport()
+    {
+        var cli = FindCli();
+        if (cli is null) throw new InvalidOperationException("mitcad-cli.exe was not found");
+        var process = new Process
+        {
+            StartInfo = new ProcessStartInfo(cli, "mcp --connect")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        try
+        {
+            if (!process.Start()) throw new IOException("MitCad CLI could not start");
+        }
+        catch
+        {
+            process.Dispose();
+            throw;
+        }
+        return new MitCadProcessTransport(process);
     }
 
     private static string? FindCli()
@@ -191,17 +313,17 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
 
     private async Task<JsonElement> RequestAsync(string method, object parameters, CancellationToken token)
     {
-        var process = _process ?? throw new IOException("MitCad CLI is not running");
+        var transport = _transport ?? throw new IOException("MitCad CLI is not running");
         var id = Interlocked.Increment(ref _nextId);
         var completion = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_pending.TryAdd(id, completion)) throw new InvalidOperationException("Duplicate MCP request id");
         try
         {
-            await SendLineAsync(process, JsonSerializer.Serialize(new
+            await SendLineAsync(transport, JsonSerializer.Serialize(new
             {
                 jsonrpc = "2.0", id, method, @params = parameters
             }), token).ConfigureAwait(false);
-            var response = await completion.Task.WaitAsync(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
+            var response = await completion.Task.WaitAsync(_requestTimeout, token).ConfigureAwait(false);
             if (response.TryGetProperty("error", out var error))
                 throw new InvalidOperationException("MitCad MCP error: " + error.ToString());
             return response.GetProperty("result");
@@ -211,26 +333,26 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
 
     private Task SendNotificationAsync(string method, CancellationToken token)
     {
-        var process = _process ?? throw new IOException("MitCad CLI is not running");
-        return SendLineAsync(process, JsonSerializer.Serialize(new { jsonrpc = "2.0", method }), token);
+        var transport = _transport ?? throw new IOException("MitCad CLI is not running");
+        return SendLineAsync(transport, JsonSerializer.Serialize(new { jsonrpc = "2.0", method }), token);
     }
 
-    private async Task SendLineAsync(Process process, string line, CancellationToken token)
+    private async Task SendLineAsync(IMitCadMcpTransport transport, string line, CancellationToken token)
     {
         await _writeGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            await process.StandardInput.WriteLineAsync(line.AsMemory(), token).ConfigureAwait(false);
-            await process.StandardInput.FlushAsync(token).ConfigureAwait(false);
+            await transport.Input.WriteLineAsync(line.AsMemory(), token).ConfigureAwait(false);
+            await transport.Input.FlushAsync(token).ConfigureAwait(false);
         }
         finally { _writeGate.Release(); }
     }
 
-    private async Task ReadOutputAsync(Process process, CancellationToken token)
+    private async Task ReadOutputAsync(IMitCadMcpTransport transport, CancellationToken token)
     {
         try
         {
-            while (await process.StandardOutput.ReadLineAsync(token).ConfigureAwait(false) is { } line)
+            while (await transport.Output.ReadLineAsync(token).ConfigureAwait(false) is { } line)
             {
                 try
                 {
@@ -244,6 +366,7 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
         }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
+        catch (IOException) { }
         finally
         {
             foreach (var pending in _pending.Values)
@@ -253,29 +376,30 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
         }
     }
 
-    private static async Task DrainErrorsAsync(Process process, CancellationToken token)
+    private static async Task DrainErrorsAsync(IMitCadMcpTransport transport, CancellationToken token)
     {
-        try { while (await process.StandardError.ReadLineAsync(token).ConfigureAwait(false) is not null) { } }
+        try { while (await transport.Error.ReadLineAsync(token).ConfigureAwait(false) is not null) { } }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
+        catch (IOException) { }
     }
 
     private async Task DisconnectAsync()
     {
         _connected = false;
+        _supportsState = false;
+        SetContext(string.Empty);
         _lastSent = MotionFrame.Zero;
-        var process = _process;
-        _process = null;
-        if (process is not null)
+        var transport = _transport;
+        _transport = null;
+        if (transport is not null)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { }
+            await transport.DisposeAsync().ConfigureAwait(false);
             if (_readLoop is not null)
             {
                 try { await _readLoop.ConfigureAwait(false); }
                 catch (OperationCanceledException) { }
             }
-            process.Dispose();
         }
         ConnectionChanged?.Invoke();
     }
@@ -294,8 +418,44 @@ internal sealed class MitCadMcpBridge : IAsyncDisposable
             try { await _loop.ConfigureAwait(false); }
             catch (OperationCanceledException) { }
         }
+        if (_contextLoop is not null)
+        {
+            try { await _contextLoop.ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+        }
         await DisconnectAsync().ConfigureAwait(false);
+        _commandGate.Dispose();
         _writeGate.Dispose();
         _stop.Dispose();
+    }
+}
+
+internal interface IMitCadMcpTransport : IAsyncDisposable
+{
+    TextReader Output { get; }
+    TextWriter Input { get; }
+    TextReader Error { get; }
+}
+
+internal sealed class MitCadProcessTransport(Process process) : IMitCadMcpTransport
+{
+    public TextReader Output => process.StandardOutput;
+    public TextWriter Input => process.StandardInput;
+    public TextReader Error => process.StandardError;
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                // Kill requests termination asynchronously. Wait before starting
+                // a replacement CLI so two clients never own one MitCad session.
+                await process.WaitForExitAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+        finally { process.Dispose(); }
     }
 }

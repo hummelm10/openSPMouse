@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 10;
+    public const int CurrentSchemaVersion = 11;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
@@ -35,6 +35,7 @@ public sealed class ProfileDocument
         var global = ProfileDefinition.CreateGlobalWithoutGenericFunctions();
         var profiles = new List<ProfileDefinition> { global };
         AddMissingStarterProfiles(profiles, global, allowStockGenericFunctions: false);
+        AddMitCadStarterProfileAndButtons(profiles, global);
         global.Buttons.AddRange(ProfileDefinition.GenericFunctionButtons());
         global.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
         return profiles;
@@ -48,6 +49,67 @@ public sealed class ProfileDocument
         HasUnsavedProfileMigration = true;
         return true;
     }
+
+    /// <summary>
+    /// Add a MitCad starter or fill only missing numbered keys and the new
+    /// Sketch context in a saved profile. Existing actions, icons, contexts,
+    /// axis controls and the Native/MCP choice stay untouched.
+    /// </summary>
+    public bool EnsureMitCadStarterProfileAndButtons()
+    {
+        if (!AddMitCadStarterProfileAndButtons(Profiles, GlobalProfile)) return false;
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
+
+    private static bool AddMitCadStarterProfileAndButtons(
+        List<ProfileDefinition> profiles, ProfileDefinition global)
+    {
+        var matches = profiles.Where(profile => !profile.IsGlobal &&
+            string.Equals(Path.GetFileName(profile.Executable), "mitcad.exe",
+                StringComparison.OrdinalIgnoreCase)).ToList();
+        if (matches.Count == 0)
+        {
+            profiles.Add(new ProfileDefinition
+            {
+                Name = "MitCad",
+                Executable = "mitcad.exe",
+                Axes = CopyAxes(global.Axes),
+                MitCadNavigationMode = MitCadNavigationMode.OpenSPMouseBridge,
+                Buttons = MitCadDefaults.Buttons().ToList(),
+                Contexts = [CreateMitCadSketchContext()]
+            });
+            return true;
+        }
+
+        var changed = false;
+        foreach (var profile in matches)
+        {
+            var profileChanged = false;
+            foreach (var stock in MitCadDefaults.Buttons())
+            {
+                if (profile.Buttons.Any(binding => binding.Key == stock.Key)) continue;
+                profile.Buttons.Add(stock);
+                profileChanged = true;
+                changed = true;
+            }
+            if (profileChanged) profile.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
+            if (profile.Contexts.All(context => !string.Equals(context.Id,
+                    "mitcad.sketch", StringComparison.OrdinalIgnoreCase)))
+            {
+                profile.Contexts.Add(CreateMitCadSketchContext());
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private static ProfileContextDefinition CreateMitCadSketchContext() => new()
+    {
+        Id = "mitcad.sketch",
+        Name = "Sketch",
+        Buttons = MitCadDefaults.SketchButtons().ToList()
+    };
 
     private static bool AddMissingStarterProfiles(List<ProfileDefinition> profiles, ProfileDefinition global,
         bool allowStockGenericFunctions)
