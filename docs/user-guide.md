@@ -1,8 +1,8 @@
 # OpenSPMouse user guide
 
-OpenSPMouse provides six-axis input, programmable buttons, and a 320×240 LCD page for the SpacePilot Pro on Windows 10 or 11 x64. The screenshots below use a stock profile and frames produced by the app's own LCD renderer. The desktop screenshot uses sample connection labels; it contains no personal picture folder or vendor artwork.
+OpenSPMouse provides six-axis input, programmable buttons, and a 320×240 LCD page for the SpacePilot Pro on Windows 10 or 11 x64. This LCD screenshot shows the stock MitCad Surface page rendered by the app with original tap and hold icons.
 
-![OpenSPMouse desktop LCD preview with the stock Global function-key page](images/app-lcd-preview.png)
+![MitCad Surface LCD page with five tap actions, five hold actions, and mode indicators](images/mitcad-surface-lcd.png)
 
 ## Install and connect
 
@@ -25,8 +25,6 @@ The separate base rotation keys (HID 9 and 10) request 90° clockwise and counte
 Select a profile in the left pane to edit it. **Add application…** lists running windows with their `.exe` names and folders, lets you browse to an `.exe`, or accepts a bare name such as `FutureCad.exe` for a program you have not installed yet. Give the profile a readable name. A selected full path applies to that copy of the app; a bare `.exe` name matches that name wherever it is installed. The stock Fusion, MitCad, and SolidCraft profiles are available and editable even when those CAD programs are absent; an absent program simply cannot become the active foreground profile. In **Motion**, adjust dead zone, sensitivity, direction, dominant-axis mode, pan/zoom, and rotation. In **Buttons**, select a physical key and mapping context, then choose a named short-press or hold action. For example, **View · Isometric view** and **Fusion · Solid · Extrude** fill in the underlying app command for you. App and page names distinguish similar tools, such as Surface Extrude and Model Extrude. The icon previews show what will appear on the LCD. **Restore default** restores the bundled icon for that profile, context, and key; it does not recover an earlier custom image. Click **Save profiles** after editing.
 
 The active application and its context change automatically when focus moves between windows. While the editor is in front, its selected profile and context drive both the preview pane and physical LCD. Opening the editor from CAD initially selects that app's last active page. You can select another page for inspection or use **Follow last active application** to resume automatic selection. **Show selected page on device** sends that page to the physical LCD. Returning to the CAD window restores its live page and button actions; other app contexts use their own mappings or inherit Global.
-
-![Stock Global LCD function-key page with tap and hold labels](images/lcd-function-keys.png)
 
 ### Autodesk Fusion starter
 
