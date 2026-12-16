@@ -1,13 +1,13 @@
 # Separate installer test checklist
 
-Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.7) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.4). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.8) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
 
 ## Before installing
 
 1. Save work and close Fusion, OpenSPMouse, and other CAD applications.
 2. Copy `%APPDATA%\OpenSPMouse\profiles.json` to a folder outside either repository if you want to keep your mappings. To test stock defaults from a blank slate, delete profiles during core uninstall only after making that copy.
-3. Uninstall **OpenSPMouse Fusion Add-In** in Windows Installed apps. Then uninstall **OpenSPMouse**. If the core uninstaller offers LCD driver removal, choose **Yes**. Keep the SpacePilot connected, approve Windows elevation, and report any error dialog. No PowerShell text entry should be needed.
-4. Confirm the old desktop app and Fusion add-in folder are gone. In Device Manager, the input child `MI_01` should still work as a Microsoft HID device. The display child `MI_00` may be unbound until the new installer configures it.
+3. Uninstall **OpenSPMouse Fusion Add-In** in Windows Installed apps. Then uninstall **OpenSPMouse**. If the core uninstaller offers LCD driver removal, choose **Yes**. Keep the SpacePilot connected, approve Windows elevation, and report any error dialog. No PowerShell text entry should be needed. If Windows says a restart is required, complete it before the new installation. Older previews may report PnPUtil code `3010` as an error even though it means removal completed and a restart is needed.
+4. Confirm the old desktop app and Fusion add-in folder are gone. Close any OpenSPMouse process left open by the old uninstaller and restart before checking leftover files. In Device Manager, the input child `MI_01` should still work as a Microsoft HID device. The display child `MI_00` may be unbound until the new installer configures it.
 
 ## Install and check the core
 

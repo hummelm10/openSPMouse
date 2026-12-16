@@ -9,9 +9,9 @@ The desktop app provides global and foreground-application profiles, axis sensit
 
 ## Install the preview
 
-Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.7). It includes the .NET runtime and stock profiles, even when a CAD program is not installed. Its experimental one-step LCD setup selects Windows' inbox WinUSB driver for **only** the SpacePilot Pro display interface (`MI_00`); motion and buttons stay on Windows HID (`MI_01`). The [separate-installer test checklist](docs/installer-test-checklist.md) covers the first manual clean-install test, and the [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
+Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.8). It includes the .NET runtime and stock profiles, even when a CAD program is not installed. Its experimental one-step LCD setup selects Windows' inbox WinUSB driver for **only** the SpacePilot Pro display interface (`MI_00`); motion and buttons stay on Windows HID (`MI_01`). The [separate-installer test checklist](docs/installer-test-checklist.md) covers the first manual clean-install test, and the [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
 
-For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.4) from its private repository. The core installer has Fusion mappings but no add-in files. It warns when those files are missing; if they are installed, it warns about a disconnected add-in only while Fusion is running. The combined core/Fusion bundle is for local testing and is not a GitHub release.
+For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5) from its private repository. The core installer has Fusion mappings but no add-in files. It warns when those files are missing; if they are installed, it warns about a disconnected add-in only while Fusion is running. The combined core/Fusion bundle is for local testing and is not a GitHub release.
 
 ## Build and run
 
