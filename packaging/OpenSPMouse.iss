@@ -33,19 +33,22 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LCD-setup.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "SpacePilotPro-LcdSetup.ps1"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
+Source: "WinUsbInboxBinding.cs"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
 Source: "{#DriverToolsDir}\*"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\OpenSPMouse"; Filename: "{app}\OpenSPMouse.App.exe"
 Name: "{group}\Configure SpacePilot Pro LCD"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"
+Name: "{group}\LCD setup manual fallback"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action ManualZadig"
 Name: "{group}\Restore SpacePilot Pro LCD driver"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Remove"
 
 [Run]
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"; Description: "Configure SpacePilot Pro LCD now (can be deferred)"; Flags: postinstall skipifsilent waituntilterminated
 Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"; Description: "Configure SpacePilot Pro LCD now (can be deferred)"; Flags: postinstall skipifsilent nowait
 
 [UninstallDelete]
 Type: files; Name: "{localappdata}\OpenSPMouse\driver-state\before-zadig-*.json"; Check: ShouldDeleteDriverState
+Type: files; Name: "{localappdata}\OpenSPMouse\driver-state\before-inbox-*.json"; Check: ShouldDeleteDriverState
 Type: dirifempty; Name: "{localappdata}\OpenSPMouse\driver-state"; Check: ShouldDeleteDriverState
 Type: dirifempty; Name: "{localappdata}\OpenSPMouse"; Check: ShouldDeleteDriverState
 
@@ -79,14 +82,23 @@ begin
   DeleteProfilesAfterUninstall := False;
   LcdRemovalSucceeded := False;
   if UninstallSilent then Exit;
-  if MsgBox('Remove the SpacePilot Pro LCD WinUSB package before uninstalling OpenSPMouse? The helper verifies the exact MI_00 device and may request administrator approval. Choose No to keep the current binding.',
+  if MsgBox('Remove the SpacePilot Pro LCD WinUSB binding before uninstalling? The helper handles an OpenSPMouse-owned inbox binding or a sole-use MI_00 Zadig package after exact-device checks. Choose No to keep the current binding.',
       mbConfirmation, MB_YESNO) = IDYES then
   begin
     ScriptPath := ExpandConstant('{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1');
     Params := '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Remove -ConfirmedByUninstaller';
     if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-        Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or
-        (ResultCode <> 0) then
+        Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    begin
+      if MsgBox('The LCD driver cleanup did not complete. Continue uninstalling the app? You can restore MI_00 later through Device Manager using LCD-setup.txt.',
+          mbConfirmation, MB_YESNO) = IDNO then Result := False;
+    end
+    else if ResultCode = 3 then
+    begin
+      MsgBox('Windows accepted removal of the SpacePilot Pro LCD binding, but a restart is required. Restart Windows, then run this uninstaller again to finish and verify cleanup.', mbInformation, MB_OK);
+      Result := False;
+    end
+    else if ResultCode <> 0 then
     begin
       if MsgBox('The LCD driver cleanup did not complete. Continue uninstalling the app? You can restore MI_00 later through Device Manager using LCD-setup.txt.',
           mbConfirmation, MB_YESNO) = IDNO then Result := False;
