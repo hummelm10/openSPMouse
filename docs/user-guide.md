@@ -1,0 +1,64 @@
+# OpenSPMouse user guide
+
+OpenSPMouse provides six-axis input, programmable buttons, and a 320×240 LCD page for the SpacePilot Pro on Windows 10 or 11 x64. The screenshots below use a stock profile and frames produced by the app's own LCD renderer. The desktop screenshot uses sample connection labels; it contains no personal picture folder or vendor artwork.
+
+![OpenSPMouse desktop LCD preview with the stock Global function-key page](images/app-lcd-preview.png)
+
+## Install and connect
+
+1. Install the current OpenSPMouse Windows build, or [build it from source](../README.md#build-and-run). Plug in the SpacePilot Pro.
+2. The cap and buttons use the Windows HID input interface (`MI_01`). For the LCD, follow the [guided WinUSB setup](winusb-setup.md) and bind **only** the display interface (`MI_00`). The current installer does not perform this driver step automatically.
+3. Open the app and check that **Input** and **LCD** both say **Connected**. If a warning names 3DxWare or Logitech LCD Manager, stop that legacy software before navigating so two programs do not handle the same device.
+
+The LCD page should appear after connection and recover after a USB reconnect. [Setup and rollback](setup.md) covers driver checks and restoration.
+
+Every few seconds, the desktop app checks for `3DxService.exe`, `3dxnlserver.exe`, and Logitech `LCDMon.exe`. It warns while any are running; it does not stop them automatically. Stop them through Task Manager or Windows Services before navigating. Restarting Fusion can relaunch them, so check that the warning clears after Fusion starts.
+
+## Profiles and mappings
+
+**Global** applies when the foreground application has no named profile. Its five numbered keys tap for left, right, and middle click, then wheel up and down. Holding them runs Undo, Redo, Copy, Paste, and Cut. A named application profile can override these actions; unmapped keys inherit the Global mapping.
+Global cannot be removed from the profile list. If an older profile file omits it,
+OpenSPMouse restores the stock Global profile while keeping the other profiles.
+
+The separate base rotation keys (HID 9 and 10) request 90° clockwise and counterclockwise view rolls in supported CAD integrations. The LCD header shows Dominant axis, Pan/Zoom, and Rotation on/off indicators in the same top-to-bottom order as their physical buttons (HID 29, 28, and 27). Every mapping and icon is editable.
+
+Select a profile in the left pane to edit it. **Add application…** creates another executable-based profile; use it to create a SolidCraft profile for its tested bridge. In **Motion**, adjust dead zone, sensitivity, direction, dominant-axis mode, pan/zoom, and rotation. In **Buttons**, select a physical key and mapping context, then choose a named short-press or hold action. For example, **View · Isometric view** and **Fusion tool · Extrude** fill in the underlying app command for you. The icon previews show what will appear on the LCD. **Restore default** restores the bundled icon for that profile, context, and key; it does not recover an earlier custom image. Click **Save profiles** after editing.
+
+The active application and its context change automatically when focus moves between windows. While the editor is in front, its selected profile and context drive both the preview pane and physical LCD. Opening the editor from CAD initially selects that app's last active page. You can select another page for inspection or use **Follow last active application** to resume automatic selection. **Show selected page on device** sends that page to the physical LCD. Returning to the CAD window restores its live page and button actions; other app contexts use their own mappings or inherit Global.
+
+![Stock Global LCD function-key page with tap and hold labels](images/lcd-function-keys.png)
+
+### Autodesk Fusion starter
+
+New profiles include an Autodesk Fusion starter with editable motion settings and tool pages for its Design tabs. The Solid page taps start Create Sketch, Extrude, Revolve, Fillet, and Hole; its holds start Press Pull, Sweep, Loft, Chamfer, and Shell. Other Design tabs and Sketch have their own held actions and smaller original icons. Camera views remain on the dedicated base keys: holding Top, Front, and Right selects Bottom, Back, and Left. The five numbered physical keys report distinct held HID IDs 18–22, which run their corresponding held mappings; base view keys use a 500 ms software hold.
+
+The private Fusion add-in reports an active sketch. Then function keys 13–17 tap for Line (`L`), Rectangle (`R`), Circle (`C`), Dimension (`D`), and Project (`P`). You can edit mappings separately on every Fusion tab or Sketch page. When an existing profile is upgraded, missing starter pages are added and only exact prior stock mappings are replaced. Edited or removed mappings, custom images, and brightness are preserved.
+
+### MitCad device ownership
+
+The MitCad starter has editable Solid, Surface, Sheet Parts, Assembly, Build, Manage, and Sketch pages, each with five tap and five hold actions and original icons. Solid inherits the earlier main-page mappings. Sketch takes priority during editing, including command panels. The bridge reads the selected ribbon tab through Windows UI Automation without changing tabs; this was tested with MitCad 0.89.0 on Windows 11. Later MitCad versions may need a compatibility check. The schema 12/13 migrations add these pages while preserving customized mappings and icons.
+
+The profile offers two navigation modes in **Motion**; its mode banner explains when to turn MitCad's own device input off or on:
+
+- **OpenSPMouse MCP bridge:** Turn **off** MitCad's own 3D mouse device input in MitCad Preferences. OpenSPMouse then owns cap motion and buttons, including its animated view mappings. The bridge connects through MitCad's local `mitcad-cli.exe mcp --connect` interface. The Sketch page follows MitCad's active sketch; supported design-tab pages follow its ribbon selection.
+- **MitCad native input:** Turn MitCad's own 3D mouse device input **on**. MitCad owns motion and buttons, and OpenSPMouse's button mappings are inactive for that app. Native assignments are configured in MitCad.
+
+Use one mode at a time to avoid duplicate movement or button actions. The mode is saved in the MitCad profile. Dedicated base views and both 90° roll keys animate through MitCad's camera pose stream, with fallback for older MCP capabilities. For connection details, see [application navigation](../README.md#application-navigation); [MitCad verification](mitcad-verification.md) records remaining physical tab, LCD, and sustained-use checks.
+
+## LCD applets
+
+The device's **Menu** bezel key opens the applet chooser. Use the pad's **Up/Down** arrows to select Function Keys, Picture Viewer, or Clock, then press **OK**. **Back** returns to the function-key page. **Settings** opens the on-device settings page; select Brightness and use **Left/Right** to adjust it. Brightness defaults to 100% and is saved when changed here or with the GUI buttons.
+
+![LCD applet chooser](images/chooser.png)
+
+In the desktop **LCD preview** tab, expand **Picture Viewer and Clock settings**. Choose a local picture folder, slide interval, shuffle and fill options, clock format, and the idle delay. Click **Apply LCD settings** to save and rescan the folder after adding pictures. Slides use short random fade, wipe, or dissolve transitions. The clock can show local time and date, and its image shifts to reduce static display content. Picture Viewer and Clock leave CAD navigation and button mappings active. By default, the LCD opens Picture Viewer after five minutes without SpacePilot input, or Clock if no picture folder is configured. Cap motion or a numbered function key returns from an idle applet to the function-key page; the key still performs its mapped action. See [applet controls and remaining hardware checks](lcd-applets-plan.md).
+
+| Settings page | Clock page |
+| --- | --- |
+| ![LCD brightness settings](images/settings.png) | ![LCD clock](images/clock.png) |
+
+## Back up and restore settings
+
+The app stores profiles, LCD applet preferences, and brightness in `%APPDATA%\OpenSPMouse\profiles.json` using a versioned schema. To back up your configuration, close OpenSPMouse and copy that file to a private location outside the source repositories. To restore it, close the app, replace the file with your backup, then reopen OpenSPMouse. Keep a copy of the current file before replacing it.
+
+**Import 3DxWare XML…** reads the legacy file you select and previews converted labels, supported actions, and actions needing manual mapping before conversion. The source XML is not changed, and vendor artwork is not copied. Back up any legacy XML separately; do not put personal XML or vendor images in this repository. For LCD driver rollback, follow the [WinUSB restore steps](winusb-setup.md#restore-the-original-lcd-driver).
