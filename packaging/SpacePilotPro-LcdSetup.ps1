@@ -84,7 +84,15 @@ function Assert-BundledZadig {
     if ($actualHash -ne $zadigHash) {
         throw 'Bundled Zadig has a different SHA-256. It will not be launched.'
     }
-    $signature = Get-AuthenticodeSignature -LiteralPath $zadigPath
+    # A Windows PowerShell process started from pwsh 7 can inherit PSModulePath
+    # with the incompatible pwsh 7 Security module first. Pin this import to
+    # the Windows PowerShell installation that is executing this helper.
+    $securityModule = Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1'
+    if (-not (Test-Path -LiteralPath $securityModule -PathType Leaf)) {
+        throw 'The Windows PowerShell security module is unavailable. Zadig will not be launched.'
+    }
+    Import-Module -Name $securityModule -ErrorAction Stop
+    $signature = Microsoft.PowerShell.Security\Get-AuthenticodeSignature -LiteralPath $zadigPath
     if ($signature.Status -ne 'Valid' -or
         $signature.SignerCertificate.Subject -notmatch '(^|,\s*)CN=Akeo Consulting(,|$)') {
         throw 'Bundled Zadig does not have a valid Akeo Consulting signature. It will not be launched.'
