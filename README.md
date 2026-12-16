@@ -26,7 +26,7 @@ For legacy-software warnings, profiles, application pages, LCD applets, and scre
 
 | Application | Local connection | Setup |
 | --- | --- | --- |
-| SolidCraft | Device-app TCP bridge on `127.0.0.1:8765` | Enable **Navigate with a device app** in SolidCraft. |
+| SolidCraft | Device-app motion bridge on `127.0.0.1:8765` and authenticated local tool/context channel | Enable **Navigate with the 3D mouse** and **Navigate with a device app** under 3D mouse settings, plus **Assistant → Agents through MCP → Let AI agents connect** for tools and pages. Apply the SolidCraft settings. See [SolidCraft setup and verification](docs/solidcraft-verification.md). |
 | MitCad | `mitcad-cli.exe mcp --connect` bridge by default; optional native device mode | Turn off MitCad's own 3D mouse input when using the starter MCP Bridge profile, so each movement and button runs once. Native mode gives MitCad sole control of motion and buttons; OpenSPMouse mappings are inactive and its LCD page is informational. Turn MitCad's device input back on for that mode. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
 | Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private personal release. |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |

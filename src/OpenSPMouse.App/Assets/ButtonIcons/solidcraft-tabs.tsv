@@ -1,0 +1,79 @@
+slug	label	badge
+component-create	New Component	NC
+joint-create	Joint	JO
+joint-as-built	As-Built Joint	AJ
+joint-rigid-group	Rigid Group	RG
+motion-study	Motion Study	MS
+joint-origin	Joint Origin	JR
+joint-drive	Drive Joints	DJ
+joint-motion-link	Motion Link	ML
+motion-trace	Motion Trace	MT
+assembly-constraint-create	Constraint	CN
+file-insert-step	Insert STEP	ST
+file-insert-mesh	Insert Mesh	IM
+pointcloud-insert	Point Cloud	PC
+canvas-insert	Canvas	CV
+parts-fastener	Fastener	FA
+file-insert-gerber	Insert Gerber	GE
+sketch-insert-dxf	Insert DXF	DX
+sketch-insert-svg	Insert SVG	SV
+canvas-decal	Decal	DE
+parts-library	Parts Library	PL
+inspect-measure	Measure	ME
+inspect-section	Section	SE
+inspect-interference	Interference	IF
+inspect-draft	Draft Analysis	DA
+inspect-center-of-mass	Center of Mass	CM
+inspect-accessibility	Accessibility	AC
+inspect-zebra	Zebra	ZE
+inspect-curvature-map	Curvature Map	CA
+inspect-curvature-comb	Curvature Comb	CB
+inspect-isocurve	Isocurves	IC
+annotation-plane-add	Annotation Plane	AP
+annotation-begin	Start Annotation	AN
+sketch-dimension	Dimension	DI
+annotation-frame-add	Feature Control Frame	FC
+annotation-datum-add	Datum Feature	DF
+note-add	Add Note	AN
+sketch-brush-3d	3D Brush	3B
+annotation-standard	Annotation Standard	AS
+annotation-check	Check Annotations	CK
+annotation-plane-edit	Edit Annotation Plane	EP
+note-update	Edit Note	EN
+parameters-change	Parameters	PA
+config-table	Configurations	CF
+material-assign	Physical Material	PM
+appearance-assign	Appearance	AE
+timeline-compute-all	Compute All	CO
+config-configure	Configure	CG
+sheet-manage-rules	Sheet Rules	SR
+plastic-manage-rules	Plastic Rules	PR
+document-units	Design Units	DU
+document-metadata	Design Properties	DP
+view-apply	Restore Named View	RV
+view-save	New Named View	NV
+view-visual-style	Visual Style	VS
+view-perspective	Perspective	PE
+view-grid	Grid	GR
+view-set-home	Set Home	SH
+view-review	Review	RE
+view-ground-shadow	Ground Shadow	GS
+view-scale-bar	Scale Bar	SB
+view-navigation-bar	Navigation Bar	NB
+sketch-create	Create Sketch	SK
+sheet-flange	Flange	FL
+sheet-path-flange	Path Flange	PF
+sheet-hem	Hem	HE
+sheet-fold	Fold	FO
+sheet-unfold	Unfold	UF
+sheet-refold	Refold	RF
+sheet-flat-pattern	Flat Pattern	FP
+sheet-tab	Tab	TA
+frame-member	Frame Member	FM
+weld-create	Weld	WE
+frame-plate	Mounting Plate	MP
+frame-gusset	Gusset	GU
+frame-trim	Trim/Extend	TE
+frame-end-cap	End Cap	EC
+frame-end-plate	Endplate Connector	ET
+frame-rotate-member	Rotate Member	RM

@@ -16,7 +16,7 @@ public class ActionPresetCatalogTests
         Assert.Equal("Isometric", isometric.SuggestedLabel);
 
         var extrude = ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand, "tool:extrude");
-        Assert.Equal("Fusion tool · Extrude", extrude.Label);
+        Assert.Equal("Fusion · Solid · Extrude", extrude.Label);
         Assert.Equal("builtin:fusion-tool-extrude", extrude.SuggestedIcon);
         Assert.True(presets.Count(preset => preset.Value.StartsWith("tool:", StringComparison.Ordinal)) >= 47);
 
@@ -28,7 +28,7 @@ public class ActionPresetCatalogTests
         {
             var choice = ActionPresetCatalog.Match(presets, action.Kind, action.Value);
             Assert.False(choice.IsCustom, "Missing friendly preset for " + action.Value);
-            Assert.StartsWith("Fusion tool · ", choice.Label);
+            Assert.StartsWith("Fusion · ", choice.Label);
             Assert.NotNull(choice.SuggestedIcon);
         }
     }
@@ -131,8 +131,44 @@ public class ActionPresetCatalogTests
         ActionPresetCatalog.AddFusionToolPresets(presets, starter, null);
 
         var custom = Assert.Single(presets);
-        Assert.Equal("Fusion tool · Custom tool", custom.Label);
+        Assert.Equal("Fusion · Solid · Custom tool", custom.Label);
         Assert.Equal("tool:custom", custom.Value);
         Assert.Equal("builtin:fusion-tool-custom", custom.SuggestedIcon);
+    }
+
+    [Fact]
+    public void PageQualifiedLabelsDistinguishSameNamedToolsAcrossIntegrations()
+    {
+        var document = new ProfileDocument();
+        var examples = new[]
+        {
+            (Exe: "Fusion360.exe", Context: "fusion.tab.surface",
+                First: "tool:surface-offset", Second: "tool:sketch-offset",
+                FirstPage: "Surface", SecondPage: "Sketch"),
+            (Exe: "mitcad.exe", Context: "mitcad.tab.surface",
+                First: "surface.extrude", Second: "solid.extrude",
+                FirstPage: "Surface", SecondPage: "Solid"),
+            (Exe: "solidcraft.exe", Context: "solidcraft.tab.surface",
+                First: "surface.revolve", Second: "solid.revolve",
+                FirstPage: "Surface", SecondPage: "Model")
+        };
+        foreach (var example in examples)
+        {
+            var profile = document.ForExecutable(example.Exe);
+            var presets = ActionPresetCatalog.ForProfile(profile, example.Context);
+            var first = ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand,
+                example.First);
+            var second = ActionPresetCatalog.Match(presets, ButtonActionKind.AppCommand,
+                example.Second);
+            Assert.Contains(" · " + example.FirstPage + " · ", first.Label);
+            Assert.Contains(" · " + example.SecondPage + " · ", second.Label);
+            Assert.NotEqual(first.Label, second.Label);
+            Assert.Equal(first.SuggestedLabel, second.SuggestedLabel);
+        }
+        var solidCraft = document.ForExecutable("solidcraft.exe");
+        var surface = ActionPresetCatalog.ForProfile(solidCraft, "solidcraft.tab.surface");
+        Assert.Equal("SolidCraft · Surface · Create Sketch",
+            ActionPresetCatalog.Match(surface, ButtonActionKind.AppCommand,
+                "sketch.create").Label);
     }
 }

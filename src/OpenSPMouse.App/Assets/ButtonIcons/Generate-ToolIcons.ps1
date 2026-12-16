@@ -247,9 +247,158 @@ function Draw-Tool([System.Drawing.Graphics]$graphics, [string]$slug, [string]$l
     }
 }
 
+function Draw-SolidCraftTool([System.Drawing.Graphics]$graphics, [string]$slug,
+                             [string]$badge) {
+    # These are OpenSPMouse's own schematic symbols. The larger shape conveys
+    # the kind of tool at LCD size; the corner badge distinguishes siblings.
+    $white = New-Pen '#F4F9FF' 5
+    $teal = New-Pen '#1CC7BB' 5
+    $amber = New-Pen '#FFAF32' 4
+    $muted = New-Pen '#7EA5C3' 2
+    $navyBrush = New-Brush '#274C77'
+    $tealBrush = New-Brush '#1CC7BB'
+    $amberBrush = New-Brush '#FFAF32'
+    $whiteBrush = New-Brush '#F4F9FF'
+    try {
+        $graphics.FillRectangle($navyBrush, 8, 8, 80, 80)
+        $graphics.DrawRectangle($white, 8, 8, 80, 80)
+        switch -Regex ($slug) {
+            '^weld-create$' {
+                # Two joined plates with a bright weld seam and sparks.
+                $graphics.DrawLine($white, 18, 26, 47, 56)
+                $graphics.DrawLine($white, 47, 56, 77, 26)
+                $graphics.DrawLine($teal, 19, 64, 47, 56)
+                $graphics.DrawLine($teal, 47, 56, 76, 64)
+                foreach ($spark in @(@(47, 30, 47, 39), @(30, 39, 37, 45),
+                                      @(64, 39, 57, 45), @(40, 21, 43, 30),
+                                      @(54, 21, 51, 30))) {
+                    $graphics.DrawLine($amber, $spark[0], $spark[1], $spark[2], $spark[3])
+                }
+                break
+            }
+            '^frame-member$' {
+                # An I-beam in perspective with separate visible end caps.
+                $graphics.DrawLine($white, 23, 24, 62, 13)
+                $graphics.DrawLine($white, 23, 24, 23, 69)
+                $graphics.DrawLine($white, 23, 69, 62, 80)
+                $graphics.DrawLine($teal, 62, 13, 62, 80)
+                $graphics.DrawLine($teal, 15, 24, 31, 24)
+                $graphics.DrawLine($teal, 15, 69, 31, 69)
+                $graphics.DrawLine($white, 54, 13, 70, 13)
+                $graphics.DrawLine($white, 54, 80, 70, 80)
+                break
+            }
+            '^(component|joint|motion|assembly)-' {
+                # Two parts connected at a joint.
+                $graphics.DrawRectangle($white, 16, 28, 25, 32)
+                $graphics.DrawRectangle($teal, 56, 28, 25, 32)
+                $graphics.DrawLine($amber, 40, 44, 57, 44)
+                $graphics.FillEllipse($amberBrush, 44, 38, 12, 12)
+                break
+            }
+            '^(file|pointcloud|canvas|parts|sketch-insert)-' {
+                # A source page being brought into the design.
+                $graphics.DrawRectangle($white, 17, 16, 43, 59)
+                $graphics.DrawLine($muted, 24, 28, 48, 28)
+                $graphics.DrawLine($muted, 24, 39, 48, 39)
+                $graphics.DrawLine($teal, 47, 56, 77, 56)
+                $graphics.DrawLine($teal, 68, 47, 78, 56)
+                $graphics.DrawLine($teal, 68, 65, 78, 56)
+                break
+            }
+            '^inspect-' {
+                # Magnifier over a measured solid.
+                $graphics.DrawRectangle($white, 17, 26, 35, 37)
+                $graphics.DrawLine($muted, 17, 26, 29, 16)
+                $graphics.DrawLine($muted, 52, 26, 64, 16)
+                $graphics.DrawEllipse($teal, 40, 38, 29, 29)
+                $graphics.DrawLine($amber, 64, 64, 78, 78)
+                break
+            }
+            '^(annotation|note|sketch-dimension|sketch-brush)-' {
+                # A callout with a leader pointing to geometry.
+                $graphics.DrawRectangle($white, 16, 18, 58, 35)
+                $graphics.DrawLine($teal, 23, 30, 63, 30)
+                $graphics.DrawLine($teal, 23, 40, 51, 40)
+                $graphics.DrawLine($amber, 45, 53, 29, 76)
+                $graphics.DrawLine($amber, 29, 76, 43, 70)
+                break
+            }
+            '^(parameters|config|material|appearance|timeline|plastic|document|sheet-manage)-' {
+                # Three adjustable controls for design settings and metadata.
+                foreach ($x in @(25, 46, 67)) {
+                    $graphics.DrawLine($white, $x, 20, $x, 72)
+                }
+                $graphics.FillEllipse($tealBrush, 18, 30, 14, 14)
+                $graphics.FillEllipse($amberBrush, 39, 49, 14, 14)
+                $graphics.FillEllipse($tealBrush, 60, 26, 14, 14)
+                break
+            }
+            '^view-' {
+                # A simple view cube and an orbit arc.
+                $graphics.DrawLine($white, 47, 18, 70, 31)
+                $graphics.DrawLine($white, 70, 31, 47, 44)
+                $graphics.DrawLine($white, 47, 44, 24, 31)
+                $graphics.DrawLine($white, 24, 31, 47, 18)
+                $graphics.DrawLine($teal, 24, 31, 24, 62)
+                $graphics.DrawLine($teal, 70, 31, 70, 62)
+                $graphics.DrawLine($teal, 47, 44, 47, 75)
+                $graphics.DrawLine($white, 24, 62, 47, 75)
+                $graphics.DrawLine($white, 47, 75, 70, 62)
+                break
+            }
+            '^sheet-' {
+                # A sheet with a bent lip.
+                $graphics.DrawLine($white, 17, 59, 59, 72)
+                $graphics.DrawLine($white, 59, 72, 77, 45)
+                $graphics.DrawLine($teal, 17, 31, 59, 44)
+                $graphics.DrawLine($teal, 59, 44, 77, 17)
+                $graphics.DrawLine($white, 17, 31, 17, 59)
+                $graphics.DrawLine($amber, 59, 44, 59, 72)
+                break
+            }
+            '^(frame|weld)-' {
+                # Crossed members, a simple frame fabrication symbol.
+                $graphics.DrawLine($white, 20, 18, 20, 73)
+                $graphics.DrawLine($white, 20, 18, 73, 18)
+                $graphics.DrawLine($teal, 20, 73, 73, 73)
+                $graphics.DrawLine($teal, 73, 18, 73, 73)
+                $graphics.DrawLine($amber, 21, 72, 72, 19)
+                break
+            }
+            default {
+                # The remaining shared Sketch command gets a drawn sketch plane.
+                $graphics.DrawRectangle($white, 17, 20, 60, 56)
+                foreach ($x in @(37, 57)) { $graphics.DrawLine($muted, $x, 23, $x, 73) }
+                foreach ($y in @(39, 58)) { $graphics.DrawLine($muted, 20, $y, 74, $y) }
+                $graphics.DrawLine($teal, 27, 67, 65, 29)
+            }
+        }
+
+        $badgeBackground = New-Brush '#12263B'
+        $badgeFont = [System.Drawing.Font]::new('Segoe UI', 15,
+            [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $badgeFormat = [System.Drawing.StringFormat]::new()
+        try {
+            $graphics.FillRectangle($badgeBackground, 57, 61, 30, 25)
+            $graphics.DrawRectangle($amber, 57, 61, 30, 25)
+            $badgeFormat.Alignment = [System.Drawing.StringAlignment]::Center
+            $badgeFormat.LineAlignment = [System.Drawing.StringAlignment]::Center
+            $graphics.DrawString($badge, $badgeFont, $whiteBrush,
+                [System.Drawing.RectangleF]::new(58, 62, 28, 23), $badgeFormat)
+        } finally {
+            $badgeBackground.Dispose(); $badgeFont.Dispose(); $badgeFormat.Dispose()
+        }
+    } finally {
+        $white.Dispose(); $teal.Dispose(); $amber.Dispose(); $muted.Dispose()
+        $navyBrush.Dispose(); $tealBrush.Dispose(); $amberBrush.Dispose(); $whiteBrush.Dispose()
+    }
+}
+
 foreach ($source in @(
     @{ Manifest = 'fusion-tools.tsv'; Prefix = 'fusion-tool-' },
-    @{ Manifest = 'mitcad-tabs.tsv'; Prefix = 'mitcad-tab-' }
+    @{ Manifest = 'mitcad-tabs.tsv'; Prefix = 'mitcad-tab-' },
+    @{ Manifest = 'solidcraft-tabs.tsv'; Prefix = 'solidcraft-tab-' }
 )) {
     $manifest = Join-Path $PSScriptRoot $source.Manifest
     if (-not (Test-Path -LiteralPath $manifest)) { throw "Icon manifest is missing: $manifest" }
@@ -273,7 +422,11 @@ foreach ($source in @(
             $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
             $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
             $graphics.Clear([System.Drawing.Color]::Transparent)
-            Draw-Tool $graphics $slug $columns[1] $badge
+            if ($source.Prefix -eq 'solidcraft-tab-') {
+                Draw-SolidCraftTool $graphics $slug $badge
+            } else {
+                Draw-Tool $graphics $slug $columns[1] $badge
+            }
             $destination = Join-Path $PSScriptRoot ($source.Prefix + $slug + '.png')
             $bitmap.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
             Write-Output $destination

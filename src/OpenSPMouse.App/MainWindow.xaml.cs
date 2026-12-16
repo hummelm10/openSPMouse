@@ -475,12 +475,13 @@ public partial class MainWindow : Window
                     MessageStatus.Text = ShortcutSender.Send(action.Value) ? "Shortcut sent" : "Invalid or blocked shortcut";
                     break;
                 case ButtonActionKind.AppCommand:
+                    var commandTarget = _integrations.CommandTargetName;
                     MessageStatus.Text = (await _integrations.ExecuteAppCommandAsync(action.Value)) switch
                     {
-                        AppCommandOutcome.Accepted => "Fusion command started",
+                        AppCommandOutcome.Accepted => $"{commandTarget} command started",
                         AppCommandOutcome.Sent => "Application command sent",
-                        AppCommandOutcome.Failed => "Fusion command failed",
-                        AppCommandOutcome.Unconfirmed => "Fusion command not confirmed",
+                        AppCommandOutcome.Failed => $"{commandTarget} command failed",
+                        AppCommandOutcome.Unconfirmed => $"{commandTarget} command not confirmed",
                         _ => "Application command unavailable"
                     };
                     break;
@@ -749,8 +750,12 @@ public partial class MainWindow : Window
     private void LoadButtonContext(ProfileDefinition profile)
     {
         _loadingEditor = true;
-        var fusionProfile = profile.Executable?.Contains("fusion", StringComparison.OrdinalIgnoreCase) == true;
-        var options = new List<ButtonContextOption> { new("", fusionProfile ? "Design (default)" : "Default") };
+        var executable = System.IO.Path.GetFileNameWithoutExtension(profile.Executable ?? string.Empty);
+        var fusionProfile = executable.Contains("fusion", StringComparison.OrdinalIgnoreCase);
+        var defaultName = fusionProfile ? "Design (default)" :
+            executable.Contains("solidcraft", StringComparison.OrdinalIgnoreCase) ? "Model (default)" :
+            executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase) ? "Solid (default)" : "Default";
+        var options = new List<ButtonContextOption> { new("", defaultName) };
         options.AddRange(profile.Contexts.Select(context => new ButtonContextOption(context.Id, context.Name)));
         if (fusionProfile && options.All(option => option.Id != "fusion.sketch"))
             options.Add(new ButtonContextOption("fusion.sketch", "Sketch"));

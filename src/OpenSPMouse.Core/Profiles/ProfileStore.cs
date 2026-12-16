@@ -33,6 +33,8 @@ public sealed class ProfileStore
         // Schema 11 adds MitCad's editable tap/hold tool page. Schema 12 adds
         // selected-ribbon-tab pages while preserving existing main-page edits.
         // Schema 13 fills the Manage page in early schema 12 profile files.
+        // Schema 14 seeds SolidCraft's first three tool pages. Schema 15 adds
+        // the other supported Design tabs and updates exact early stock labels.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
@@ -55,6 +57,13 @@ public sealed class ProfileStore
             if (previousSchema < 9) document.EnsureFusion3DPcbContext();
             if (previousSchema < 11) document.EnsureMitCadStarterProfileAndButtons();
             if (previousSchema < 13) document.EnsureMitCadTabContexts();
+            if (previousSchema < 14) document.EnsureSolidCraftStarterProfileAndButtons();
+            if (previousSchema < 15)
+            {
+                document.EnsureSolidCraftModelContextName();
+                document.MigrateSolidCraftSurfaceDefaultsFromSchemaFourteen();
+                document.EnsureSolidCraftAdditionalTabContexts();
+            }
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }

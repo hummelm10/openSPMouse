@@ -13,12 +13,10 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
 {
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _stop = new();
-    private readonly Channel<string> _commands = Channel.CreateBounded<string>(new BoundedChannelOptions(64)
-    {
-        SingleReader = true,
-        FullMode = BoundedChannelFullMode.DropOldest
-    });
     private readonly object _gate = new();
+    // Commands belong to one TCP session. A shared queue could replay a previous
+    // client's buttons/views after reconnect, and DropOldest could lose button-up.
+    private Channel<string>? _sessionCommands;
     private MotionFrame _motion = MotionFrame.Zero;
     private Task? _acceptLoop;
     private bool _connected;
@@ -47,19 +45,23 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
 
     public void ForwardButton(ButtonEvent button)
     {
-        if (!IsConnected || button.Key is < 1 or > 255) return;
-        _commands.Writer.TryWrite(JsonSerializer.Serialize(new { t = "button", key = button.Key, down = button.Down }));
+        if (button.Key is < 1 or > 255) return;
+        lock (_gate)
+            _sessionCommands?.Writer.TryWrite(JsonSerializer.Serialize(new
+            {
+                t = "button", key = button.Key, down = button.Down
+            }));
     }
 
     public bool SendView(string view)
     {
-        if (!IsConnected) return false;
         var name = view.Trim().ToLowerInvariant();
         if (name.StartsWith("view:", StringComparison.Ordinal)) name = name[5..];
         if (name.StartsWith("view.", StringComparison.Ordinal)) name = name[5..];
         if (name is not ("front" or "back" or "left" or "right" or "top" or "bottom" or "iso" or "fit"))
             return false;
-        return _commands.Writer.TryWrite(JsonSerializer.Serialize(new { t = "view", name }));
+        lock (_gate)
+            return _sessionCommands?.Writer.TryWrite(JsonSerializer.Serialize(new { t = "view", name })) == true;
     }
 
     private async Task AcceptLoopAsync(CancellationToken token)
@@ -90,19 +92,42 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
         {
             t = "hello", server = "OpenSPMouse", device = "3Dconnexion SpacePilot Pro"
         })).ConfigureAwait(false);
-        Volatile.Write(ref _connected, true);
-        ConnectionChanged?.Invoke();
-
-        using var sessionStop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var output = WriteLoopAsync(writer, sessionStop.Token);
-        var input = DrainInputAsync(reader, sessionStop.Token);
-        await Task.WhenAny(output, input).ConfigureAwait(false);
-        sessionStop.Cancel();
-        try { await Task.WhenAll(output, input).ConfigureAwait(false); }
-        catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
+        var commands = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = false
+        });
+        lock (_gate)
+        {
+            _sessionCommands = commands;
+            Volatile.Write(ref _connected, true);
+        }
+        try
+        {
+            ConnectionChanged?.Invoke();
+            using var sessionStop = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var output = WriteLoopAsync(writer, commands.Reader, sessionStop.Token);
+            var input = DrainInputAsync(reader, sessionStop.Token);
+            await Task.WhenAny(output, input).ConfigureAwait(false);
+            sessionStop.Cancel();
+            // Closing the socket also unblocks an in-progress write when the peer
+            // disconnects without reading its queued commands.
+            client.Close();
+            try { await Task.WhenAll(output, input).ConfigureAwait(false); }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
+        }
         finally
         {
-            Volatile.Write(ref _connected, false);
+            lock (_gate)
+            {
+                if (ReferenceEquals(_sessionCommands, commands))
+                {
+                    _sessionCommands = null;
+                    _motion = MotionFrame.Zero;
+                    Volatile.Write(ref _connected, false);
+                }
+                commands.Writer.TryComplete();
+            }
             ConnectionChanged?.Invoke();
         }
     }
@@ -113,18 +138,31 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
         {
             using var json = JsonDocument.Parse(line);
             var root = json.RootElement;
-            return root.TryGetProperty("t", out var type) && type.GetString() == "hello"
-                && root.TryGetProperty("app", out var app) && app.GetString() == "solidcraft";
+            return root.ValueKind == JsonValueKind.Object
+                && root.TryGetProperty("t", out var type)
+                && type.ValueKind == JsonValueKind.String
+                && type.GetString() == "hello"
+                && root.TryGetProperty("app", out var app)
+                && app.ValueKind == JsonValueKind.String
+                && app.GetString() == "solidcraft";
         }
         catch (JsonException) { return false; }
     }
 
-    private async Task WriteLoopAsync(StreamWriter writer, CancellationToken token)
+    private async Task WriteLoopAsync(StreamWriter writer, ChannelReader<string> commands, CancellationToken token)
     {
         var last = MotionFrame.Zero;
+        // SolidCraft switches from its direct HID reader to this device app on
+        // the first motion or button packet. Claim ownership immediately, even
+        // while the cap rests, so its native reader cannot race our HID input.
+        await writer.WriteLineAsync(JsonSerializer.Serialize(new
+        {
+            t = "motion", tx = 0, ty = 0, tz = 0, rx = 0, ry = 0, rz = 0
+        })).ConfigureAwait(false);
         while (!token.IsCancellationRequested)
         {
-            while (_commands.Reader.TryRead(out var command))
+            // Leave room for the motion frame even during a burst of button/view commands.
+            for (var i = 0; i < 64 && commands.TryRead(out var command); i++)
                 await writer.WriteLineAsync(command).ConfigureAwait(false);
 
             MotionFrame current;
@@ -151,7 +189,7 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
     {
         _stop.Cancel();
         _listener.Stop();
-        _commands.Writer.TryComplete();
+        lock (_gate) _sessionCommands?.Writer.TryComplete();
         if (_acceptLoop is not null)
         {
             try { await _acceptLoop.ConfigureAwait(false); }

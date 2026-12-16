@@ -121,7 +121,7 @@ public sealed class MitCadStarterProfileTests
         foreach (var action in new[] { binding.ShortAction, binding.LongAction })
         {
             var choice = ActionPresetCatalog.Match(presets, action.Kind, action.Value);
-            Assert.StartsWith("MitCad tool · ", choice.Label);
+            Assert.StartsWith("MitCad · ", choice.Label);
             Assert.StartsWith("builtin:mitcad-tool-", choice.SuggestedIcon);
         }
         foreach (var binding in mitCad.Contexts.Single(context => context.Id == "mitcad.sketch")
@@ -129,7 +129,7 @@ public sealed class MitCadStarterProfileTests
         foreach (var action in new[] { binding.ShortAction, binding.LongAction })
         {
             var choice = ActionPresetCatalog.Match(presets, action.Kind, action.Value);
-            Assert.StartsWith("MitCad tool · ", choice.Label);
+            Assert.StartsWith("MitCad · ", choice.Label);
             Assert.StartsWith("builtin:mitcad-sketch-", choice.SuggestedIcon);
         }
         foreach (var context in mitCad.Contexts.Where(item =>
@@ -140,7 +140,7 @@ public sealed class MitCadStarterProfileTests
             foreach (var action in new[] { binding.ShortAction, binding.LongAction })
             {
                 var choice = ActionPresetCatalog.Match(choices, action.Kind, action.Value);
-                Assert.StartsWith("MitCad tool · ", choice.Label);
+                Assert.StartsWith("MitCad · ", choice.Label);
                 Assert.StartsWith("builtin:", choice.SuggestedIcon);
             }
         }

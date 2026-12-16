@@ -77,7 +77,7 @@ internal static class ActionPresetCatalog
     private static readonly Preset[] FusionToolPresets = FusionToolEntries
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(entry => entry.Split('|', 2))
-        .Select(parts => new Preset("Fusion tool · " + parts[1], ButtonActionKind.AppCommand,
+        .Select(parts => new Preset("Fusion · Other tool · " + parts[1], ButtonActionKind.AppCommand,
             "tool:" + parts[0], parts[1], "builtin:fusion-tool-" + parts[0]))
         .ToArray();
 
@@ -124,9 +124,9 @@ internal static class ActionPresetCatalog
         var executable = Path.GetFileNameWithoutExtension(profile.Executable ?? string.Empty);
         var isFusion = executable.Contains("fusion", StringComparison.OrdinalIgnoreCase);
         var isMitCad = executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase);
+        var isSolidCraft = executable.Contains("solidcraft", StringComparison.OrdinalIgnoreCase);
         var supportsViews = profile.IsGlobal || isFusion ||
-            executable.Contains("solidcraft", StringComparison.OrdinalIgnoreCase) ||
-            isMitCad;
+            isSolidCraft || isMitCad;
         if (supportsViews)
         {
             presets.AddRange(
@@ -162,14 +162,16 @@ internal static class ActionPresetCatalog
                 ]);
             }
 
-            presets.AddRange(FusionToolPresets);
-
             // Starter profile tool IDs come from our own integration catalog. This
-            // makes new Fusion toolbar pages immediately selectable as named actions.
+            // puts the selected page's names first when a command appears in
+            // more than one context.
             var starter = new ProfileDocument().Profiles.FirstOrDefault(candidate => !candidate.IsGlobal &&
                 string.Equals(Path.GetFileName(candidate.Executable), Path.GetFileName(profile.Executable),
                     StringComparison.OrdinalIgnoreCase));
             if (starter is not null) AddFusionToolPresets(presets, starter, contextId);
+            presets.AddRange(FusionToolPresets.Where(candidate =>
+                !presets.Any(existing => existing.Kind == candidate.Kind &&
+                    string.Equals(existing.Value, candidate.Value, StringComparison.OrdinalIgnoreCase))));
         }
 
         if (isMitCad)
@@ -177,52 +179,64 @@ internal static class ActionPresetCatalog
             var starter = new ProfileDocument().Profiles.First(candidate => !candidate.IsGlobal &&
                 string.Equals(Path.GetFileName(candidate.Executable), "mitcad.exe",
                     StringComparison.OrdinalIgnoreCase));
-            var bindings = starter.Contexts.OrderBy(context =>
-                string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                .SelectMany(context => context.Buttons)
-                .Concat(starter.Buttons);
-            foreach (var binding in bindings.Where(button => button.Key is >= 13 and <= 17))
-            {
-                AddMitCadCommand(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath);
-                AddMitCadCommand(binding.LongAction, binding.LongLabel, binding.LongIconPath);
-            }
+            AddStarterCommandPresets(presets, starter, contextId, "MitCad", "Solid");
+        }
+
+        if (isSolidCraft)
+        {
+            var starter = new ProfileDocument().Profiles.First(candidate => !candidate.IsGlobal &&
+                string.Equals(Path.GetFileName(candidate.Executable), "solidcraft.exe",
+                    StringComparison.OrdinalIgnoreCase));
+            AddStarterCommandPresets(presets, starter, contextId, "SolidCraft", "Model");
         }
 
         return presets;
-
-        void AddMitCadCommand(ButtonAction action, string label, string? icon)
-        {
-            if (action.Kind != ButtonActionKind.AppCommand ||
-                string.IsNullOrWhiteSpace(action.Value) ||
-                presets.Any(existing => existing.Kind == action.Kind &&
-                    string.Equals(existing.Value, action.Value,
-                        StringComparison.OrdinalIgnoreCase))) return;
-            presets.Add(new Preset("MitCad tool · " + label, action.Kind,
-                action.Value, label, icon));
-        }
     }
 
     /// <summary>Adds any supported starter tool commands, prioritizing the edited context.</summary>
     internal static void AddFusionToolPresets(List<Preset> presets, ProfileDefinition starter, string? contextId)
     {
-        var contexts = starter.Contexts.OrderBy(context =>
-            string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
-        var bindings = contexts.SelectMany(context => context.Buttons).Concat(starter.Buttons);
-        foreach (var binding in bindings)
-        {
-            Add(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath);
-            Add(binding.LongAction, binding.LongLabel, binding.LongIconPath);
-        }
-        return;
+        AddStarterCommandPresets(presets, starter, contextId, "Fusion", "Solid", "tool:");
+    }
 
-        void Add(ButtonAction action, string label, string? icon)
+    /// <summary>
+    /// Names a command by the page that supplied it. The edited context comes
+    /// first; otherwise the app's main page comes first. The action value and
+    /// compact LCD label remain independent of this explanatory picker text.
+    /// </summary>
+    private static void AddStarterCommandPresets(List<Preset> presets,
+        ProfileDefinition starter, string? contextId, string appName,
+        string mainPage, string? requiredPrefix = null)
+    {
+        var selected = starter.Contexts.FirstOrDefault(context =>
+            string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase));
+        if (selected is not null) AddPage(selected.Buttons, selected.Name);
+        AddPage(starter.Buttons, mainPage);
+        foreach (var context in starter.Contexts)
+        {
+            if (!ReferenceEquals(context, selected)) AddPage(context.Buttons, context.Name);
+        }
+
+        void AddPage(IEnumerable<ButtonBinding> bindings, string page)
+        {
+            foreach (var binding in bindings.Where(item => item.Key is >= 13 and <= 17))
+            {
+                Add(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath, page);
+                Add(binding.LongAction, binding.LongLabel, binding.LongIconPath, page);
+            }
+        }
+
+        void Add(ButtonAction action, string label, string? icon, string page)
         {
             if (action.Kind != ButtonActionKind.AppCommand ||
-                !action.Value.StartsWith("tool:", StringComparison.OrdinalIgnoreCase) ||
+                (requiredPrefix is not null &&
+                 !action.Value.StartsWith(requiredPrefix, StringComparison.OrdinalIgnoreCase)) ||
+                string.IsNullOrWhiteSpace(action.Value) ||
                 string.IsNullOrWhiteSpace(label) ||
                 presets.Any(existing => existing.Kind == action.Kind &&
                     string.Equals(existing.Value, action.Value, StringComparison.OrdinalIgnoreCase))) return;
-            presets.Add(new Preset("Fusion tool · " + label, action.Kind, action.Value, label, icon));
+            presets.Add(new Preset($"{appName} · {page} · {label}",
+                action.Kind, action.Value, label, icon));
         }
     }
 

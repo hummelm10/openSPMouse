@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 13;
+    public const int CurrentSchemaVersion = 15;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
@@ -50,6 +50,7 @@ public sealed class ProfileDocument
         var profiles = new List<ProfileDefinition> { global };
         AddMissingStarterProfiles(profiles, global, allowStockGenericFunctions: false);
         AddMitCadStarterProfileAndButtons(profiles, global);
+        AddSolidCraftStarterProfileAndButtons(profiles, global);
         global.Buttons.AddRange(ProfileDefinition.GenericFunctionButtons());
         global.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
         return profiles;
@@ -175,6 +176,187 @@ public sealed class ProfileDocument
         Name = tab.Name,
         Buttons = MitCadTabDefaults.ButtonsFor(tab).ToList()
     };
+
+    /// <summary>
+    /// Schema 14 adds SolidCraft's editable tool pages. Local and Global
+    /// customized keys keep precedence; explicit None bindings are retained.
+    /// Existing contexts are never replaced.
+    /// </summary>
+    public bool EnsureSolidCraftStarterProfileAndButtons()
+    {
+        if (!AddSolidCraftStarterProfileAndButtons(Profiles, GlobalProfile)) return false;
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
+
+    /// <summary>Rename only the old stock context label, leaving user names intact.</summary>
+    public bool EnsureSolidCraftModelContextName()
+    {
+        var changed = false;
+        foreach (var profile in Profiles.Where(candidate => !candidate.IsGlobal &&
+            string.Equals(Path.GetFileName(candidate.Executable), "solidcraft.exe",
+                StringComparison.OrdinalIgnoreCase)))
+        foreach (var context in profile.Contexts.Where(item =>
+            string.Equals(item.Id, "solidcraft.tab.solid", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(item.Name, "Solid", StringComparison.Ordinal)))
+        {
+            context.Name = "Model";
+            changed = true;
+        }
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    /// <summary>
+    /// Update exact schema-14 stock Surface bindings and the known key-1 state
+    /// produced by choosing Create Sketch in the old picker. That picker kept
+    /// Extrude's icon and Ruled's hold; any other edit remains the user's own.
+    /// </summary>
+    public bool MigrateSolidCraftSurfaceDefaultsFromSchemaFourteen()
+    {
+        var changed = false;
+        var previous = SolidCraftDefaults.PreviousSurfaceButtons();
+        var replacement = SolidCraftDefaults.SurfaceButtons();
+        var pickerSketchKeyOne = new ButtonBinding
+        {
+            Key = previous[0].Key,
+            ShortLabel = "Create Sketch",
+            ShortIconPath = previous[0].ShortIconPath,
+            ShortAction = new ButtonAction
+            {
+                Kind = ButtonActionKind.AppCommand,
+                Value = "sketch.create"
+            },
+            LongLabel = previous[0].LongLabel,
+            LongIconPath = previous[0].LongIconPath,
+            LongAction = previous[0].LongAction
+        };
+        foreach (var profile in Profiles.Where(candidate => !candidate.IsGlobal &&
+            string.Equals(Path.GetFileName(candidate.Executable), "solidcraft.exe",
+                StringComparison.OrdinalIgnoreCase)))
+        foreach (var context in profile.Contexts.Where(item =>
+            string.Equals(item.Id, "solidcraft.tab.surface", StringComparison.OrdinalIgnoreCase)))
+        {
+            for (var index = 0; index < context.Buttons.Count; index++)
+            {
+                var current = context.Buttons[index];
+                var stockIndex = current.Key - 13;
+                if (stockIndex is < 0 or >= 5 ||
+                    !(SameBinding(current, previous[stockIndex]) ||
+                      (stockIndex == 0 && SameBinding(current, pickerSketchKeyOne)))) continue;
+                context.Buttons[index] = replacement[stockIndex];
+                changed = true;
+            }
+        }
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    /// <summary>
+    /// Schema 15 adds the other visible Design tab pages. A customized main
+    /// numbered key remains inherited on a newly added page.
+    /// </summary>
+    public bool EnsureSolidCraftAdditionalTabContexts()
+    {
+        var changed = false;
+        foreach (var profile in Profiles.Where(candidate => !candidate.IsGlobal &&
+            string.Equals(Path.GetFileName(candidate.Executable), "solidcraft.exe",
+                StringComparison.OrdinalIgnoreCase)))
+            changed |= AddSolidCraftContexts(profile);
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
+    private static bool AddSolidCraftStarterProfileAndButtons(
+        List<ProfileDefinition> profiles, ProfileDefinition global)
+    {
+        var matches = profiles.Where(profile => !profile.IsGlobal &&
+            string.Equals(Path.GetFileName(profile.Executable), "solidcraft.exe",
+                StringComparison.OrdinalIgnoreCase)).ToList();
+        if (matches.Count == 0)
+        {
+            var profile = new ProfileDefinition
+            {
+                Name = "SolidCraft",
+                Executable = "solidcraft.exe",
+                Axes = CopyAxes(global.Axes),
+                Buttons = EligibleSolidCraftButtons(global, null).ToList(),
+                Contexts =
+                [
+                    new ProfileContextDefinition
+                    {
+                        Id = "solidcraft.tab.solid", Name = "Model"
+                    }
+                ]
+            };
+            AddStockFusionBaseViewButtons(profile, global);
+            AddSolidCraftContexts(profile);
+            profiles.Add(profile);
+            return true;
+        }
+
+        var changed = false;
+        foreach (var profile in matches)
+        {
+            var mainChanged = false;
+            foreach (var stock in EligibleSolidCraftButtons(global, profile))
+            {
+                profile.Buttons.Add(stock);
+                mainChanged = true;
+            }
+            if (mainChanged)
+            {
+                profile.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
+                changed = true;
+            }
+            changed |= AddStockFusionBaseViewButtons(profile, global);
+            changed |= AddSolidCraftContexts(profile);
+        }
+        return changed;
+    }
+
+    private static IEnumerable<ButtonBinding> EligibleSolidCraftButtons(
+        ProfileDefinition global, ProfileDefinition? profile) =>
+        SolidCraftDefaults.SolidButtons().Where(stock =>
+            (profile is null || profile.Buttons.All(binding => binding.Key != stock.Key)) &&
+            GlobalAllowsSolidCraftDefault(global, stock.Key));
+
+    private static bool GlobalAllowsSolidCraftDefault(ProfileDefinition global, int key)
+    {
+        var binding = global.Buttons.FirstOrDefault(candidate => candidate.Key == key);
+        return binding is null || SameBinding(binding,
+            ProfileDefinition.GenericFunctionButtons().Single(stock => stock.Key == key));
+    }
+
+    private static bool AddSolidCraftContexts(ProfileDefinition profile)
+    {
+        var changed = false;
+        var pages = new[]
+        {
+            ("solidcraft.tab.solid", "Model", Array.Empty<ButtonBinding>()),
+            ("solidcraft.tab.surface", "Surface", SolidCraftDefaults.SurfaceButtons()),
+            ("solidcraft.sketch", "Sketch", SolidCraftDefaults.SketchButtons())
+        }.Concat(SolidCraftTabDefaults.Tabs.Select(tab =>
+            (tab.Id, tab.Name, SolidCraftTabDefaults.ButtonsFor(tab))));
+        foreach (var (id, name, defaults) in pages)
+        {
+            if (profile.Contexts.Any(context => string.Equals(context.Id, id,
+                    StringComparison.OrdinalIgnoreCase))) continue;
+            var eligible = defaults.Where(button =>
+            {
+                var main = profile.Buttons.FirstOrDefault(candidate => candidate.Key == button.Key);
+                var stock = SolidCraftDefaults.SolidButtons()
+                    .Single(candidate => candidate.Key == button.Key);
+                return main is not null && SameBinding(main, stock);
+            });
+            profile.Contexts.Add(new ProfileContextDefinition
+            {
+                Id = id, Name = name, Buttons = eligible.ToList()
+            });
+            changed = true;
+        }
+        return changed;
+    }
 
     private static bool AddMissingStarterProfiles(List<ProfileDefinition> profiles, ProfileDefinition global,
         bool allowStockGenericFunctions)
