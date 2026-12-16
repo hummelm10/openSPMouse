@@ -13,6 +13,7 @@ AppId=OpenSPMouse.SpacePilotPro
 AppName=OpenSPMouse
 AppVersion={#AppVersion}
 AppPublisher=OpenSPMouse contributors
+AppMutex=Local\OpenSPMouse
 DefaultDirName={localappdata}\Programs\OpenSPMouse
 DefaultGroupName=OpenSPMouse
 PrivilegesRequired=lowest
@@ -27,6 +28,10 @@ SetupIconFile=..\assets\branding\openspmouse.ico
 LicenseFile=..\LICENSE
 InfoAfterFile=LCD-setup.txt
 UninstallDisplayIcon={app}\OpenSPMouse.App.exe
+
+[Messages]
+SetupAppRunningError=OpenSPMouse is still running in the notification area.%n%nRight-click its tray icon and choose Exit. Closing the window only hides it.%n%nClick OK after it exits, or Cancel to stop setup.
+UninstallAppRunningError=OpenSPMouse is still running in the notification area.%n%nRight-click its tray icon and choose Exit. Closing the window only hides it.%n%nClick OK after it exits, or Cancel to stop uninstalling.
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
