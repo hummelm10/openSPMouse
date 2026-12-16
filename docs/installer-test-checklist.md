@@ -1,6 +1,6 @@
 # Separate installer test checklist
 
-Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.8) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.9) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
 
 ## Before installing
 
@@ -21,5 +21,9 @@ Use the two private GitHub prereleases separately: the [OpenSPMouse core install
 1. Download the Fusion-only EXE from the private Fusion repository's prerelease and install it while Fusion is closed.
 2. With its files complete and Fusion still closed, the missing/disconnected banner should be absent. Open Fusion with a design. While Fusion is starting, the banner may briefly say **add-in not connected**; it should disappear after its auto-started add-in connects.
 3. Check smooth cap pan/zoom/rotation, one dedicated view key, a numbered tap and hold action, and a Design tab or Sketch LCD page change. Close Fusion. The disconnected banner should disappear; it should return only if Fusion is running and the add-in fails to connect.
+
+## Tray exit check
+
+1. With OpenSPMouse still running in the tray, start the core installer again; when ready to remove the test install, start its uninstaller the same way. Each must ask you to exit OpenSPMouse first, then continue after you choose **Exit** from the tray icon and click **OK**. The uninstaller must leave no tray process.
 
 If a driver, app, or add-in step fails, send the exact dialog text and the last step completed. The driver installer must never bind `MI_01` to WinUSB. This prerelease test checks one Windows 11 device and USB port; Windows 10, another USB port, and a clean system still need testing. A signed exact-device package remains the fallback if inbox selection cannot meet those checks.
