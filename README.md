@@ -5,7 +5,13 @@
 
 OpenSPMouse is an independently developed Windows companion for the SpacePilot Pro (USB `046D:C629`). It targets Windows 10 and 11 x64 and uses Windows HID for six-axis and button input. Its LCD transport uses WinUSB on the device's separate `MI_00` interface; no custom kernel driver is required.
 
-The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 display preview. Its LCD applets include the function-key page, a picture slideshow using user-selected images, and a moving digital clock. It has native navigation bridges for SolidCraft and MitCad. The personal Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
+The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 display preview. Its LCD applets include the function-key page, a picture slideshow using user-selected images, and a moving digital clock. It has native navigation bridges for SolidCraft and MitCad. The Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
+
+## Install the preview
+
+Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.6). It includes the .NET runtime and the stock profiles, even when a CAD program is not installed. Its LCD guide opens the bundled Zadig utility without PowerShell typing. In Zadig, bind **only** SpacePilot PRO LCM (Interface 0), USB ID `046D:C629:00`, to WinUSB; leave `MI_01` on Windows HID. The [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
+
+For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.4) from its private repository. The core installer has Fusion mappings but no add-in files; it shows a prominent warning until the separate add-in is installed. The combined core/Fusion bundle is for local testing and is not a GitHub release.
 
 ## Build and run
 
@@ -28,7 +34,7 @@ For legacy-software warnings, profiles, application pages, LCD applets, and scre
 | --- | --- | --- |
 | SolidCraft | Device-app motion bridge on `127.0.0.1:8765` and authenticated local tool/context channel | Enable **Navigate with the 3D mouse** and **Navigate with a device app** under 3D mouse settings, plus **Assistant → Agents through MCP → Let AI agents connect** for tools and pages. Apply the SolidCraft settings. See [SolidCraft setup and verification](docs/solidcraft-verification.md). |
 | MitCad | `mitcad-cli.exe mcp --connect` bridge by default; optional native device mode | Turn off MitCad's own 3D mouse input when using the starter MCP Bridge profile, so each movement and button runs once. Native mode gives MitCad sole control of motion and buttons; OpenSPMouse mappings are inactive and its LCD page is informational. Turn MitCad's device input back on for that mode. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
-| Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private Fusion-only or combined personal release. The core-only app retains its Fusion profile when the add-in is absent. |
+| Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the separate Fusion add-in from its private release. The core app retains its Fusion profile when the add-in is absent. |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 
 The [architecture](docs/architecture.md) and [hardware notes](docs/hardware-protocol.md) document the independent implementation and current verification status.
