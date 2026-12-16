@@ -13,6 +13,39 @@ $zadigHash = '4ECAA95DF3DA3621486A043AEF8B3050B8BAFE7C901402871E816229EF82039B'
 $zadigPath = Join-Path $PSScriptRoot 'zadig-2.9.exe'
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'OpenSPMouse\driver-state'
 
+# Native dialogs keep the installed guide usable when PowerShell runs hidden.
+# MB_TOPMOST and MB_SETFOREGROUND keep them visible above the installer.
+if (-not ('OpenSPMouseLcdDialog' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class OpenSPMouseLcdDialog {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "MessageBoxW")]
+    public static extern int Show(IntPtr owner, string message, string title, uint flags);
+}
+'@
+}
+
+function Show-LcdDialog([string]$message, [uint32]$buttons, [uint32]$icon, [uint32]$defaultButton = 0) {
+    $flags = [uint32](0x00040000 -bor 0x00010000 -bor $buttons -bor $icon -bor $defaultButton)
+    return [OpenSPMouseLcdDialog]::Show([IntPtr]::Zero, $message, 'OpenSPMouse LCD setup', $flags)
+}
+
+function Show-LcdInfo([string]$message) {
+    [void](Show-LcdDialog $message 0 0x40)
+}
+
+function Confirm-LcdAction([string]$message) {
+    # Yes/No, warning icon, default to No.
+    return (Show-LcdDialog $message 4 0x30 0x100) -eq 6
+}
+
+function Retry-LcdConnection {
+    # Retry/Cancel, information icon, default to Cancel.
+    $message = "The SpacePilot Pro LCD interface (MI_00) is not connected.`n`nConnect one SpacePilot Pro, wait for Windows to detect it, then choose Retry. Choose Cancel to set up the LCD later from the Start menu. No reinstall is needed."
+    return (Show-LcdDialog $message 5 0x40 0x100) -eq 4
+}
+
 function Get-DeviceProperty([string]$instanceId, [string]$name) {
     $property = Get-PnpDeviceProperty -InstanceId $instanceId `
         -KeyName "DEVPKEY_Device_$name" -ErrorAction SilentlyContinue
@@ -154,7 +187,8 @@ function Remove-ExactLcdPackage($state) {
     if ($ConfirmedByUninstaller) {
         Write-Host 'The uninstaller already confirmed driver removal. Proceeding after the exact-device audit.'
     } else {
-        if ((Read-Host "Type REMOVE MI_00 to remove $inf, or press Enter to cancel") -cne 'REMOVE MI_00') {
+        $message = "Remove the WinUSB driver package $inf from the exact SpacePilot Pro LCD child (MI_00)?`n`n$($state.Lcd.InstanceId)`n`nThe package is used by no other installed device. MI_01 HID, vendor drivers, and Zadig certificates will stay in place. Windows may leave the LCD unbound until you reinstall the previous driver."
+        if (-not (Confirm-LcdAction $message)) {
             Write-Host 'No driver package was removed.'
             return $false
         }
@@ -172,6 +206,7 @@ function Remove-ExactLcdPackage($state) {
         throw 'The MI_01 Microsoft HID check failed after package removal. Inspect Device Manager.'
     }
     Write-Host "$inf was removed. MI_01 remains on Microsoft HID. Replug the device, then reinstall the saved 3DxWare package if you want its LCD driver back."
+    Show-LcdInfo "$inf was removed from MI_00. MI_01 remains on Microsoft HID. Replug the SpacePilot Pro, then reinstall your saved 3DxWare package if you want its LCD driver back."
     return $true
 }
 
@@ -192,10 +227,7 @@ try {
 
     if ($Action -eq 'Guide') {
         while (-not (Test-LcdConnected)) {
-            Write-Host 'The SpacePilot Pro LCD interface (MI_00) is not connected.'
-            Write-Host 'Plug in one SpacePilot Pro, wait for Windows to detect it, then retry.'
-            Write-Host 'You can also run Configure SpacePilot Pro LCD from the Start menu later; no reinstall is needed.'
-            if ((Read-Host 'Press Enter to retry, or type LATER to finish') -ieq 'LATER') {
+            if (-not (Retry-LcdConnection)) {
                 Write-Host 'LCD setup deferred. Six-axis and button profiles can still be used through MI_01 HID.'
                 exit 0
             }
@@ -209,7 +241,8 @@ try {
         $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
         $elevated = Start-Process -FilePath (Join-Path $env:WINDIR `
             'System32\WindowsPowerShell\v1.0\powershell.exe') -Verb RunAs `
-            -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded) `
+            -ArgumentList @('-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $encoded) `
+            -WindowStyle Hidden `
             -Wait -PassThru
         exit $elevated.ExitCode
     }
@@ -226,7 +259,8 @@ try {
         Write-Host 'Choose Update driver > Browse my computer > Let me pick, then choose the previous driver if offered.'
         Write-Host 'If Windows no longer offers it, reinstall the vendor package saved before switching. Never change MI_01 or the composite parent.'
         Write-Host 'Keep the external vendor backup; this utility never deletes driver packages or trust certificates.'
-        if ((Read-Host 'Type OPEN to open Device Manager, or press Enter to finish') -eq 'OPEN') {
+        $message = "Open Device Manager to restore the exact SpacePilot Pro LCD child (MI_00)?`n`nChoose Update driver > Browse my computer > Let me pick, or reinstall the saved vendor package. Leave MI_01 HID and the composite parent unchanged."
+        if (Confirm-LcdAction $message) {
             Start-Process devmgmt.msc
         }
         exit 0
@@ -259,6 +293,9 @@ try {
     }
     if ($state.LcdWinUsb) {
         Write-Host 'The exact LCD child already uses WinUSB. No driver change is needed.'
+        if ($Action -eq 'Guide') {
+            Show-LcdInfo 'The SpacePilot Pro LCD already uses WinUSB. No driver change is needed. OpenSPMouse can now show the LCD function page.'
+        }
         exit 0
     }
     Assert-BundledZadig
@@ -270,20 +307,21 @@ try {
     Write-Host 'Zadig is signed by Akeo Consulting, but it generates a locally signed driver package and adds its certificate to Windows trust stores.'
     Write-Host 'In Zadig: Options > List All Devices; select SpacePilot PRO LCM (Interface 0). Confirm USB ID 046D:C629:00.'
     Write-Host 'Choose WinUSB > Replace Driver. Do not select the composite parent or MI_01.'
-    if ((Read-Host 'Type MI_00 to open Zadig, or press Enter to cancel') -cne 'MI_00') {
-        Write-Host 'No driver change was requested.'
-        exit 0
-    }
+    Show-LcdInfo "Zadig will open now. In Zadig, choose Options > List All Devices and select SpacePilot PRO LCM (Interface 0). Confirm USB ID 046D:C629:00, choose WinUSB, then Replace Driver. Do not select MI_01 or the composite parent. Zadig may request administrator approval and adds a locally signed driver certificate."
     Start-Process -FilePath $zadigPath -Verb RunAs -Wait
     Start-Sleep -Seconds 2
     $after = Get-SpacePilotState
     Show-State $after
     if (-not ($after.LcdWinUsb -and $after.InputMicrosoftHid)) {
-        throw 'Binding was not verified. Replug the SpacePilot Pro if requested, then run Verify from the Start menu.'
+        throw 'Binding was not verified. Replug the SpacePilot Pro if requested, then run Configure SpacePilot Pro LCD again from the Start menu.'
     }
     Write-Host 'Driver binding verified. Open OpenSPMouse to test the LCD and physical controls.'
+    Show-LcdInfo 'The LCD is now bound to WinUSB and MI_01 remains on Microsoft HID. Open OpenSPMouse to test the LCD and physical controls.'
     exit 0
 } catch {
     Write-Host "LCD setup: $($_.Exception.Message)" -ForegroundColor Red
+    if ($Action -in @('Guide', 'Remove', 'Rollback')) {
+        [void](Show-LcdDialog "LCD setup could not complete:`n`n$($_.Exception.Message)`n`nNo other USB driver will be changed by this helper." 0 0x10)
+    }
     exit 1
 }
