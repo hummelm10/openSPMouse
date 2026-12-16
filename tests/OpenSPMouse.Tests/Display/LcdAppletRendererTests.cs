@@ -1,0 +1,125 @@
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using OpenSPMouse.App;
+using OpenSPMouse.App.Hardware;
+using OpenSPMouse.Core.Display;
+
+namespace OpenSPMouse.Tests.Display;
+
+public sealed class LcdAppletRendererTests
+{
+    [Fact]
+    public void ChooserProducesDistinctFrozenFramesAtLcdResolution()
+    {
+        RunOnSta(() =>
+        {
+            var keys = LcdAppletRenderer.RenderChooser(LcdAppletPage.FunctionPage);
+            var pictures = LcdAppletRenderer.RenderChooser(LcdAppletPage.PictureViewer);
+            var blank = LcdAppletRenderer.RenderChooser(LcdAppletPage.Clock, 0);
+
+            Assert.Equal(SpacePilotProDisplay.Width, keys.Preview.PixelWidth);
+            Assert.Equal(SpacePilotProDisplay.Height, keys.Preview.PixelHeight);
+            Assert.True(keys.Preview.IsFrozen);
+            Assert.Equal(SpacePilotProDisplay.Rgb565Bytes, keys.Rgb565.Length);
+            Assert.NotEqual(keys.Rgb565, pictures.Rgb565);
+            Assert.All(blank.Rgb565, value => Assert.Equal((byte)0, value));
+        });
+    }
+
+    [Fact]
+    public void PictureAndClockContentMovesWhenShiftIndexAdvances()
+    {
+        RunOnSta(() =>
+        {
+            var imagePixels = Enumerable.Repeat((byte)255, 16 * 16 * 4).ToArray();
+            var image = BitmapSource.Create(16, 16, 96, 96, PixelFormats.Bgra32,
+                null, imagePixels, 16 * 4);
+            image.Freeze();
+
+            var pictureA = LcdAppletRenderer.RenderPicture(image, null, false,
+                fill: false, shiftIndex: 0);
+            var pictureB = LcdAppletRenderer.RenderPicture(image, null, false,
+                fill: false, shiftIndex: 1);
+            Assert.NotEqual(pictureA.Rgb565, pictureB.Rgb565);
+
+            var time = new DateTime(2026, 12, 15, 18, 35, 0);
+            var clockA = LcdAppletRenderer.RenderClock(time, true, true, 0);
+            var clockB = LcdAppletRenderer.RenderClock(time, true, true, 1);
+            Assert.NotEqual(clockA.Rgb565, clockB.Rgb565);
+            Assert.Equal(SpacePilotProDisplay.Rgb565Bytes, clockA.Rgb565.Length);
+        });
+    }
+
+    [Fact]
+    public void SettingsShowsSelectionAndUsesTheSavedImageBrightness()
+    {
+        RunOnSta(() =>
+        {
+            var brightness = LcdAppletRenderer.RenderSettings(
+                LcdSettingsItem.Brightness, 70);
+            var desktop = LcdAppletRenderer.RenderSettings(
+                LcdSettingsItem.DesktopSettings, 70);
+            var blank = LcdAppletRenderer.RenderSettings(
+                LcdSettingsItem.Brightness, 0);
+
+            Assert.Equal(SpacePilotProDisplay.Rgb565Bytes, brightness.Rgb565.Length);
+            Assert.Equal(SpacePilotProDisplay.Width, brightness.Preview.PixelWidth);
+            Assert.Equal(SpacePilotProDisplay.Height, brightness.Preview.PixelHeight);
+            Assert.NotEqual(brightness.Rgb565, desktop.Rgb565);
+            Assert.All(blank.Rgb565, value => Assert.Equal((byte)0, value));
+        });
+    }
+
+    [Fact]
+    public void OptionalAppletFramesCanBeExportedForVisualInspection()
+    {
+        var directory = Environment.GetEnvironmentVariable("OPENSPMOUSE_LCD_APPLET_PREVIEW_DIR");
+        if (string.IsNullOrWhiteSpace(directory)) return;
+        RunOnSta(() =>
+        {
+            Directory.CreateDirectory(directory);
+            var pixels = new byte[96 * 64 * 4];
+            for (var y = 0; y < 64; y++)
+            for (var x = 0; x < 96; x++)
+            {
+                var index = (y * 96 + x) * 4;
+                pixels[index] = (byte)(80 + x);
+                pixels[index + 1] = (byte)(45 + y * 2);
+                pixels[index + 2] = (byte)(16 + x * 2);
+                pixels[index + 3] = 255;
+            }
+            var picture = BitmapSource.Create(96, 64, 96, 96,
+                PixelFormats.Bgra32, null, pixels, 96 * 4);
+            picture.Freeze();
+            Save("chooser.png", LcdAppletRenderer.RenderChooser(LcdAppletPage.PictureViewer).Preview);
+            Save("settings.png", LcdAppletRenderer.RenderSettings(
+                LcdSettingsItem.Brightness, 100).Preview);
+            Save("picture.png", LcdAppletRenderer.RenderPicture(picture, null, false,
+                fill: true, shiftIndex: 1).Preview);
+            Save("clock.png", LcdAppletRenderer.RenderClock(
+                new DateTime(2026, 12, 15, 18, 35, 0), false, true, 1).Preview);
+
+            void Save(string name, BitmapSource frame)
+            {
+                using var stream = File.Create(Path.Combine(directory, name));
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(frame));
+                encoder.Save(stream);
+            }
+        });
+    }
+
+    private static void RunOnSta(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "LCD applet rendering stalled");
+        if (failure is not null) throw failure;
+    }
+}

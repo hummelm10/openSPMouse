@@ -17,7 +17,9 @@ If `MI_00` already uses WinUSB and the app reports the LCD connected, skip this 
 
 OpenSPMouse itself runs in the signed-in user's desktop session; it should not need elevation. Its device status page should show both input and display as connected. The profile importer only reads a selected XML file and never changes it.
 
-LCD brightness defaults to 100%. Adjust it with the GUI brightness buttons or the bezel Up/Down keys; the setting is saved in `%APPDATA%\OpenSPMouse\profiles.json`.
+LCD brightness defaults to 100%. Adjust it with the GUI brightness buttons or press the bezel Settings key and use Left/Right on the Brightness row; the setting is saved in `%APPDATA%\OpenSPMouse\profiles.json`.
+
+On the LCD, press Menu to choose Function Keys, Picture Viewer, or Clock. Use Up/Down to choose and OK to open; Back returns to the function page. Set the Picture Viewer folder, slide interval, clock format, and automatic idle delay in the desktop **LCD preview** tab. Clock appears automatically when the idle picture folder has no images.
 
 ## Rollback
 

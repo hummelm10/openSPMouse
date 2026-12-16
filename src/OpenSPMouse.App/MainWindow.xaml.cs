@@ -12,6 +12,7 @@ using Microsoft.Win32;
 using OpenSPMouse.App.Hardware;
 using OpenSPMouse.App.Integrations;
 using OpenSPMouse.Core;
+using OpenSPMouse.Core.Display;
 using OpenSPMouse.Core.Profiles;
 using TextBox = System.Windows.Controls.TextBox;
 using ComboBox = System.Windows.Controls.ComboBox;
@@ -31,8 +32,13 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private readonly SemaphoreSlim _displayRefreshGate = new(1, 1);
     private readonly DispatcherTimer _longHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(25) };
+    private readonly DispatcherTimer _appletTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _pictureTransitionTimer = new()
+        { Interval = TimeSpan.FromMilliseconds(120) };
     private readonly Stopwatch _buttonClock = Stopwatch.StartNew();
+    private readonly Stopwatch _appletClock = Stopwatch.StartNew();
     private readonly ButtonGestureTracker _buttonGestures = new();
+    private readonly LcdAppletController _applets = new();
     private readonly HashSet<int> _dedicatedFunctionHolds = [];
     private readonly HashSet<int> _forwardedButtons = [];
     private readonly Dictionary<int, string> _heldModifiers = [];
@@ -63,6 +69,21 @@ public partial class MainWindow : Window
     private bool _editorPreviewPinned;
     private bool _exitRequested;
     private bool _dirty;
+    private IReadOnlyList<string> _pictureFiles = [];
+    private BitmapSource? _pictureImage;
+    private string? _pictureImagePath;
+    private string? _pictureScanError;
+    private CancellationTokenSource? _pictureScanCancel;
+    private CancellationTokenSource? _pictureLoadCancel;
+    private int _pictureLoadVersion;
+    private TimeSpan _lastPictureAdvance;
+    private int _lastShiftIndex = -1;
+    private long _lastClockMinute = -1;
+    private byte[]? _pictureTransitionFromFrame;
+    private LcdPictureTransitionKind _pictureTransitionKind;
+    private int _pictureTransitionSeed;
+    private TimeSpan _pictureTransitionStarted;
+    private static readonly TimeSpan PictureTransitionDuration = TimeSpan.FromMilliseconds(720);
     private int _reconnectTicks;
     private long _displayConnectionVersion;
     private long _displayRefreshVersion;
@@ -81,6 +102,7 @@ public partial class MainWindow : Window
         _activeProfile = _profiles.GlobalProfile;
         InitializeComponent();
         UpdateBrightnessLabel();
+        LoadAppletSettings();
         _loadingEditor = true;
         ProfileList.ItemsSource = _profiles.Profiles;
         ButtonKeyCombo.ItemsSource = Enumerable.Range(1, 64).ToArray();
@@ -93,6 +115,8 @@ public partial class MainWindow : Window
         _foregroundTimer.Tick += ForegroundTimer_Tick;
         _displayTimer.Tick += DisplayTimer_Tick;
         _longHoldTimer.Tick += LongHoldTimer_Tick;
+        _appletTimer.Tick += AppletTimer_Tick;
+        _pictureTransitionTimer.Tick += PictureTransitionTimer_Tick;
         _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() => IntegrationStatus.Text = status);
         _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
         {
@@ -137,6 +161,8 @@ public partial class MainWindow : Window
         catch (Exception ex) { IntegrationStatus.Text = ex.Message; }
         ForegroundTimer_Tick(this, EventArgs.Empty);
         _foregroundTimer.Start();
+        _appletTimer.Start();
+        _ = ScanPicturesAsync();
         RequestDisplayRefresh();
     }
 
@@ -243,6 +269,10 @@ public partial class MainWindow : Window
         _foregroundTimer.Stop();
         _displayTimer.Stop();
         _longHoldTimer.Stop();
+        _appletTimer.Stop();
+        _pictureTransitionTimer.Stop();
+        _pictureScanCancel?.Cancel();
+        _pictureLoadCancel?.Cancel();
         Interlocked.Increment(ref _displayConnectionVersion);
         SaveCurrentEditor();
         if (_dirty) SaveProfiles();
@@ -262,6 +292,7 @@ public partial class MainWindow : Window
             DisplayStatus.Text = connected ? "Connected" : "Unavailable";
             if (connected)
             {
+                _lastBezelMask = 0;
                 var connection = Interlocked.Increment(ref _displayConnectionVersion);
                 _ = ApplyBrightnessAsync();
                 _ = RefreshAfterDisplayConnectAsync(connection);
@@ -308,7 +339,11 @@ public partial class MainWindow : Window
 
     private void OnMotion(MotionFrame motion)
     {
-        _integrations.UpdateMotion(_activeProfile.Axes.Apply(motion));
+        var applied = _activeProfile.Axes.Apply(motion);
+        if ((!applied.IsZero || IsMeaningfulAppletMotion(motion, _activeProfile.Axes.DeadZone)) &&
+            _applets.HandleCapMotion(_appletClock.Elapsed))
+            RequestDisplayRefresh();
+        _integrations.UpdateMotion(applied);
     }
 
     private void OnButton(ButtonEvent edge)
@@ -318,6 +353,11 @@ public partial class MainWindow : Window
         var editingKey = dedicatedHold ? physicalKey : edge.Key;
         if (edge.Down)
         {
+            if (editingKey is >= 13 and <= 17)
+            {
+                if (_applets.HandleNumberedKey(_appletClock.Elapsed)) RequestDisplayRefresh();
+            }
+            else _applets.NoteDeviceActivity(_appletClock.Elapsed);
             LastPressedText.Text = dedicatedHold
                 ? $"Last pressed: {edge.Key} (function key {physicalKey - 12} held)"
                 : "Last pressed: " + edge.Key;
@@ -576,23 +616,13 @@ public partial class MainWindow : Window
             foreach (var (bit, name) in new (ushort Bit, string Name)[]
             {
                 (0x01, "Settings"), (0x02, "Back"), (0x04, "Menu"), (0x08, "OK"),
-                (0x10, "Right"), (0x20, "Left"), (0x40, "Brightness −"),
-                (0x80, "Brightness +"), (0x200, "Light")
+                (0x10, "Right"), (0x20, "Left"), (0x40, "Down"),
+                (0x80, "Up"), (0x200, "Light")
             })
                 if ((pressed & bit) != 0) names.Add(name);
             LastLcdKeyStatus.Text = names.Count == 0 ? $"Unknown 0x{pressed:X}" : string.Join(", ", names);
         }
-        if ((pressed & 0x200) != 0)
-        {
-            if (_brightness != 0) { _savedBrightness = _brightness; _brightness = 0; }
-            else _brightness = _savedBrightness;
-            UpdateBrightnessLabel();
-            _ = ApplyBrightnessAsync();
-        }
-        if ((pressed & 0x40) != 0) _ = SetPreferredBrightnessAsync((byte)Math.Max(0, _brightness - 10));
-        if ((pressed & 0x80) != 0) _ = SetPreferredBrightnessAsync((byte)Math.Min(100, _brightness + 10));
-        if ((pressed & (0x01 | 0x04)) != 0) ShowFromTray(); // Settings or Menu
-        if ((pressed & (0x02 | 0x08)) != 0) RequestDisplayRefresh(); // Back or OK
+        if (pressed != 0) HandleAppletBezel(pressed);
     }
 
     private void ProfileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1048,15 +1078,54 @@ public partial class MainWindow : Window
         {
             var source = LcdDisplaySourceSelector.Select(_editorPreviewMode,
                 _editingProfile, _editingContextId, _activeProfile, _activeContext);
-            var frame = LcdPreviewRenderer.Render(source.Profile,
-                _profiles.GlobalProfile, _brightness, source.ContextId);
+            var mode = _applets.Mode;
+            var frame = mode switch
+            {
+                LcdDisplayMode.Chooser => LcdAppletRenderer.RenderChooser(
+                    _applets.ChooserSelection, _brightness),
+                LcdDisplayMode.Settings => LcdAppletRenderer.RenderSettings(
+                    _applets.SettingsSelection, _brightness),
+                LcdDisplayMode.PictureViewer => LcdAppletRenderer.RenderPicture(
+                    _pictureImage, _pictureImage is null
+                        ? _pictureScanError ?? (_pictureFiles.Count > 0 ? "Loading picture…" : null)
+                        : null,
+                    _applets.PicturePaused, _profiles.LcdApplets.PictureFill,
+                    AppletShiftIndex(_appletClock.Elapsed), _brightness),
+                LcdDisplayMode.Clock => LcdAppletRenderer.RenderClock(DateTime.Now,
+                    _applets.Use24HourClock, _applets.ClockDateVisible,
+                    AppletShiftIndex(_appletClock.Elapsed), _brightness),
+                _ => LcdPreviewRenderer.Render(source.Profile,
+                    _profiles.GlobalProfile, _brightness, source.ContextId)
+            };
+            if (mode == LcdDisplayMode.PictureViewer &&
+                _pictureTransitionFromFrame is { } previousFrame)
+            {
+                var progress = (_appletClock.Elapsed - _pictureTransitionStarted) /
+                    PictureTransitionDuration;
+                if (progress >= 1)
+                    StopPictureTransition();
+                else
+                {
+                    var pixels = LcdPictureTransition.Blend(previousFrame,
+                        frame.Rgb565, _pictureTransitionKind, progress,
+                        _pictureTransitionSeed);
+                    frame = (LcdPictureTransition.CreatePreview(pixels), pixels);
+                }
+            }
             LcdPreviewImage.Source = frame.Preview;
             var contextName = source.Profile.Contexts.FirstOrDefault(context =>
                 string.Equals(context.Id, source.ContextId, StringComparison.OrdinalIgnoreCase))?.Name;
             var pageName = source.Profile.Name + (string.IsNullOrWhiteSpace(contextName)
                 ? string.Empty : " · " + contextName);
-            PreviewPageStatus.Text = source.IsEditorPreview
-                ? "Selected page on device: " + pageName : "Live page: " + pageName;
+            PreviewPageStatus.Text = mode switch
+            {
+                LcdDisplayMode.Chooser => "LCD applet chooser",
+                LcdDisplayMode.Settings => "LCD settings",
+                LcdDisplayMode.PictureViewer => "LCD applet: Picture Viewer",
+                LcdDisplayMode.Clock => "LCD applet: Clock",
+                _ => source.IsEditorPreview
+                    ? "Selected page on device: " + pageName : "Live page: " + pageName
+            };
             if (_display?.IsConnected != true) return;
             await _displayRefreshGate.WaitAsync();
             try

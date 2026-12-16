@@ -4,9 +4,10 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 9;
+    public const int CurrentSchemaVersion = 10;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
+    public LcdAppletPreferences LcdApplets { get; set; } = new();
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
     [JsonIgnore]
     public bool HasUnsavedProfileMigration { get; private set; }
@@ -492,6 +493,9 @@ public sealed class ProfileDocument
             throw new InvalidDataException($"Unsupported profile schema version {SchemaVersion}.");
         if (LcdBrightnessPercent is < 0 or > 100)
             throw new InvalidDataException("LCD brightness must be between 0 and 100 percent.");
+        if (LcdApplets is null)
+            throw new InvalidDataException("LCD applet settings are missing.");
+        LcdApplets.Validate();
         if (Profiles is null)
             throw new InvalidDataException("The profile list is missing.");
         if (Profiles.Count(p => p.IsGlobal) != 1)

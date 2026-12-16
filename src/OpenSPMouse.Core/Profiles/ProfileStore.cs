@@ -28,6 +28,7 @@ public sealed class ProfileStore
         // Schema 6 adds generic Global keys. Earlier schemas also need Fusion
         // tool pages. Schema 7 adds stock numbered-key holds. Schema 8 corrects
         // one Direct Mesh hold. Schema 9 adds the separate 3D PCB page.
+        // Schema 10 adds independent LCD applet preferences with defaults.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.

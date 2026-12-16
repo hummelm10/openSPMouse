@@ -74,7 +74,8 @@ only to exact, unedited schema 6 stock bindings. Schema 8 corrects the Direct
 Mesh Editing F1 hold from Tessellate to Measure for exact schema 7 stock
 bindings. Schema 9 adds the separately observed 3D PCB workspace page to
 existing Fusion profiles without changing the older Design PCB page or edited
-keys. These migrations preserve customized and removed keys.
+keys. Schema 10 adds independent LCD applet preferences. These migrations
+preserve customized and removed keys.
 
 The sketch shortcuts have been exercised in Fusion. The new Solid tools and
 other tab pages, especially commands in hidden Assembly and PCB contexts,

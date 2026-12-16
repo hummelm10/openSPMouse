@@ -145,9 +145,9 @@
                             </Grid></GroupBox>
                             <TextBlock Text="Choose a named action above, or enter a custom shortcut (for example Ctrl+Shift+Z). App commands require a supported integration. Restore default uses the bundled icon for this profile, context, and physical key; it cannot recover a previously chosen custom file." Foreground="#61758A" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
                         </StackPanel></ScrollViewer></TabItem>
-                        <TabItem Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
+                        <TabItem x:Name="LcdTab" Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="The editor shows the selected profile and Buttons mapping context on the physical LCD. Return to an application to resume its live page. Bezel left and right are reserved for later pages." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,9"/>
+                            <TextBlock Text="Function keys follow the active application. Bezel Menu opens the applet chooser; Up/Down navigate it. Bezel Settings opens on-device brightness controls. Picture Viewer and Clock leave CAD mappings active." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,9"/>
                             <CheckBox x:Name="FollowActivePreviewCheck" Content="Follow last active application when editor opens" IsChecked="True"
                                       Checked="FollowActivePreview_Changed" Unchecked="FollowActivePreview_Changed" Margin="3,0,0,6"/>
                             <TextBlock x:Name="PreviewPageStatus" Text="Preview page: checking" Foreground="#385371"
@@ -155,6 +155,44 @@
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><Button Content="Show selected page on device" Click="RefreshDisplay_Click"/>
                                 <Button Content="Brightness −" Click="BrightnessDown_Click"/><Button Content="Brightness +" Click="BrightnessUp_Click"/>
                                 <TextBlock x:Name="BrightnessStatus" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Content="Function keys" Click="ShowFunctionPage_Click"/>
+                                <Button Content="Picture Viewer" Click="ShowPictureViewer_Click"/>
+                                <Button Content="Clock" Click="ShowClock_Click"/>
+                            </StackPanel>
+                            <Expander x:Name="AppletSettingsExpander" Header="Picture Viewer and Clock settings" Margin="3,0,3,10" MaxWidth="640" HorizontalAlignment="Left">
+                                <StackPanel Margin="8,8,8,4">
+                                    <TextBlock Text="Picture folder" FontWeight="SemiBold"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,7">
+                                        <TextBox x:Name="PictureFolderBox" Width="490"/>
+                                        <Button Content="Browse…" Click="PictureFolderBrowse_Click"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="Change picture every" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="PictureIntervalBox" Width="55" Margin="6,0,3,0"/>
+                                        <TextBlock Text="seconds" VerticalAlignment="Center"/>
+                                        <CheckBox x:Name="PictureShuffleCheck" Content="Shuffle" Margin="18,0,0,0" VerticalAlignment="Center"/>
+                                        <CheckBox x:Name="PictureFillCheck" Content="Fill screen (crop edges)" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <TextBlock Text="After device inactivity" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="AppletIdleSecondsBox" Width="60" Margin="6,0,3,0"/>
+                                        <TextBlock Text="seconds (0 = off), show" VerticalAlignment="Center"/>
+                                        <ComboBox x:Name="IdleAppletCombo" Width="130" DisplayMemberPath="Name" Margin="6,0,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <CheckBox x:Name="Clock24HourCheck" Content="24-hour clock"/>
+                                        <CheckBox x:Name="ClockDateCheck" Content="Show date" Margin="18,0,0,0"/>
+                                        <TextBlock Text="Shift image every" Margin="20,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="AppletShiftSecondsBox" Width="55" Margin="6,0,3,0"/>
+                                        <TextBlock Text="seconds" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Apply LCD settings" Click="ApplyAppletSettings_Click"/>
+                                        <TextBlock x:Name="PictureLibraryStatus" Text="Picture folder: checking" Foreground="#526B84" TextWrapping="Wrap" VerticalAlignment="Center" Margin="9,0,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
                             <Border Background="Black" Width="640" Height="480" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">
                                 <Image x:Name="LcdPreviewImage" Stretch="Fill" Width="640" Height="480"/></Border>
                         </StackPanel></ScrollViewer></TabItem>

@@ -8,5 +8,22 @@ The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives
 
 Application integrations are intentionally explicit. SolidCraft uses its device-app navigation bridge; MitCad uses its local `mcp --connect` interface; Autodesk Fusion uses an original add-in. Generic profiles provide button shortcuts, not universal six-axis CAD navigation.
 
+## LCD display ownership
+
+`OpenSPMouse.Core.Display.LcdAppletController` owns only the display mode and
+bezel navigation. It receives monotonic time and device events; it never reads
+the foreground application, sends CAD motion, opens files, or writes USB
+frames. `ProfileDocument.LcdApplets` persists display preferences separately
+from per-application motion and button mappings.
+
+`LcdPreviewRenderer` draws function-key mappings; `LcdAppletRenderer` draws the
+chooser, Picture Viewer, and Clock. `PictureLibrary` scans the user's chosen
+folder and decodes one bounded, frozen image off the WPF UI thread. All
+renderers return the same preview/RGB565 frame shape. `MainWindow` selects one
+frame in `RefreshDisplayAsync`, then uses the existing generation check and
+serialized WinUSB writer. Reconnect resends the current mode without changing
+it. Foreground changes still update the function page behind an applet, so a
+future browser profile can share these LCD modes.
+
 Sources: [Microsoft composite USB device enumeration](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/enumeration-of-the-composite-parent-device), [Windows HID collections](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/finding-and-opening-a-hid-collection), [WinUSB](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/windows-desktop-app-for-a-usb-device), [SpacePilot Pro protocol observations](https://github.com/MiguelDLM/3dxdisp-pro), [SolidCraft navigation bridge](https://github.com/tangency-labs/solidcraft/blob/main/docs/3d-mouse.md), [MitCad MCP](https://github.com/mitcad/Mitcad/blob/main/docs/mcp.md), [Fusion viewport API](https://help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/core_Viewport_camera.htm).
 

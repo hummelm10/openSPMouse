@@ -2,7 +2,7 @@
 
 Check one physical behavior at a time on the attached SpacePilot Pro. The
 current Windows 11 candidate uses the latest core and private Fusion checkouts,
-with saved profile schema 9 at 100% brightness. The exact release commit IDs
+with saved profile schema 10 at 100% brightness. The exact release commit IDs
 will be recorded in the private bundle. The
 legacy 3DxWare and Logitech LCD suite were removed from this test computer.
 

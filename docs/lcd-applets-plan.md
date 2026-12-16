@@ -1,30 +1,31 @@
 # LCD applets and bezel keys
 
-OpenSPMouse currently renders one function-key page. Its CAD profile and context
-follow the foreground application. LCD applets are a separate display choice:
+OpenSPMouse renders a function-key page, an on-device chooser, Picture Viewer,
+and Clock. Its CAD profile and context follow the foreground application.
+LCD applets are a separate display choice:
 choosing Picture Viewer or Clock will not change six-axis navigation or button
 mappings for the active CAD application.
 
-## Current bezel behavior
+## Bezel behavior
 
-All nine LCD bezel keys are decoded from the display interface. Menu and
-Settings bring up the desktop app; Back and OK redraw the current page; Left
-and Right have no action. Up and Down change the saved image brightness in 10%
-steps. Light toggles the image off and on. The LCD control transfer has not
+All nine LCD bezel keys are decoded from the display interface. Menu opens the
+on-device chooser. Settings opens an on-device settings page, where Left and
+Right adjust saved image brightness in 10% steps. Up and Down navigate the
+vertical chooser and settings rows. Light toggles the image off and on. The LCD control transfer has not
 visibly changed the physical backlight on the attached device, so image
 blanking should not be presented as switching off the backlight.
 
-## Planned navigation
+## Navigation
 
-| Key | Function page or chooser | Picture Viewer | Clock |
-| --- | --- | --- | --- |
-| Menu | Open the applet chooser | Open the chooser | Open the chooser |
-| Left / Right | Cycle applets directly; in the chooser, move its selection | Previous / next image | Change clock face or format |
-| OK | Open the chooser or activate its selection | Pause / resume slideshow | Show or hide date |
-| Back | Close the chooser or return to Function Page | Return to Function Page | Return to Function Page |
-| Settings | Open the desktop LCD settings for folder, timing, and appearance | Same | Same |
-| Up / Down | Adjust saved image brightness | Same | Same |
-| Light | Blank / restore the image | Same | Same |
+| Key | Function page or chooser | Picture Viewer | Clock | Settings |
+| --- | --- | --- | --- | --- |
+| Menu | Open the applet chooser | Open the chooser | Open the chooser | Open the chooser |
+| Up / Down | Move through chooser choices | Reserved for future picture controls | Reserved for future clock faces | Select Brightness or Desktop settings |
+| Left / Right | Cycle applets directly; also move chooser selection | Previous / next image | Change 12/24-hour format | Adjust brightness when selected |
+| OK | Open the chooser or activate its selection | Pause / resume slideshow | Show or hide date | Open the desktop LCD settings when selected |
+| Back | Close the chooser or return to Function Page | Return to Function Page | Return to Function Page | Return to the previous page |
+| Settings | Open on-device Settings | Same | Same | Return to previous page |
+| Light | Blank / restore the image | Same | Same | Same |
 
 The five numbered keys keep their active profile mappings. When one is pressed
 from an applet, the mapping runs once and the LCD returns to the function page.
@@ -34,37 +35,41 @@ the foreground CAD application still changes the function page behind it.
 
 ## Picture Viewer
 
-- Choose a local image folder in the desktop GUI. Show supported image files in
-  filename order or shuffled order, with an editable interval and fit/fill
-  choice. Skip unreadable files and show a useful empty-folder message.
-- Allow manual opening from the bezel and optional automatic opening after a
-  chosen period without SpacePilot input. Left and Right step between images;
-  OK pauses or resumes. Cap motion returns to the function page without
-  interrupting navigation; a numbered key returns and runs its mapped action
-  once.
-- Avoid a permanently fixed frame or caption. Offer optional image position
-  shifts and pixel dimming or blanking after inactivity. These reduce static
-  content; they do not guarantee prevention of image retention or backlight
-  shutoff.
-- Decode and resize images off the UI thread, bound memory use, and release
-  file handles so a user can replace pictures while the slideshow runs. Use
-  only user-selected or original images.
+- The desktop GUI selects a local image folder, interval, filename or shuffle
+  order, and fit/fill layout. The loader scans at most 5,000 supported files,
+  skips unreadable images, decodes one bounded frame off the UI thread, and
+  releases file handles after decoding. Apply LCD settings rescans the folder,
+  including files added since the previous scan.
+- Manual opening and configurable automatic opening after SpacePilot inactivity
+  are implemented. If no picture is configured, automatic idle opening uses
+  Clock instead. Left and Right step between images; OK pauses or resumes.
+  Meaningful cap motion returns to the function page without interrupting
+  navigation; a numbered key returns and runs its mapped action once.
+- Pictures and optional captions shift position at a configured interval; the
+  slideshow has no fixed title. Slide changes use a short randomly selected
+  fade, wipe, or dissolve. Light blanks the image. Automatic dim/blank
+  after a second idle period remains a later option. These measures do not
+  guarantee prevention of image retention or backlight shutoff.
+- Use only user-selected or original images.
 
 ## Clock
 
-Start with a digital clock using the computer's local time and date, with
-12/24-hour format selection. Move the clock's placement periodically so its
-digits and labels do not stay at one fixed pixel position. Keep the same idle
-dim/blank and return controls as Picture Viewer. Additional clock faces can
+The first digital clock uses the computer's local time and optional date, with
+12/24-hour format selection. Its placement shifts periodically so digits and
+labels do not stay at one fixed pixel position. Additional clock faces can
 follow after the first version works on the physical display.
 
 ## Implementation order and checks
 
-Finish the Fusion gate first. Before MitCad and SolidCraft, add a display-mode
-state machine, the on-device chooser, Picture Viewer, and Clock. Keep this
-controller independent of foreground application identity so a later browser
-profile such as Onshape can use the same LCD pages.
-Keep LCD frame writes serialized with the existing preview and reconnect path.
-Test key press edges, chooser selection, image advance, pause/resume, idle
-start/return, foreground changes, unplug/replug, settings persistence, and the
-actual bezel and screen on the attached SpacePilot Pro.
+The controller and renderers use the existing serialized display refresh path
+and remain independent of foreground application identity, so a later browser
+profile such as Onshape can use the same pages. Automated state, renderer,
+transition, folder-loader, and settings-persistence checks pass. Applying LCD
+settings found a newly added image in an unchanged folder. The desktop preview
+showed Clock and a rotating test-picture folder; the two-second idle test
+switched from Function Page to Clock. On the physical LCD, Menu showed all three
+choices, Up/Down moved the selection, Settings and Left/Right changed brightness,
+and the user's Picture Viewer slides changed with transitions while bezel
+controls remained responsive. Physical clock minute update, selected-applet
+reconnect, and foreground-context checks remain before this applet phase is
+complete. Finish those before MitCad and SolidCraft.

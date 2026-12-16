@@ -5,7 +5,7 @@
 
 OpenSPMouse is an independently developed Windows companion for the SpacePilot Pro (USB `046D:C629`). It targets Windows 10 and 11 x64 and uses Windows HID for six-axis and button input. Its LCD transport uses WinUSB on the device's separate `MI_00` interface; no custom kernel driver is required.
 
-The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 function-key display preview with user-selected images. It has native navigation bridges for SolidCraft and MitCad. The personal Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
+The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 display preview. Its LCD applets include the function-key page, a picture slideshow using user-selected images, and a moving digital clock. It has native navigation bridges for SolidCraft and MitCad. The personal Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
 
 ## Build and run
 
@@ -22,7 +22,7 @@ HID input works with the existing Windows HID binding on `MI_01`. To enable the 
 
 The desktop app checks every few seconds for `3DxService.exe`, `3dxnlserver.exe`, and Logitech `LCDMon.exe` and shows a warning when they are running. Stop them through Task Manager or Windows Services before navigating. Restarting Fusion can relaunch these legacy processes; check that the warning clears after Fusion starts. OpenSPMouse does not stop them automatically.
 
-Profiles are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned schema. LCD brightness defaults to 100% and is saved there when changed with the GUI or the bezel Up/Down keys. The XML importer reads the file you select, shows converted labels and supported actions, and flags actions requiring manual mapping. It does not modify the source XML or copy vendor artwork.
+Profiles and LCD applet settings are stored in `%APPDATA%\OpenSPMouse\profiles.json` with a versioned schema. LCD brightness defaults to 100% and is saved there when changed with the GUI or the on-device Settings page. The XML importer reads the file you select, shows converted labels and supported actions, and flags actions requiring manual mapping. It does not modify the source XML or copy vendor artwork.
 
 The Global LCD page gives the five numbered keys useful mouse actions in apps without specific mappings: left click, right click, middle click, wheel up, and wheel down. Holding those keys runs Undo, Redo, Copy, Paste, and Cut, respectively. Named app profiles inherit these until their own keys are mapped. The separate base rotation keys (HID 9 and 10) request 90° clockwise and counterclockwise view rolls in supported CAD integrations. The LCD header shows Dominant axis, Pan/Zoom, and Rotation on/off indicators in the same order as their physical buttons (HID 29, 28, and 27). Every mapping and icon can be edited.
 
@@ -31,6 +31,8 @@ New profiles include an Autodesk Fusion starter with editable motion settings an
 The Fusion profile also has a **Sketch** button page. While the private add-in reports an active sketch, function keys 13–17 become Line (`L`), Rectangle (`R`), Circle (`C`), Dimension (`D`), and Project (`P`). In **Buttons**, choose a named action such as **View · Isometric view** or **Fusion tool · Extrude**; the app fills the underlying command value. The editor previews tap and hold icons and offers **Restore default** beside each image. It can change every Fusion tab or Sketch mapping separately. Other app contexts use their normal app or Global mappings.
 
 While the editor is in front, its selected profile and context drive both the LCD preview pane and physical LCD. Opening the editor from CAD initially selects that app's last active page. You can choose another page for inspection or use **Follow last active application** to resume automatic selection. Returning to the CAD window restores its live page and button actions.
+
+The LCD bezel Menu opens the applet chooser; Up/Down choose and OK opens a page. Settings opens on-device brightness controls; Left/Right adjust the selected brightness. Picture Viewer and Clock leave CAD navigation and button mappings active. Choose a local picture folder and slideshow timing under **LCD preview → Picture Viewer and Clock settings**. Applying those settings rescans the folder; slides change with short random fade, wipe, or dissolve transitions. By default, the display opens Picture Viewer after five minutes without SpacePilot input, or Clock when no picture folder is configured. Cap motion or a numbered function key returns to the function page; the key still runs its mapped action. See the [applet controls and remaining hardware checks](docs/lcd-applets-plan.md).
 
 ## Application navigation
 
