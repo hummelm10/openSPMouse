@@ -32,9 +32,16 @@ public sealed class ProfileDocument
     {
         if (string.IsNullOrWhiteSpace(executablePath)) return GlobalProfile;
         var fileName = Path.GetFileName(executablePath);
+        // An exact-path profile must win over a catch-all profile with the same
+        // executable name, regardless of list order.
+        if (!string.Equals(executablePath, fileName, StringComparison.OrdinalIgnoreCase))
+        {
+            var exact = Profiles.FirstOrDefault(p => !p.IsGlobal &&
+                string.Equals(p.Executable, executablePath, StringComparison.OrdinalIgnoreCase));
+            if (exact is not null) return exact;
+        }
         return Profiles.FirstOrDefault(p => !p.IsGlobal &&
-            (string.Equals(p.Executable, executablePath, StringComparison.OrdinalIgnoreCase) ||
-             string.Equals(p.Executable, fileName, StringComparison.OrdinalIgnoreCase))) ?? GlobalProfile;
+            string.Equals(p.Executable, fileName, StringComparison.OrdinalIgnoreCase)) ?? GlobalProfile;
     }
 
     /// <summary>An application can override individual physical keys while inheriting the rest.</summary>

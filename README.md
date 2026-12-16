@@ -16,7 +16,7 @@ dotnet test OpenSPMouse.slnx -c Release
 dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
 ```
 
-To build the current Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1`. It bundles the .NET runtime with the app. The LCD still needs the guided WinUSB step below; the [installer plan](docs/installer-plan.md) tracks the one-step clean-machine goal and its signed driver gate.
+To build the current Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1`. It bundles the .NET runtime and a guided LCD setup utility. The LCD still needs the confirmed WinUSB step below; the [installer plan](docs/installer-plan.md) tracks the one-step clean-machine goal and its signed driver gate. This core-only installer includes the editable Fusion profile but shows a warning until the matching private add-in is connected.
 
 HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the guided WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
 
@@ -28,7 +28,7 @@ For legacy-software warnings, profiles, application pages, LCD applets, and scre
 | --- | --- | --- |
 | SolidCraft | Device-app motion bridge on `127.0.0.1:8765` and authenticated local tool/context channel | Enable **Navigate with the 3D mouse** and **Navigate with a device app** under 3D mouse settings, plus **Assistant → Agents through MCP → Let AI agents connect** for tools and pages. Apply the SolidCraft settings. See [SolidCraft setup and verification](docs/solidcraft-verification.md). |
 | MitCad | `mitcad-cli.exe mcp --connect` bridge by default; optional native device mode | Turn off MitCad's own 3D mouse input when using the starter MCP Bridge profile, so each movement and button runs once. Native mode gives MitCad sole control of motion and buttons; OpenSPMouse mappings are inactive and its LCD page is informational. Turn MitCad's device input back on for that mode. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
-| Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private personal release. |
+| Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the matching add-in from the private Fusion-only or combined personal release. The core-only app retains its Fusion profile when the add-in is absent. |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 
 The [architecture](docs/architecture.md) and [hardware notes](docs/hardware-protocol.md) document the independent implementation and current verification status.

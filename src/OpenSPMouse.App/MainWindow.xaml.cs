@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -11,6 +12,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using OpenSPMouse.App.Hardware;
 using OpenSPMouse.App.Integrations;
+using OpenSPMouse.App.Updates;
 using OpenSPMouse.Core;
 using OpenSPMouse.Core.Display;
 using OpenSPMouse.Core.Profiles;
@@ -39,6 +41,8 @@ public partial class MainWindow : Window
     private readonly Stopwatch _appletClock = Stopwatch.StartNew();
     private readonly ButtonGestureTracker _buttonGestures = new();
     private readonly LcdAppletController _applets = new();
+    private readonly HttpClient _updateHttp = new();
+    private readonly CancellationTokenSource _updateStop = new();
     private readonly HashSet<int> _dedicatedFunctionHolds = [];
     private readonly HashSet<int> _forwardedButtons = [];
     private readonly Dictionary<int, string> _heldModifiers = [];
@@ -69,6 +73,7 @@ public partial class MainWindow : Window
     private bool _editorPreviewPinned;
     private bool _exitRequested;
     private bool _dirty;
+    private ReleaseUpdate? _pendingUpdate;
     private IReadOnlyList<string> _pictureFiles = [];
     private BitmapSource? _pictureImage;
     private string? _pictureImagePath;
@@ -117,7 +122,11 @@ public partial class MainWindow : Window
         _longHoldTimer.Tick += LongHoldTimer_Tick;
         _appletTimer.Tick += AppletTimer_Tick;
         _pictureTransitionTimer.Tick += PictureTransitionTimer_Tick;
-        _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() => IntegrationStatus.Text = status);
+        _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() =>
+        {
+            IntegrationStatus.Text = status;
+            UpdateFusionAddInNotice();
+        });
         _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
         {
             if (!string.Equals(_activeContext, context, StringComparison.Ordinal))
@@ -168,6 +177,62 @@ public partial class MainWindow : Window
         _appletTimer.Start();
         _ = ScanPicturesAsync();
         RequestDisplayRefresh();
+        if (InstalledBuild.TryGetStableVersion(typeof(MainWindow).Assembly, out var installed))
+            _ = CheckForUpdatesAfterStartupAsync(installed,
+                new DispatcherSynchronizationContext(Dispatcher));
+    }
+
+    private async Task CheckForUpdatesAfterStartupAsync(SemanticVersion installed,
+        SynchronizationContext uiContext)
+    {
+        try
+        {
+            // Device and integration startup should finish before optional network work.
+            await Task.Delay(TimeSpan.FromSeconds(10), _updateStop.Token).ConfigureAwait(false);
+            await UpdatePromptCoordinator.CheckAndPostAsync(
+                new GitHubReleaseUpdateChecker(_updateHttp), installed, uiContext,
+                OfferUpdate, _updateStop.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { /* Update checks must not interrupt device operation. */ }
+    }
+
+    private void OfferUpdate(ReleaseUpdate update)
+    {
+        if (_exitRequested) return;
+        _pendingUpdate = update;
+        MessageStatus.Text = $"OpenSPMouse {update.Version} is available";
+        if (IsActive && IsVisible)
+        {
+            PromptForUpdate();
+            return;
+        }
+        if (_tray is null) return;
+        try
+        {
+            _tray.BalloonTipTitle = "OpenSPMouse update available";
+            _tray.BalloonTipText = $"Version {update.Version} is available. Open OpenSPMouse to see the download link.";
+            _tray.ShowBalloonTip(8000);
+        }
+        catch (Exception) { /* The in-app prompt remains available. */ }
+    }
+
+    private void PromptForUpdate()
+    {
+        if (_exitRequested) return;
+        var update = _pendingUpdate;
+        if (update is null) return;
+        _pendingUpdate = null;
+        var answer = System.Windows.MessageBox.Show(this,
+            $"OpenSPMouse {update.Version} is available. Open its GitHub release page to download the installer?",
+            "OpenSPMouse update", MessageBoxButton.YesNo, MessageBoxImage.Information);
+        if (answer != MessageBoxResult.Yes) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(update.ReleasePage.AbsoluteUri) { UseShellExecute = true });
+            MessageStatus.Text = "Opened the OpenSPMouse release page";
+        }
+        catch (Exception ex) { MessageStatus.Text = "Could not open the release page: " + ex.Message; }
     }
 
     private void CreateTray()
@@ -187,6 +252,11 @@ public partial class MainWindow : Window
                 ContextMenuStrip = menu
             };
             _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(ShowFromTray);
+            _tray.BalloonTipClicked += (_, _) => Dispatcher.BeginInvoke(() =>
+            {
+                ShowFromTray();
+                PromptForUpdate();
+            });
         }
         catch (Exception ex) { MessageStatus.Text = "Tray unavailable: " + ex.Message; }
     }
@@ -198,7 +268,11 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    private void Window_Activated(object sender, EventArgs e) => DeactivateForEditor();
+    private void Window_Activated(object sender, EventArgs e)
+    {
+        DeactivateForEditor();
+        if (_pendingUpdate is not null) Dispatcher.BeginInvoke((Action)PromptForUpdate);
+    }
     private void Window_Deactivated(object sender, EventArgs e) => Dispatcher.BeginInvoke((Action)UpdateForegroundProfile);
 
     private void DeactivateForEditor()
@@ -226,6 +300,7 @@ public partial class MainWindow : Window
         ActiveAppStatus.Text = "Editor";
         IntegrationStatus.Text = _integrations.Status;
         UpdateMitCadRuntimeNotice();
+        UpdateFusionAddInNotice();
         RequestDisplayRefresh();
     }
 
@@ -279,6 +354,9 @@ public partial class MainWindow : Window
         _pictureTransitionTimer.Stop();
         _pictureScanCancel?.Cancel();
         _pictureLoadCancel?.Cancel();
+        _updateStop.Cancel();
+        _updateHttp.Dispose();
+        _updateStop.Dispose();
         Interlocked.Increment(ref _displayConnectionVersion);
         SaveCurrentEditor();
         if (_dirty) SaveProfiles();
@@ -534,7 +612,11 @@ public partial class MainWindow : Window
             OpenDisplay();
             if (_display?.IsConnected == true) RequestDisplayRefresh();
         }
-        if (_reconnectTicks % 12 == 0) UpdateCompetingSoftwareWarning();
+        if (_reconnectTicks % 12 == 0)
+        {
+            UpdateCompetingSoftwareWarning();
+            UpdateFusionAddInNotice();
+        }
         UpdateForegroundProfile();
     }
 
@@ -587,6 +669,7 @@ public partial class MainWindow : Window
         _lastExternalPreviewContext = _activeContext;
         IntegrationStatus.Text = _integrations.Status;
         UpdateMitCadRuntimeNotice();
+        UpdateFusionAddInNotice();
         RequestDisplayRefresh();
     }
 
@@ -649,6 +732,7 @@ public partial class MainWindow : Window
         LoadButton(_editingProfile, _editingButtonKey);
         LoadMitCadMode(_editingProfile);
         _loadingEditor = false;
+        UpdateFusionAddInNotice();
         RequestDisplayRefresh();
     }
 
@@ -711,6 +795,31 @@ public partial class MainWindow : Window
             : $"MitCad · {_activeProfile.Name} profile · Native: turn ON MitCad's own 3D mouse input. MitCad handles motion and buttons; OpenSPMouse mappings are inactive.";
         MitCadRuntimeNotice.Visibility = Visibility.Visible;
     }
+
+    private void UpdateFusionAddInNotice()
+    {
+        var selectedFusion = IsFusionExecutable(_editingProfile?.Executable);
+        var activeFusion = IsFusionExecutable(_activeExecutable);
+        if ((!selectedFusion && !activeFusion) || _integrations.FusionConnected)
+        {
+            FusionAddInNotice.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        FusionAddInNoticeText.Text = FusionAddInLocator.Inspect().Presence switch
+        {
+            FusionAddInPresence.CompleteInDefaultLocation =>
+                "Fusion add-in files are present but not connected. Open Fusion and enable OpenSPMouseFusion in Utilities → Scripts and Add-Ins.",
+            FusionAddInPresence.IncompleteInDefaultLocation =>
+                "Fusion add-in files are incomplete in a standard folder. Reinstall the matching private Fusion add-in to use its tools and six-axis navigation.",
+            _ => "Fusion add-in files were not found in the standard folders. Install the matching private Fusion add-in, or load it from a custom location. The stock Fusion profile is ready to edit."
+        };
+        FusionAddInNotice.Visibility = Visibility.Visible;
+    }
+
+    private static bool IsFusionExecutable(string? executable) =>
+        System.IO.Path.GetFileNameWithoutExtension(executable ?? string.Empty)
+            .Contains("fusion", StringComparison.OrdinalIgnoreCase);
 
     private void MitCadModeChanged(object sender, RoutedEventArgs e)
     {
@@ -928,17 +1037,16 @@ public partial class MainWindow : Window
 
     private void AddProfile_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Filter = "Applications (*.exe)|*.exe", Title = "Select an application" };
-        if (picker.ShowDialog(this) != true) return;
+        var picker = new AddApplicationProfileDialog { Owner = this };
+        if (picker.ShowDialog() != true) return;
         SaveCurrentEditor();
-        var executableName = System.IO.Path.GetFileName(picker.FileName);
-        var existing = _profiles.Profiles.FirstOrDefault(p => string.Equals(p.Executable, executableName, StringComparison.OrdinalIgnoreCase));
-        var profile = existing ?? new ProfileDefinition { Name = System.IO.Path.GetFileNameWithoutExtension(executableName), Executable = executableName };
-        if (existing is null) _profiles.Profiles.Add(profile);
+        var (profile, added) = ApplicationProfileRegistration.AddOrSelect(_profiles,
+            picker.ExecutablePathOrName, picker.ProfileName);
         ProfileList.Items.Refresh();
         ProfileList.SelectedItem = profile;
         ReevaluateActiveProfile();
-        _dirty = true;
+        if (added) _dirty = true;
+        else MessageStatus.Text = $"{picker.ExecutableName} already has a profile; selected it for editing.";
     }
 
     private void RemoveProfile_Click(object sender, RoutedEventArgs e)
@@ -1013,6 +1121,7 @@ public partial class MainWindow : Window
         _activeProfile = _profiles.ForExecutable(_activeExecutable);
         _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         UpdateMitCadRuntimeNotice();
+        UpdateFusionAddInNotice();
         RequestDisplayRefresh();
     }
 

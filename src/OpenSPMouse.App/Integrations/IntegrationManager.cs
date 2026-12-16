@@ -24,6 +24,8 @@ public sealed class IntegrationManager : IAsyncDisposable
     public event Action<string>? StatusChanged;
     public event Action<string>? ActiveContextChanged;
 
+    public bool FusionConnected => _fusion.IsConnected;
+
     public string ActiveContext
     {
         get { lock (_gate) return _target switch
@@ -65,7 +67,14 @@ public sealed class IntegrationManager : IAsyncDisposable
                         : _mitCad.Status,
                     IntegrationTarget.Fusion => _fusionStartError ?? (_fusion.IsConnected
                         ? $"Fusion add-in connected ({FusionContextName(_fusion.Context)})"
-                        : "Fusion: install and run the private OpenSPMouse add-in"),
+                        : FusionAddInLocator.Inspect().Presence switch
+                        {
+                            FusionAddInPresence.CompleteInDefaultLocation =>
+                                "Fusion add-in files found; open Fusion and enable OpenSPMouseFusion",
+                            FusionAddInPresence.IncompleteInDefaultLocation =>
+                                "Fusion add-in folder is incomplete; reinstall the matching add-in",
+                            _ => "Fusion add-in not found in standard folders; install the matching add-in or load a custom path"
+                        }),
                     _ => "Generic button profile; native 6-axis navigation is unavailable"
                 };
             }

@@ -12,7 +12,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- Only explicitly packaged stable builds check public releases. -->
+    <OpenSPMouseUpdateChannel Condition="'$(OpenSPMouseUpdateChannel)' == ''">development</OpenSPMouseUpdateChannel>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>OpenSPMouseUpdateChannel</_Parameter1>
+      <_Parameter2>$(OpenSPMouseUpdateChannel)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="..\..\assets\branding\openspmouse.ico" Link="Assets\openspmouse.ico" />

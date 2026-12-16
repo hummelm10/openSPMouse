@@ -29,6 +29,10 @@
                         BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
                     <TextBlock x:Name="MitCadRuntimeNoticeText" Foreground="#6E4800" TextWrapping="Wrap"/>
                 </Border>
+                <Border x:Name="FusionAddInNotice" Visibility="Collapsed" Background="#FFF3D6"
+                        BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
+                    <TextBlock x:Name="FusionAddInNoticeText" Foreground="#6E4800" TextWrapping="Wrap"/>
+                </Border>
                 <Border x:Name="CompetingSoftwareWarning" Visibility="Collapsed" Background="#FFF3D6"
                         BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
                     <TextBlock x:Name="CompetingSoftwareWarningText" Foreground="#6E4800" TextWrapping="Wrap"/>
@@ -58,7 +62,7 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="6,0,6,9">
                         <TextBlock x:Name="SelectedProfileName" Text="Global" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="SelectedExecutable" Text="Default for all applications" Foreground="#60758B" FontSize="11"/>
+                        <TextBlock x:Name="SelectedExecutable" Text="Default for all applications" Foreground="#60758B" FontSize="11" TextWrapping="Wrap"/>
                     </StackPanel>
                     <TabControl>
                         <TabItem Header="Motion" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
