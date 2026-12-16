@@ -4,6 +4,9 @@
 #ifndef PublishDir
   #error PublishDir must be supplied by build-installer.ps1.
 #endif
+#ifndef DriverToolsDir
+  #error DriverToolsDir must be supplied by build-installer.ps1.
+#endif
 
 [Setup]
 AppId=OpenSPMouse.SpacePilotPro
@@ -29,9 +32,78 @@ UninstallDisplayIcon={app}\OpenSPMouse.App.exe
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LCD-setup.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "SpacePilotPro-LcdSetup.ps1"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
+Source: "{#DriverToolsDir}\*"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\OpenSPMouse"; Filename: "{app}\OpenSPMouse.App.exe"
+Name: "{group}\Configure SpacePilot Pro LCD"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"
+Name: "{group}\Restore SpacePilot Pro LCD driver"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Remove"
 
 [Run]
 Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags: nowait postinstall skipifsilent
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"; Description: "Configure SpacePilot Pro LCD (guided WinUSB setup)"; Flags: postinstall skipifsilent unchecked nowait
+
+[UninstallDelete]
+Type: files; Name: "{localappdata}\OpenSPMouse\driver-state\before-zadig-*.json"; Check: ShouldDeleteDriverState
+Type: dirifempty; Name: "{localappdata}\OpenSPMouse\driver-state"; Check: ShouldDeleteDriverState
+Type: dirifempty; Name: "{localappdata}\OpenSPMouse"; Check: ShouldDeleteDriverState
+
+[Code]
+var
+  DeleteProfilesAfterUninstall: Boolean;
+  LcdRemovalSucceeded: Boolean;
+
+function InitializeSetup(): Boolean;
+var
+  CombinedUninstallKey: String;
+begin
+  CombinedUninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenSPMouse.PersonalFusion_is1';
+  Result := not (RegKeyExists(HKCU, CombinedUninstallKey) or
+                RegKeyExists(HKLM, CombinedUninstallKey));
+  if not Result then
+    MsgBox('OpenSPMouse Personal already includes the desktop app. Uninstall it before installing this separate core package, or keep using the combined package.', mbError, MB_OK);
+end;
+
+function ShouldDeleteDriverState(): Boolean;
+begin
+  Result := LcdRemovalSucceeded and DeleteProfilesAfterUninstall;
+end;
+
+function InitializeUninstall(): Boolean;
+var
+  ResultCode: Integer;
+  ScriptPath, Params: String;
+begin
+  Result := True;
+  DeleteProfilesAfterUninstall := False;
+  LcdRemovalSucceeded := False;
+  if UninstallSilent then Exit;
+  if MsgBox('Remove the SpacePilot Pro LCD WinUSB package before uninstalling OpenSPMouse? The helper verifies the exact MI_00 device and asks again before removing a driver. Choose No to keep the current binding.',
+      mbConfirmation, MB_YESNO) = IDYES then
+  begin
+    ScriptPath := ExpandConstant('{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1');
+    Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Remove';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+        Params, '', SW_SHOWNORMAL, ewWaitUntilTerminated, ResultCode) or
+        (ResultCode <> 0) then
+    begin
+      if MsgBox('The LCD driver cleanup did not complete. Continue uninstalling the app? You can restore MI_00 later through Device Manager using LCD-setup.txt.',
+          mbConfirmation, MB_YESNO) = IDNO then Result := False;
+    end
+    else
+      LcdRemovalSucceeded := True;
+  end;
+  if Result then
+    DeleteProfilesAfterUninstall := MsgBox('Keep your OpenSPMouse profiles and settings for a later reinstall? Choose No to delete profiles.json.',
+      mbConfirmation, MB_YESNO) = IDNO;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and DeleteProfilesAfterUninstall then
+  begin
+    DeleteFile(ExpandConstant('{userappdata}\OpenSPMouse\profiles.json'));
+    RemoveDir(ExpandConstant('{userappdata}\OpenSPMouse'));
+  end;
+end;

@@ -1,0 +1,12 @@
+Zadig 2.9 and libwdi 1.5.1
+
+Zadig is copyright its contributors and is licensed under GPL version 3 or
+later. Its included libwdi library is licensed under LGPL version 3 or later.
+The corresponding source archive is libwdi-v1.5.1-source.zip in this folder.
+Official project and license information: https://zadig.akeo.ie/ and
+https://github.com/pbatard/libwdi/releases/tag/v1.5.1
+
+OpenSPMouse distributes the unmodified official Zadig 2.9 executable as a
+guided, optional utility. It generates a locally signed driver package and
+may add its certificate to Windows trust stores. It is not a Microsoft-signed
+driver package. Select only USB\VID_046D&PID_C629&MI_00 in its window.

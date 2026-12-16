@@ -2,7 +2,7 @@
 
 These steps change only the USB display interface of a SpacePilot Pro. Read the entire rollback section before changing a driver binding.
 
-The release target is a [single clean-machine installer](installer-plan.md) that includes the app and a retail-appropriate signed `MI_00` WinUSB package. The current app installer is self-contained but still needs the guided LCD driver step below. Zadig is a development and recovery path until the signed package and installer are verified.
+The release target is a [single clean-machine installer](installer-plan.md) that includes the app and a retail-appropriate signed `MI_00` WinUSB package. The current app installer is self-contained and bundles a verified Zadig utility with a guided LCD helper, but it still needs the manual LCD driver step below. Zadig is a development and recovery path until the signed package and installer are verified.
 
 ## Build and prepare
 
@@ -13,7 +13,7 @@ The release target is a [single clean-machine installer](installer-plan.md) that
 
 ## Bind the display to WinUSB
 
-If `MI_00` already uses WinUSB and the app reports the LCD connected, skip this step. Otherwise use the official [Zadig](https://zadig.akeo.ie/) utility as administrator. Enable **Options > List All Devices**, select the SpacePilot Pro **interface `MI_00`**, and inspect its USB hardware ID before choosing **WinUSB > Replace Driver**. Do not select the composite parent or `MI_01` input interface. Replug the device, then verify Device Manager still shows the HID input interface and now shows WinUSB on `MI_00`.
+If `MI_00` already uses WinUSB and the app reports the LCD connected, skip this step. Otherwise choose **Configure SpacePilot Pro LCD** from the installed app's Start menu group. Its helper verifies the exact `MI_00` child and Microsoft HID on `MI_01`, records the prior binding, and launches the bundled official [Zadig](https://zadig.akeo.ie/) utility after your confirmation. Enable **Options > List All Devices**, select the SpacePilot Pro **interface `MI_00`**, and inspect its USB hardware ID before choosing **WinUSB > Replace Driver**. Do not select the composite parent or `MI_01` input interface. Replug the device, then verify Device Manager still shows the HID input interface and now shows WinUSB on `MI_00`.
 
 OpenSPMouse itself runs in the signed-in user's desktop session; it should not need elevation. Its device status page should show both input and display as connected. The profile importer only reads a selected XML file and never changes it.
 
@@ -23,6 +23,6 @@ On the LCD, press Menu to choose Function Keys, Picture Viewer, or Clock. Use Up
 
 ## Rollback
 
-Close OpenSPMouse. If there was a prior LCD driver, restore it through Device Manager **Update driver > Browse my computer > Let me pick**, or reinstall your saved legacy 3DxWare package if you had one. Replug the device and verify `MI_00` uses the intended driver and `MI_01` still works. Restore your backed-up profile folder if you changed it while testing.
+Close OpenSPMouse. Before uninstalling the app, choose **Restore SpacePilot Pro LCD driver** in its Start menu group. The helper removes a third-party WinUSB package only if the exact `MI_00` child is its sole installed user and the INF names no other hardware ID; it asks for administrator approval and a typed confirmation. If it declines removal, restore the prior driver through Device Manager **Update driver > Browse my computer > Let me pick**, or reinstall your saved legacy 3DxWare package if you had one. Replug the device and verify `MI_01` still works. The uninstaller offers to delete `profiles.json`; choose to keep it if you plan to reuse mappings. Restore your backed-up profile folder if you changed it while testing.
 
 WinUSB needs a matching driver package for devices that do not advertise the WinUSB compatible ID. The signed interface-specific package and automated binding are tracked in the [installer plan](installer-plan.md). [Microsoft WinUSB installation guidance](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation).
