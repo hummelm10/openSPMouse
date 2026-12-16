@@ -424,24 +424,37 @@ function Remove-ExactLcdPackage($state) {
         $message = "Remove the WinUSB driver package $inf from the exact SpacePilot Pro LCD child (MI_00)?`n`n$($state.Lcd.InstanceId)`n`nThe package is used by no other installed device. MI_01 HID, vendor drivers, and Zadig certificates will stay in place. Windows may leave the LCD unbound until you reinstall the previous driver."
         if (-not (Confirm-LcdAction $message)) {
             Write-Host 'No driver package was removed.'
-            return $false
+            return 'Cancelled'
         }
     }
     $pnputil = Join-Path $env:WINDIR 'System32\pnputil.exe'
-    & $pnputil /delete-driver $inf /uninstall
-    if ($LASTEXITCODE -ne 0) {
-        throw "Windows could not remove $inf (PnPUtil exit $LASTEXITCODE). Use Device Manager for exact MI_00 rollback."
+    $pnputilOutput = & $pnputil /delete-driver $inf /uninstall
+    $pnputilExit = $LASTEXITCODE
+    foreach ($line in $pnputilOutput) { Write-Host $line }
+    if ($pnputilExit -notin @(0, 3010)) {
+        throw "Windows could not remove $inf (PnPUtil exit $pnputilExit). Use Device Manager for exact MI_00 rollback."
     }
-    Start-Sleep -Seconds 2
-    $inputUsb = Get-ExactPresentDevice $mi01UsbId
-    $inputHid = Get-ExactPresentDevice $mi01HidId
-    if ($inputUsb.DriverInf -ine 'input.inf' -or $inputUsb.Provider -ine 'Microsoft' -or
-        $inputHid.DriverInf -ine 'input.inf' -or $inputHid.Provider -ine 'Microsoft') {
+    $inputVerified = $false
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        try {
+            if (Test-MicrosoftHidInput) {
+                $inputVerified = $true
+                break
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $inputVerified) {
         throw 'The MI_01 Microsoft HID check failed after package removal. Inspect Device Manager.'
+    }
+    if ($pnputilExit -eq 3010) {
+        Write-Host "$inf removal was accepted. Windows requires a restart to finish it; MI_01 remains on Microsoft HID."
+        Show-LcdInfo "Windows accepted removal of $inf from the exact MI_00 child, but a restart is required. MI_01 remains on Microsoft HID. Restart Windows, then run the OpenSPMouse uninstaller again."
+        return 'PendingRestart'
     }
     Write-Host "$inf was removed. MI_01 remains on Microsoft HID. Replug the device, then reinstall the saved 3DxWare package if you want its LCD driver back."
     Show-LcdInfo "$inf was removed from MI_00. MI_01 remains on Microsoft HID. Replug the SpacePilot Pro, then reinstall your saved 3DxWare package if you want its LCD driver back."
-    return $true
+    return 'Removed'
 }
 
 try {
@@ -518,7 +531,9 @@ try {
             Show-LcdInfo 'This MI_00 Microsoft WinUSB binding was present before OpenSPMouse setup. It will be kept during uninstall. MI_01 HID is unchanged.'
             exit 0
         }
-        if (Remove-ExactLcdPackage $state) { exit 0 }
+        $result = Remove-ExactLcdPackage $state
+        if ($result -eq 'Removed') { exit 0 }
+        if ($result -eq 'PendingRestart') { exit 3 }
         exit 2
     }
 
