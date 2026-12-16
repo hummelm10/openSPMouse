@@ -7,7 +7,7 @@ OpenSPMouse provides six-axis input, programmable buttons, and a 320×240 LCD pa
 ## Install and connect
 
 1. Install the current OpenSPMouse Windows build, or [build it from source](../README.md#build-and-run). Plug in the SpacePilot Pro.
-2. The cap and buttons use the Windows HID input interface (`MI_01`). For the LCD, use the installer's **Configure SpacePilot Pro LCD** shortcut and follow the [guided WinUSB setup](winusb-setup.md). Bind **only** the display interface (`MI_00`). The current installer bundles the guided utility, but the driver choice still requires your confirmation.
+2. The cap and buttons use the Windows HID input interface (`MI_01`). For the LCD, leave **Configure SpacePilot Pro LCD now** checked on the installer's Finish page or use its Start menu shortcut later. The [automatic WinUSB setup](winusb-setup.md) targets only the display interface (`MI_00`), with a manual fallback if Windows rejects the inbox driver.
 3. Open the app and check that **Input** and **LCD** both say **Connected**. If a warning names 3DxWare or Logitech LCD Manager, stop that legacy software before navigating so two programs do not handle the same device.
 
 The LCD page should appear after connection and recover after a USB reconnect. [Setup and rollback](setup.md) covers driver checks and restoration.

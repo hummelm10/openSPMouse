@@ -2,7 +2,7 @@
 
 These steps change only the USB display interface of a SpacePilot Pro. Read the entire rollback section before changing a driver binding.
 
-The release target is a [single clean-machine installer](installer-plan.md) that includes the app and a retail-appropriate signed `MI_00` WinUSB package. The current app installer is self-contained and bundles a verified Zadig utility with a guided LCD helper, but it still needs the manual LCD driver step below. Zadig is a development and recovery path until the signed package and installer are verified.
+The current [standalone installer](installer-plan.md) is self-contained. Its experimental one-step helper selects Windows' signed inbox WinUSB driver for the exact `MI_00` display child and leaves `MI_01` on HID. It also bundles verified Zadig as an explicit fallback. The automatic bind and rollback still need the [manual installer test](installer-test-checklist.md), including a Windows 10 check.
 
 ## Build and prepare
 
@@ -13,7 +13,7 @@ The release target is a [single clean-machine installer](installer-plan.md) that
 
 ## Bind the display to WinUSB
 
-If `MI_00` already uses WinUSB and the app reports the LCD connected, skip this step. Otherwise choose **Configure SpacePilot Pro LCD** from the installed app's Start menu group. Its helper verifies the exact `MI_00` child and Microsoft HID on `MI_01`, records the prior binding, and launches the bundled official [Zadig](https://zadig.akeo.ie/) utility after your confirmation. Enable **Options > List All Devices**, select the SpacePilot Pro **interface `MI_00`**, and inspect its USB hardware ID before choosing **WinUSB > Replace Driver**. Do not select the composite parent or `MI_01` input interface. Replug the device, then verify Device Manager still shows the HID input interface and now shows WinUSB on `MI_00`.
+If `MI_00` already uses WinUSB and the app reports the LCD connected, skip this step. Otherwise leave **Configure SpacePilot Pro LCD now** selected when the installer finishes, or choose **Configure SpacePilot Pro LCD** from its Start menu group later. The helper verifies the exact display child and Microsoft HID on both `MI_01` children, records the prior binding, and asks for confirmation and Windows elevation. It selects the inbox WinUSB driver without a device list or PowerShell typing. If Windows asks for a restart or the helper asks you to reconnect the device, do so before checking the LCD. The separate **LCD setup manual fallback** shortcut opens bundled [Zadig](https://zadig.akeo.ie/) only when needed; select only **SpacePilot PRO LCM (Interface 0)** with USB ID `046D:C629:00` there.
 
 OpenSPMouse itself runs in the signed-in user's desktop session; it should not need elevation. Its device status page should show both input and display as connected. The profile importer only reads a selected XML file and never changes it.
 
@@ -23,6 +23,6 @@ On the LCD, press Menu to choose Function Keys, Picture Viewer, or Clock. Use Up
 
 ## Rollback
 
-Close OpenSPMouse. Before uninstalling the app, choose **Restore SpacePilot Pro LCD driver** in its Start menu group. The helper removes a third-party WinUSB package only if the exact `MI_00` child is its sole installed user and the INF names no other hardware ID; it asks for approval in a Windows dialog and may request administrator approval. If it declines removal, restore the prior driver through Device Manager **Update driver > Browse my computer > Let me pick**, or reinstall your saved legacy 3DxWare package if you had one. Replug the device and verify `MI_01` still works. The uninstaller offers to delete `profiles.json`; choose to keep it if you plan to reuse mappings. Restore your backed-up profile folder if you changed it while testing.
+Close OpenSPMouse. The interactive app uninstaller offers LCD cleanup, or you can choose **Restore SpacePilot Pro LCD driver** from its Start menu group first. The helper removes an OpenSPMouse-owned inbox binding from only the exact `MI_00` child. For a Zadig package, it removes the package only if its INF names `MI_00` alone and no other device uses it. A pre-existing Microsoft WinUSB binding stays in place. If Windows requests a restart, restart and run the uninstaller again. Reconnect the device afterward so Windows can select a saved vendor driver, or reinstall your saved legacy 3DxWare package if you want its LCD driver back. Verify `MI_01` still works. The uninstaller offers to keep or delete `profiles.json`; restore your backup if you chose a blank-slate test.
 
-WinUSB needs a matching driver package for devices that do not advertise the WinUSB compatible ID. The signed interface-specific package and automated binding are tracked in the [installer plan](installer-plan.md). [Microsoft WinUSB installation guidance](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation).
+The device does not advertise the WinUSB compatible ID, so Windows will not choose the inbox driver on its own. The helper follows Microsoft's [manual class-driver and interface-GUID procedure](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation) for the exact child. The [installer plan](installer-plan.md) tracks clean-machine verification and a signed exact-device package if this inbox approach fails.

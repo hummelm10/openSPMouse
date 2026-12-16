@@ -1,29 +1,21 @@
 # SpacePilot Pro LCD setup on Windows
 
-The SpacePilot Pro is a composite USB device. Six-axis input and buttons are on `MI_01`; the LCD and bezel keys are on `MI_00`. OpenSPMouse reads `MI_01` through Windows HID. The LCD needs the Windows WinUSB driver bound **only** to `USB\VID_046D&PID_C629&MI_00`.
+The SpacePilot Pro is a composite USB device. Six-axis input and buttons use Windows HID on `MI_01`. Its LCD and bezel keys need WinUSB on the separate `USB\VID_046D&PID_C629&MI_00` child. The current [standalone installer](installer-plan.md) has an experimental one-step helper that selects Windows' signed inbox WinUSB class driver for only that display child. It has passed a read-only device audit; the first automatic bind and rollback await the [manual installer test](installer-test-checklist.md).
 
-The [current app installer](installer-plan.md) is self-contained and bundles the official Akeo-signed Zadig 2.9 utility and its corresponding source, but this release still uses a guided manual binding for the LCD. The planned final installer will include a retail-appropriate signed `MI_00` package. OpenSPMouse does not require legacy 3DxWare. If its Logitech LCD driver is present, changing the LCD binding temporarily replaces that driver and its applets; keep its installer available for rollback. Zadig generates a locally signed package and adds its certificate to Windows trust stores.
+## Automatic setup
 
-## Before changing the binding
+1. Connect one SpacePilot Pro. Leave **Configure SpacePilot Pro LCD now** checked on the installer's Finish page, or use **Start → OpenSPMouse → Configure SpacePilot Pro LCD** later.
+2. The helper checks the exact `MI_00` hardware ID and both Microsoft HID `MI_01` children. Approve its confirmation and Windows administrator prompt. It records the previous display binding, selects the inbox WinUSB class driver, adds OpenSPMouse's display interface GUID, and restarts the display child. No PowerShell typing or Zadig device selection is needed.
+3. If the helper says a Windows restart or USB reconnect is needed, complete that step before opening OpenSPMouse. Check **Input: Connected**, **LCD: Connected**, and the physical function-key page. A different USB port may create a new device instance that needs this setup again.
 
-1. In Device Manager, find the SpacePilot Pro LCD child. With legacy software installed, it may appear under **Logitech LCDs**; without it, the category can differ. Open **Properties → Details → Hardware Ids** and confirm the selected device contains `VID_046D&PID_C629&MI_00`.
-2. Note its current driver provider/version and original INF file from **Properties → Details → Inf name**, if one is installed. Legacy installations may use Logitech `LGPBTDD`; the INF name varies by PC.
-3. If you used 3DxWare and want to preserve its profiles, back up `%APPDATA%\3Dconnexion\3DxWare\Cfg` and `%LOCALAPPDATA%\3Dconnexion\3DxWare\Cfg`. OpenSPMouse's importer reads them without modifying them.
-4. If installed, close the 3Dconnexion LCD applets and stop 3DxWare before using OpenSPMouse, so both applications do not handle the same buttons. Check Task Manager for Logitech LCD Manager (`LCDMon.exe`) and close it too if running.
+If Windows has no suitable inbox class model or rejects the change, the helper reports the failure without targeting another interface. Use the **LCD setup manual fallback** shortcut only then. Its bundled, Akeo-signed Zadig 2.9 tool includes matching GPL source. In Zadig, choose **Options → List All Devices**, select **SpacePilot PRO LCM (Interface 0)**, verify USB ID `046D:C629:00`, choose **WinUSB**, and click Install/Replace Driver. Zadig generates a locally signed package and adds its certificate to Windows trust stores. Never select the composite parent or `MI_01`.
 
-## Bind the LCD interface
+If `MI_00` already uses WinUSB and OpenSPMouse reports the LCD connected, no driver change is needed. A pre-existing WinUSB binding without a registered interface GUID is left alone; the helper explains that it may not be usable by OpenSPMouse.
 
-If `MI_00` already uses WinUSB and OpenSPMouse reports the LCD connected, skip these steps.
+## Restore the display binding
 
-1. In the installed app's Start menu group, choose **Configure SpacePilot Pro LCD**. Its helper checks the exact `MI_00` child and Microsoft HID on `MI_01`, records the current binding, then opens the bundled Zadig after your confirmation. If you are running from source without the installer, download [Zadig from its official site](https://zadig.akeo.ie/) and run it as administrator. In Zadig, choose **Options → List All Devices** if the LCD child is hidden.
-2. Select the **SpacePilot PRO LCM (Interface 0)** entry (some versions may call it LCD). Confirm Zadig shows USB ID `046D:C629:00` and its hardware ID in Device Manager is `USB\VID_046D&PID_C629&MI_00`. The current driver may be Logitech or none. **Do not select** the composite parent (`USB\VID_046D&PID_C629`) or the HID interface (`MI_01`).
-3. Select **WinUSB** as the replacement driver and use **Replace Driver**. Replug the device if requested.
-4. In Device Manager, confirm `MI_00` now uses WinUSB, while `MI_01` still enumerates as a HID input device. OpenSPMouse should report the LCD as connected and show a test frame.
+The interactive app uninstaller offers LCD cleanup, or choose **Start → OpenSPMouse → Restore SpacePilot Pro LCD driver** before uninstalling. After confirmation and Windows elevation, the helper can remove only an OpenSPMouse-owned inbox binding from the exact `MI_00` child. It leaves Windows' shared `winusb.inf` and `MI_01` HID intact. It can also remove a Zadig package only when its INF matches `MI_00` alone and no other installed device uses it. A Microsoft WinUSB binding present before OpenSPMouse setup is kept.
 
-Zadig generates and locally signs an interface-specific driver package. [Microsoft documents](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation) why WinUSB needs an interface GUID for a desktop app to find it.
+Reconnect the device after cleanup so Windows can select a saved vendor LCD driver. If necessary, reinstall your saved 3DxWare package. If cleanup requires a Windows restart, restart and rerun the uninstaller. Back up your profiles before choosing to delete them in the app uninstaller.
 
-## Restore the original LCD driver
-
-Before uninstalling the app, choose **Restore SpacePilot Pro LCD driver** from its Start menu group if you want to remove its WinUSB binding. The helper can remove only a uniquely matched third-party package for the exact `MI_00` child after a Windows confirmation dialog and an administrator prompt if needed. It does not remove vendor drivers, shared packages, inbox drivers, or Zadig certificates. If it cannot verify safe removal, use **Update driver → Browse my computer → Let me pick** on `MI_00` and select the prior driver if offered. Otherwise reinstall your saved legacy 3DxWare package if you had one. Replug the SpacePilot Pro and verify `MI_01` remains HID. Your backed-up profile XML can be copied back if needed.
-
-Never change the composite parent or `MI_01` to WinUSB. If the selected device does not clearly show `MI_00`, stop and identify it in Device Manager first.
+The [installer plan](installer-plan.md) tracks Windows 10 and clean-machine validation. [Microsoft's WinUSB instructions](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation) describe the inbox class driver and interface GUID used by the helper.

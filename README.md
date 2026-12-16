@@ -9,9 +9,9 @@ The desktop app provides global and foreground-application profiles, axis sensit
 
 ## Install the preview
 
-Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.6). It includes the .NET runtime and the stock profiles, even when a CAD program is not installed. Its LCD guide opens the bundled Zadig utility without PowerShell typing. In Zadig, bind **only** SpacePilot PRO LCM (Interface 0), USB ID `046D:C629:00`, to WinUSB; leave `MI_01` on Windows HID. The [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
+Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.7). It includes the .NET runtime and stock profiles, even when a CAD program is not installed. Its experimental one-step LCD setup selects Windows' inbox WinUSB driver for **only** the SpacePilot Pro display interface (`MI_00`); motion and buttons stay on Windows HID (`MI_01`). The [separate-installer test checklist](docs/installer-test-checklist.md) covers the first manual clean-install test, and the [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
 
-For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.4) from its private repository. The core installer has Fusion mappings but no add-in files; it shows a prominent warning until the separate add-in is installed. The combined core/Fusion bundle is for local testing and is not a GitHub release.
+For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.4) from its private repository. The core installer has Fusion mappings but no add-in files. It warns when those files are missing; if they are installed, it warns about a disconnected add-in only while Fusion is running. The combined core/Fusion bundle is for local testing and is not a GitHub release.
 
 ## Build and run
 
@@ -22,9 +22,9 @@ dotnet test OpenSPMouse.slnx -c Release
 dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
 ```
 
-To build the current Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1`. It bundles the .NET runtime and a guided LCD setup utility. The LCD still needs the confirmed WinUSB step below; the [installer plan](docs/installer-plan.md) tracks the one-step clean-machine goal and its signed driver gate. This core-only installer includes the editable Fusion profile but shows a warning until the matching private add-in is connected.
+To build the current Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1`. It bundles the .NET runtime and the exact-device inbox WinUSB setup helper. The [installer plan](docs/installer-plan.md) tracks its verification gates and the signed-driver fallback if inbox selection fails on supported systems. This core-only installer includes the editable Fusion profile and reports missing files or a running but disconnected add-in.
 
-HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the guided WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
+HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the automatic WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
 
 For legacy-software warnings, profiles, application pages, LCD applets, and screenshots, see the [user guide](docs/user-guide.md).
 

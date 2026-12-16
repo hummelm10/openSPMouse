@@ -1,0 +1,25 @@
+# Separate installer test checklist
+
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.7) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.4). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
+
+## Before installing
+
+1. Save work and close Fusion, OpenSPMouse, and other CAD applications.
+2. Copy `%APPDATA%\OpenSPMouse\profiles.json` to a folder outside either repository if you want to keep your mappings. To test stock defaults from a blank slate, delete profiles during core uninstall only after making that copy.
+3. Uninstall **OpenSPMouse Fusion Add-In** in Windows Installed apps. Then uninstall **OpenSPMouse**. If the core uninstaller offers LCD driver removal, choose **Yes**. Keep the SpacePilot connected, approve Windows elevation, and report any error dialog. No PowerShell text entry should be needed.
+4. Confirm the old desktop app and Fusion add-in folder are gone. In Device Manager, the input child `MI_01` should still work as a Microsoft HID device. The display child `MI_00` may be unbound until the new installer configures it.
+
+## Install and check the core
+
+1. Download the new core EXE from its private GitHub prerelease. Run it interactively. Leave **Configure SpacePilot Pro LCD now** selected on Finish. The automatic step should identify only `USB\VID_046D&PID_C629&MI_00`, request administrator approval, and configure the LCD without a Zadig device selection or PowerShell typing. If it requests a Windows restart or a USB reconnect, complete that step before checking the LCD.
+2. If setup reports that the inbox WinUSB class option is unavailable or verification fails, record the exact dialog and stop the clean-install check. The Start menu's **LCD setup manual fallback** can be used after we inspect the failure. Do not change `MI_01` or the composite parent in Device Manager.
+3. Open OpenSPMouse. Check **Input: Connected** and **LCD: Connected**, the physical function-key page, a numbered key, cap motion in a supported CAD app, and unplug/reconnect recovery. Check that the default profiles and LCD icons are present.
+4. Select the Fusion profile while Fusion is closed and the add-in is absent. Expect a prominent **red missing add-in** notice. The profile should still be editable.
+
+## Install and check Fusion separately
+
+1. Download the Fusion-only EXE from the private Fusion repository's prerelease and install it while Fusion is closed.
+2. With its files complete and Fusion still closed, the missing/disconnected banner should be absent. Open Fusion with a design. While Fusion is starting, the banner may briefly say **add-in not connected**; it should disappear after its auto-started add-in connects.
+3. Check smooth cap pan/zoom/rotation, one dedicated view key, a numbered tap and hold action, and a Design tab or Sketch LCD page change. Close Fusion. The disconnected banner should disappear; it should return only if Fusion is running and the add-in fails to connect.
+
+If a driver, app, or add-in step fails, send the exact dialog text and the last step completed. The driver installer must never bind `MI_01` to WinUSB. This prerelease test checks one Windows 11 device and USB port; Windows 10, another USB port, and a clean system still need testing. A signed exact-device package remains the fallback if inbox selection cannot meet those checks.
