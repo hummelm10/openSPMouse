@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -21,12 +22,21 @@ using ComboBox = System.Windows.Controls.ComboBox;
 using Image = System.Windows.Controls.Image;
 using Button = System.Windows.Controls.Button;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using WpfBrush = System.Windows.Media.Brush;
+using WpfColor = System.Windows.Media.Color;
 
 namespace OpenSPMouse.App;
 
 public partial class MainWindow : Window
 {
     private static readonly string[] CompetingProcessNames = ["3DxService", "3dxnlserver", "LCDMon"];
+    private static readonly WpfBrush FusionErrorBackground = new SolidColorBrush(WpfColor.FromRgb(0xFD, 0xE8, 0xE7));
+    private static readonly WpfBrush FusionErrorBorder = new SolidColorBrush(WpfColor.FromRgb(0xB4, 0x23, 0x18));
+    private static readonly WpfBrush FusionErrorTitle = new SolidColorBrush(WpfColor.FromRgb(0x8E, 0x1A, 0x15));
+    private static readonly WpfBrush FusionErrorText = new SolidColorBrush(WpfColor.FromRgb(0x69, 0x22, 0x1E));
+    private static readonly WpfBrush FusionPendingBackground = new SolidColorBrush(WpfColor.FromRgb(0xFF, 0xF3, 0xD6));
+    private static readonly WpfBrush FusionPendingBorder = new SolidColorBrush(WpfColor.FromRgb(0xD4, 0x9B, 0x35));
+    private static readonly WpfBrush FusionPendingTitle = new SolidColorBrush(WpfColor.FromRgb(0x6E, 0x48, 0x00));
     private readonly ProfileStore _store = new();
     private readonly ProfileDocument _profiles;
     private readonly IntegrationManager _integrations = new();
@@ -806,13 +816,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        FusionAddInNoticeText.Text = FusionAddInLocator.Inspect().Presence switch
+        var presence = FusionAddInLocator.Inspect().Presence;
+        var filesPresent = presence == FusionAddInPresence.CompleteInDefaultLocation;
+        FusionAddInNotice.Background = filesPresent ? FusionPendingBackground : FusionErrorBackground;
+        FusionAddInNotice.BorderBrush = filesPresent ? FusionPendingBorder : FusionErrorBorder;
+        FusionAddInNoticeTitle.Foreground = filesPresent ? FusionPendingTitle : FusionErrorTitle;
+        FusionAddInNoticeText.Foreground = filesPresent ? FusionPendingTitle : FusionErrorText;
+        FusionAddInNoticeTitle.Text = presence switch
+        {
+            FusionAddInPresence.CompleteInDefaultLocation => "Fusion add-in not connected",
+            FusionAddInPresence.IncompleteInDefaultLocation => "Fusion add-in installation incomplete",
+            _ => "Fusion add-in missing"
+        };
+        FusionAddInNoticeText.Text = presence switch
         {
             FusionAddInPresence.CompleteInDefaultLocation =>
-                "Fusion add-in files are present but not connected. Open Fusion and enable OpenSPMouseFusion in Utilities → Scripts and Add-Ins.",
+                "Six-axis navigation and Fusion tool commands are unavailable until the add-in connects. Open Fusion and enable OpenSPMouseFusion in Utilities → Scripts and Add-Ins.",
             FusionAddInPresence.IncompleteInDefaultLocation =>
-                "Fusion add-in files are incomplete in a standard folder. Reinstall the matching private Fusion add-in to use its tools and six-axis navigation.",
-            _ => "Fusion add-in files were not found in the standard folders. Install the matching private Fusion add-in, or load it from a custom location. The stock Fusion profile is ready to edit."
+                "Six-axis navigation and Fusion tool commands will not work. Reinstall the separate OpenSPMouse Fusion Add-In. This profile remains editable.",
+            _ => "Six-axis navigation and Fusion tool commands will not work. Install the separate OpenSPMouse Fusion Add-In, or connect a copy loaded from a custom location. This profile remains editable."
         };
         FusionAddInNotice.Visibility = Visibility.Visible;
     }

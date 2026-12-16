@@ -29,10 +29,6 @@
                         BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
                     <TextBlock x:Name="MitCadRuntimeNoticeText" Foreground="#6E4800" TextWrapping="Wrap"/>
                 </Border>
-                <Border x:Name="FusionAddInNotice" Visibility="Collapsed" Background="#FFF3D6"
-                        BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
-                    <TextBlock x:Name="FusionAddInNoticeText" Foreground="#6E4800" TextWrapping="Wrap"/>
-                </Border>
                 <Border x:Name="CompetingSoftwareWarning" Visibility="Collapsed" Background="#FFF3D6"
                         BorderBrush="#D49B35" BorderThickness="1" CornerRadius="3" Padding="7,4" Margin="0,5,0,0">
                     <TextBlock x:Name="CompetingSoftwareWarningText" Foreground="#6E4800" TextWrapping="Wrap"/>
@@ -63,6 +59,15 @@
                     <StackPanel DockPanel.Dock="Top" Margin="6,0,6,9">
                         <TextBlock x:Name="SelectedProfileName" Text="Global" FontSize="20" FontWeight="SemiBold"/>
                         <TextBlock x:Name="SelectedExecutable" Text="Default for all applications" Foreground="#60758B" FontSize="11" TextWrapping="Wrap"/>
+                        <Border x:Name="FusionAddInNotice" Visibility="Collapsed" Background="#FDE8E7"
+                                BorderBrush="#B42318" BorderThickness="2" CornerRadius="5" Padding="12,10" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="FusionAddInNoticeTitle" Text="Fusion add-in missing" Foreground="#8E1A15"
+                                           FontSize="15" FontWeight="Bold"/>
+                                <TextBlock x:Name="FusionAddInNoticeText" Foreground="#69221E" TextWrapping="Wrap"
+                                           Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                     <TabControl>
                         <TabItem Header="Motion" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
