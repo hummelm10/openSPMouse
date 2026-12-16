@@ -9,10 +9,14 @@ It includes the official Akeo-signed Zadig 2.9 utility and its matching GPL
 source in the lcd-setup folder. Zadig generates a locally signed package and
 adds its certificate to Windows trust stores. No legacy 3DxWare is needed.
 If MI_00 already uses WinUSB and the app reports the LCD connected, skip this step.
+Interactive setup offers the LCD guide at Finish with its checkbox selected.
+Uncheck it to defer. Silent setup leaves the guide for later in the Start menu.
 
 1. Use Start > OpenSPMouse > Configure SpacePilot Pro LCD, or run the
    SpacePilotPro-LcdSetup.ps1 guide from the lcd-setup folder. It checks for
    exactly one MI_00 device and verifies Microsoft HID on both MI_01 children.
+   If the device is unplugged, connect it and press Enter to retry, or type
+   LATER and use the Start menu shortcut whenever the device is available.
 2. The guide records the current driver and opens the bundled signed Zadig
    after you type MI_00. Approve its administrator prompt if you intend to
    change the LCD binding.

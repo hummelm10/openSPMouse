@@ -42,7 +42,7 @@ Name: "{group}\Restore SpacePilot Pro LCD driver"; Filename: "{sys}\WindowsPower
 
 [Run]
 Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags: nowait postinstall skipifsilent
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"; Description: "Configure SpacePilot Pro LCD (guided WinUSB setup)"; Flags: postinstall skipifsilent unchecked nowait
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NoExit -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"; Description: "Configure SpacePilot Pro LCD now (can be deferred)"; Flags: postinstall skipifsilent nowait
 
 [UninstallDelete]
 Type: files; Name: "{localappdata}\OpenSPMouse\driver-state\before-zadig-*.json"; Check: ShouldDeleteDriverState

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Status', 'Guide', 'Verify', 'AuditRemoval', 'Remove', 'Rollback')]
+    [ValidateSet('Status', 'Guide', 'Verify', 'CheckTool', 'AuditRemoval', 'Remove', 'Rollback')]
     [string]$Action = 'Status'
 )
 
@@ -73,7 +73,15 @@ function Assert-BundledZadig {
     if (-not (Test-Path -LiteralPath $zadigPath -PathType Leaf)) {
         throw "The verified Zadig utility is missing at $zadigPath. Use https://zadig.akeo.ie/ and follow LCD-setup.txt."
     }
-    if ((Get-FileHash -LiteralPath $zadigPath -Algorithm SHA256).Hash -ne $zadigHash) {
+    $stream = [System.IO.File]::OpenRead($zadigPath)
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $actualHash = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '')
+    } finally {
+        $sha256.Dispose()
+        $stream.Dispose()
+    }
+    if ($actualHash -ne $zadigHash) {
         throw 'Bundled Zadig has a different SHA-256. It will not be launched.'
     }
     $signature = Get-AuthenticodeSignature -LiteralPath $zadigPath
@@ -81,6 +89,13 @@ function Assert-BundledZadig {
         $signature.SignerCertificate.Subject -notmatch '(^|,\s*)CN=Akeo Consulting(,|$)') {
         throw 'Bundled Zadig does not have a valid Akeo Consulting signature. It will not be launched.'
     }
+}
+
+function Test-LcdConnected {
+    $prefix = $mi00Id + '\'
+    return [bool]@(Get-PnpDevice -PresentOnly | Where-Object {
+        $_.InstanceId.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+    }).Count
 }
 
 function Test-IsAdministrator {
@@ -151,6 +166,24 @@ try {
     if (-not (Get-Command Get-PnpDevice -ErrorAction SilentlyContinue) -or
         -not (Get-Command Get-PnpDeviceProperty -ErrorAction SilentlyContinue)) {
         throw 'Windows PnP device commands are unavailable.'
+    }
+
+    if ($Action -eq 'CheckTool') {
+        Assert-BundledZadig
+        Write-Host 'The bundled Zadig executable has the expected SHA-256 and a valid Akeo Consulting signature. No driver was changed.'
+        exit 0
+    }
+
+    if ($Action -eq 'Guide') {
+        while (-not (Test-LcdConnected)) {
+            Write-Host 'The SpacePilot Pro LCD interface (MI_00) is not connected.'
+            Write-Host 'Plug in one SpacePilot Pro, wait for Windows to detect it, then retry.'
+            Write-Host 'You can also run Configure SpacePilot Pro LCD from the Start menu later; no reinstall is needed.'
+            if ((Read-Host 'Press Enter to retry, or type LATER to finish') -ieq 'LATER') {
+                Write-Host 'LCD setup deferred. Six-axis and button profiles can still be used through MI_01 HID.'
+                exit 0
+            }
+        }
     }
 
     if ($Action -eq 'Remove' -and -not (Test-IsAdministrator)) {
