@@ -1,10 +1,10 @@
 # Separate installer test checklist
 
-Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.10) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.11) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
 
 ## Before installing
 
-1. Save work and close Fusion, OpenSPMouse, and other CAD applications.
+1. Save work and close Fusion, OpenSPMouse, and other CAD applications. For core preview.10 or earlier, use **Exit** on the OpenSPMouse tray icon before starting uninstall; its uninstaller may ask about the LCD driver before checking the running app.
 2. Copy `%APPDATA%\OpenSPMouse\profiles.json` to a folder outside either repository if you want to keep your mappings. To test stock defaults from a blank slate, delete profiles during core uninstall only after making that copy.
 3. Uninstall **OpenSPMouse Fusion Add-In** in Windows Installed apps. Then uninstall **OpenSPMouse**. If the core uninstaller offers LCD driver removal, choose **Yes**. Keep the SpacePilot connected, approve Windows elevation, and report any error dialog. No PowerShell text entry should be needed. If Windows says a restart is required, complete it before the new installation. Older previews may report PnPUtil code `3010` as an error even though it means removal completed and a restart is needed.
 4. Confirm the old desktop app and Fusion add-in folder are gone. Close any OpenSPMouse process left open by the old uninstaller and restart before checking leftover files. In Device Manager, the input child `MI_01` should still work as a Microsoft HID device. The display child `MI_00` may be unbound until the new installer configures it.
@@ -25,6 +25,6 @@ Use the two private GitHub prereleases separately: the [OpenSPMouse core install
 
 ## Tray exit check
 
-1. With OpenSPMouse still running in the tray, start the core installer again; when ready to remove the test install, start its uninstaller the same way. Each must ask you to exit OpenSPMouse first, then continue after you choose **Exit** from the tray icon and click **OK**. The uninstaller must leave no tray process.
+1. With OpenSPMouse still running in the tray, start the core installer again; when ready to remove the test install, start its uninstaller the same way. Each must ask you to exit OpenSPMouse first. The uninstaller must show that prompt **before** asking about LCD driver removal. Choose **Exit** from the tray icon, then click **Retry** in the uninstall prompt; the uninstaller must leave no tray process.
 
 If a driver, app, or add-in step fails, send the exact dialog text and the last step completed. The driver installer must never bind `MI_01` to WinUSB. This prerelease test checks one Windows 11 device and USB port; Windows 10, another USB port, and a clean system still need testing. A signed exact-device package remains the fallback if inbox selection cannot meet those checks.

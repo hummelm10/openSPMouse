@@ -87,6 +87,24 @@ begin
   Result := True;
   DeleteProfilesAfterUninstall := False;
   LcdRemovalSucceeded := False;
+  // InitializeUninstall runs before Inno's AppMutex check. Keep the LCD
+  // binding and profiles untouched until the tray process has fully exited.
+  while CheckForMutexes('Local\OpenSPMouse') do
+  begin
+    if UninstallSilent then
+    begin
+      Result := False;
+      Exit;
+    end;
+    if MsgBox('OpenSPMouse is still running in the notification area.' + #13#10 + #13#10 +
+        'Right-click its tray icon and choose Exit. Closing the window only hides it.' + #13#10 + #13#10 +
+        'Click Retry after OpenSPMouse exits, or Cancel to stop uninstalling without changing the LCD driver or profiles.',
+        mbError, MB_RETRYCANCEL or MB_DEFBUTTON2) <> IDRETRY then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
   if UninstallSilent then Exit;
   if MsgBox('Remove the SpacePilot Pro LCD WinUSB binding before uninstalling? The helper handles an OpenSPMouse-owned inbox binding or a sole-use MI_00 Zadig package after exact-device checks. Choose No to keep the current binding.',
       mbConfirmation, MB_YESNO) = IDYES then
