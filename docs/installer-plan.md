@@ -45,9 +45,12 @@ recorded source commits; a combined personal installer remains local-only.
 Repeat the deferred Fusion and SolidCraft physical checks, then test the exact
 downloaded installer assets, clean installation and rollback on Windows 10 and
 11 x64, a second USB port, and Windows sign-in startup. No Windows 10 physical
-test machine is currently available. If Onshape is advertised in 1.0, its
-[application gate](onshape-verification.md#onshape-completion-gate-for-10) and
-browser-store distribution must pass before stable `1.0.0`.
+test machine is currently available. The user's requested stable 1.0 scope
+includes Onshape, whose [application gate](onshape-verification.md#onshape-completion-gate-for-10)
+remains open. The current source-only mouse-gesture experiment failed its live
+usability check and has injection disabled. A permitted continuous-camera
+adapter, physical acceptance, and browser-store distribution must pass before
+stable `1.0.0` can claim that scope.
 
 ## Optional Onshape browser support
 

@@ -57,22 +57,27 @@ The bezel-driven Function Page / Picture Viewer / Clock chooser and on-device Se
 
 The personal release needs all three application gates, the LCD applets, and the core button/profile/import/LCD tests. Core and Fusion have separate private prerelease installers; a combined installer is for local testing only and is not a GitHub release. Verify the installed versions and source commits as a pair. The Global page has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
-Onshape is the next development investigation. A source-only browser document
-identity prototype, site profile, shortcut defaults, and original icons are
-prepared. Chrome identity and two-window LCD switching passed a live check;
-the switching delay improved after a short confirmation signal. Numbered key 1
-tap, key 5 hold, and the configured base view shortcuts passed in a disposable
-Part Studio. Edge and restart recovery remain untested. Its [integration
-path](onshape-feasibility.md) now starts with a source-only experiment using
-documented mouse navigation. Onshape does not expose a public continuous
-camera setter in the reviewed extension messages, and the existing local
-3Dconnexion protocol needs authorization and a terms review before cloning.
-Do not claim working Onshape six-axis navigation until an adapter passes a live
-physical test and distribution review.
+Onshape is the next application under development. The source build has a
+browser identity extension and native host, an editable site profile, and
+manual Part Studio, Assembly, and Drawing button/LCD pages. A live Windows 11
+check passed focused-tab identity, two-window LCD switching, two numbered
+shortcuts, and the configured base view shortcuts in a disposable Part Studio.
+The remaining page actions, recovery, and ordinary end-user extension
+installation are unverified. The current unpacked extension and native host
+are development tools, not part of preview.13 or its installer.
 
-The [Onshape verification log](onshape-verification.md) records the Windows 11
-Chrome tab-identity, LCD profile, and initial shortcut checks. Most shortcuts,
-browser context, and six-axis motion remain open.
+The documented-mouse-navigation experiment failed its live usability check:
+motion was inconsistent, the Windows pointer drifted, and an apparent click
+occurred. Its live injection is disabled, and it stays out of releases. The
+reviewed public Onshape interfaces do not offer a continuous camera setter;
+using the existing local 3Dconnexion protocol would require a separate
+authorization and terms review. The [integration path](onshape-feasibility.md),
+[verification log](onshape-verification.md), and unsent
+[vendor inquiry draft](onshape-integration-inquiry.md) record the next steps.
+The user's requested stable 1.0 scope includes completed Onshape navigation,
+so the Onshape gate remains open. Do not claim Onshape six-axis support or a
+complete 1.0 release until a sanctioned adapter passes the physical and
+distribution checks.
 
 ## Contributor integration guide
 

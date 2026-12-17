@@ -16,16 +16,18 @@ document ID, or page content is forwarded to the desktop app.
 | Switching delay | The first two-heartbeat version felt slow. A short confirmation after tab/window changes made the LCD switch noticeably quicker in a live retest. |
 | Numbered shortcut keys | Passed for numbered key 1 tap (Create Sketch) and key 5 hold (Shortcut toolbar), once each with matching LCD labels. Other tap/hold pairs remain unverified. |
 | Dedicated base views | The user tested the configured view keys, including tap and hold, in the disposable Part Studio and reported that they work. The 90° roll keys are explicitly unassigned because [Onshape's published shortcuts](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm) do not provide the same camera roll. |
-| Part Studio, Assembly, Drawing context | Not yet detected. The experimental tool defaults target a Part Studio. |
+| Part Studio, Assembly, Drawing context | No automatic element-type detection. Source schema 19 supplies editable manual pages for all three types; live switching and action checks are pending. |
 | Mouse-gesture motion experiment | Failed as a usable integration on Windows 11: a disposable Part Studio moved inconsistently, the ordinary pointer drifted, and the user observed an apparent click. The final 25-second diagnostic run recorded 459 cap frames, six synthetic drags, 50 pointer moves, and five wheel sends; those counts do not establish smooth camera navigation. Live injection is now disabled in source. |
 | Six-axis Onshape motion | Not implemented. The site profile supplies button shortcuts only; the mouse-gesture experiment cannot provide continuous roll or simultaneous pan and rotation. |
 
 Before offering Onshape support in an installer, test each tap and hold action,
 view shortcut, Chrome/Edge restart, multiple profiles and windows, device
-reconnect, and sustained use. Then prototype and verify continuous six-axis
-navigation separately and review the distribution terms. Chrome's normal
+reconnect, and sustained use. A permitted continuous six-axis adapter must
+pass its own physical verification and distribution review. Chrome's normal
 Windows extension distribution requires a Chrome Web Store listing; see the
 [optional installer plan](installer-plan.md#optional-onshape-browser-support).
+The prepared [vendor inquiry](onshape-integration-inquiry.md) is a draft only;
+it has not been sent or answered.
 
 The apparent click has a plausible cause in the experiment: it begins a
 synthetic right- or middle-button drag for as little as one pixel of movement,
@@ -54,9 +56,10 @@ remain partial evidence; they do not establish complete navigation.
 3. **Buttons and contexts:** test all five numbered tap/hold pairs, dedicated
    view keys and their holds, and any assigned mode keys against the active LCD
    labels/icons. Check Part Studio, Assembly, Drawing, and sketch editing
-   separately. If context selection remains manual, show that choice clearly
-   and test the unknown-context fallback. Only two numbered actions and the
-   configured base view shortcuts have passed so far.
+   separately. The current source build uses a saved manual context selector;
+   verify that it changes both the live LCD and numbered keys, and test the
+   unknown-context fallback. Only two numbered actions and the configured
+   base view shortcuts have passed so far.
 4. **Recovery and endurance:** restart the browser, extension, native host,
    desktop app, and USB device independently. Confirm each recovers without
    stale input or duplicate motion; leave a disposable document active for at

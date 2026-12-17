@@ -4,7 +4,7 @@
 
 **Subject:** Supported path for an open-source six-axis mouse integration
 
-Hello Onshape team,
+Hello Onshape Partner Development team,
 
 I am developing OpenSPMouse, a GPL-3.0 Windows 10/11 application for the
 discontinued SpacePilot Pro. It reads the device through Windows HID and lets
@@ -45,3 +45,4 @@ OpenSPMouse project maintainer
 - [Onshape element-tab extension messages](https://onshape-public.github.io/docs/app-dev/messages/element-tab/)
 - [Onshape 3Dconnexion support](https://cad.onshape.com/help/Content/Plans/my_account_preferences.htm)
 - [Onshape Terms of Use](https://www.onshape.com/en/legal/terms-of-use)
+- [Onshape App Store FAQ and Partner Development contact](https://cad.onshape.com/help/Content/Home/app_store_faqs.htm)

@@ -33,32 +33,39 @@ permission to clone or distribute that protocol. Onshape's public
 [element-tab messages](https://onshape-public.github.io/docs/app-dev/messages/element-tab/)
 and an [Onshape staff answer](https://forum.onshape.com/discussion/23047/send-control-input-to-onshape-using-the-api)
 do not identify a supported continuous camera setter.
+[Onshape's App Store FAQ](https://cad.onshape.com/help/Content/Home/app_store_faqs.htm)
+directs API integration questions to its Partner Development team. The
+[inquiry draft](onshape-integration-inquiry.md) is prepared but unsent.
 
-## Development sequence
+## Development sequence and current result
 
-1. **Identify the active site.** Add a versioned website-origin profile match
-   that is used only when a trusted browser signal says the foreground tab is
-   `https://cad.onshape.com`. A Chrome/Edge extension can use a
+1. **Identify the active site — implemented in source.** A versioned
+   website-origin profile match activates only when a trusted browser signal
+   says the foreground tab is `https://cad.onshape.com`. The extension uses a
    [narrow host permission](https://developer.chrome.com/docs/extensions/reference/api/tabs)
    and [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
-   to report its active tab. Match the actual foreground browser, expire stale
-   reports, and fall back to the ordinary executable or Global profile on
-   disconnect. Do not infer the site from a browser executable or title alone.
-2. **Add editable shortcuts.** Once tab identity is reliable, seed an Onshape
-   button/LCD profile from its documented shortcuts and check each action in a
-   disposable document. Keep the selected Picture Viewer or Clock independent
-   of foreground identity. The site profile must not claim native six-axis
-   navigation before a motion adapter passes live tests.
-3. **Prototype six-axis navigation separately.** First test whether
-   user-driven cap motion can be translated into Onshape's [documented mouse
-   navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm)
-   in a disposable Part Studio. Keep this source-only, require the exact
-   foreground Onshape tab, stop motion on lost focus or stale input, and check
-   how it interacts with the ordinary mouse. Mouse gestures may not provide
-   simultaneous six-axis movement; measure that limitation before integrating
-   the experiment. The existing 3Dconnexion local-service protocol is a
-   research lead, not an approved extension point. Do not capture or implement
-   that internal protocol without an authorization and terms review.
+   to report its active tab. The desktop listener checks the actual foreground
+   browser, expires stale reports, and falls back to the ordinary executable
+   or Global profile on disconnect. It does not infer the site from a browser
+   executable or title alone.
+2. **Add editable shortcuts — implemented in source, partly verified.** The
+   button/LCD profile has Part Studio, Assembly, and Drawing pages built from
+   documented shortcuts. Picture Viewer and Clock remain independent of
+   foreground identity. The initial Part Studio actions passed a disposable
+   document check; the other pages and actions need live checks. The profile
+   does not provide native six-axis navigation.
+3. **Prototype six-axis navigation separately — rejected for live use.** A
+   source-only experiment translated cap motion into Onshape's [documented
+   mouse navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm)
+   in a disposable Part Studio. The live test moved inconsistently, displaced
+   the ordinary pointer, and produced an apparent click. Mouse gestures also
+   cannot provide simultaneous pan and rotation or continuous roll. Live
+   injection is disabled, and the experiment is excluded from installers. The
+   existing 3Dconnexion local-service protocol is a research lead, not an
+   approved extension point. Do not capture or implement that internal
+   protocol without an authorization and terms review. The unsent
+   [Onshape inquiry draft](onshape-integration-inquiry.md) asks for a sanctioned
+   continuous camera path and distribution guidance.
 4. **Validate before claiming support.** Test all axes, mixed motion, rest,
    buttons, Onshape document and tab changes, two browser windows, Chrome and
    Edge, browser restart, device reconnect, and sustained navigation. Check
@@ -67,11 +74,13 @@ do not identify a supported continuous camera setter.
    [applicable Onshape terms](https://www.onshape.com/en/legal/terms-of-use)
    and API conditions before distributing any motion integration.
 
-This work does not change the v1 release gate for the three named desktop CAD
-applications. Onshape remains an experimental candidate until a live browser
-and physical SpacePilot Pro test demonstrates stable, duplicate-free motion.
+The current stable 1.0 scope requested by the user includes Onshape. Its
+six-axis gate is open: the source build currently provides browser-aware
+button shortcuts, not a working motion adapter. A live browser and physical
+SpacePilot Pro test must demonstrate stable, duplicate-free motion through a
+permitted integration path before Onshape can be called complete.
 
-The website profile model and editable [Onshape Part Studio starter shortcuts](../src/OpenSPMouse.Core/Profiles/OnshapeDefaults.cs)
+The website profile model and editable [Onshape starter shortcuts](../src/OpenSPMouse.Core/Profiles/OnshapeDefaults.cs)
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)
 and desktop listener passed an initial Chrome 159, two-window physical LCD
 check on Windows 11; see the [verification log](onshape-verification.md).
