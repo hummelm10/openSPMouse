@@ -52,12 +52,6 @@ Name: "{group}\Restore SpacePilot Pro LCD driver"; Filename: "{sys}\WindowsPower
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide -FromInstaller"; StatusMsg: "Configuring the SpacePilot Pro LCD (MI_00)..."; Flags: runasoriginaluser skipifsilent waituntilterminated
 Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-Type: files; Name: "{localappdata}\OpenSPMouse\driver-state\before-zadig-*.json"; Check: ShouldDeleteDriverState
-Type: files; Name: "{localappdata}\OpenSPMouse\driver-state\before-inbox-*.json"; Check: ShouldDeleteDriverState
-Type: dirifempty; Name: "{localappdata}\OpenSPMouse\driver-state"; Check: ShouldDeleteDriverState
-Type: dirifempty; Name: "{localappdata}\OpenSPMouse"; Check: ShouldDeleteDriverState
-
 [Code]
 var
   DeleteProfilesAfterUninstall: Boolean;
@@ -74,9 +68,28 @@ begin
     MsgBox('OpenSPMouse Personal already includes the desktop app. Uninstall it before installing this separate core package, or keep using the combined package.', mbError, MB_OK);
 end;
 
-function ShouldDeleteDriverState(): Boolean;
+procedure DeleteDriverSnapshotPattern(DriverStateDir, FileMask: String);
+var
+  Found: TFindRec;
+  Snapshot: String;
 begin
-  Result := LcdRemovalSucceeded and DeleteProfilesAfterUninstall;
+  if not FindFirst(DriverStateDir + '\' + FileMask, Found) then Exit;
+  try
+    repeat
+      // Restrict deletion to our ordinary snapshot files even when a Windows
+      // wildcard also matches an 8.3 alias. Leave unrelated user files alone.
+      if (Found.Attributes and (FILE_ATTRIBUTE_DIRECTORY or
+          FILE_ATTRIBUTE_REPARSE_POINT) = 0) and
+          WildcardMatch(Found.Name, FileMask) then
+      begin
+        Snapshot := DriverStateDir + '\' + Found.Name;
+        if not DeleteFile(Snapshot) then
+          Log('Could not remove OpenSPMouse driver snapshot: ' + Snapshot);
+      end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
 end;
 
 function InitializeUninstall(): Boolean;
@@ -153,6 +166,18 @@ begin
     begin
       DeleteFile(ExpandConstant('{userappdata}\OpenSPMouse\profiles.json'));
       RemoveDir(ExpandConstant('{userappdata}\OpenSPMouse'));
+    end;
+    // [UninstallDelete] Check expressions run while Setup records the uninstall
+    // log, before these runtime choices exist. Remove only our snapshot names
+    // here, after the confirmed LCD rollback and profile-deletion choice.
+    if LcdRemovalSucceeded and DeleteProfilesAfterUninstall then
+    begin
+      DeleteDriverSnapshotPattern(ExpandConstant('{localappdata}\OpenSPMouse\driver-state'),
+        'before-zadig-*.json');
+      DeleteDriverSnapshotPattern(ExpandConstant('{localappdata}\OpenSPMouse\driver-state'),
+        'before-inbox-*.json');
+      RemoveDir(ExpandConstant('{localappdata}\OpenSPMouse\driver-state'));
+      RemoveDir(ExpandConstant('{localappdata}\OpenSPMouse'));
     end;
   end;
 end;
