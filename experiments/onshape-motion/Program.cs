@@ -62,10 +62,13 @@ internal static class Program
             var duration = TimeSpan.FromSeconds(seconds);
             var dispatcher = Dispatcher.CurrentDispatcher;
             var receivedFrames = 0;
+            var currentFrame = MotionFrame.Zero;
+            var ready = false;
             browser.Start();
             input.MotionReceived += frame =>
             {
                 receivedFrames++;
+                currentFrame = frame;
                 engine.UpdateMotion(frame, clock.Elapsed);
                 if (frame.IsZero) liveSink?.AllowPointerAfterCapRest();
             };
@@ -73,6 +76,8 @@ internal static class Program
             {
                 if (!connected)
                 {
+                    ready = false;
+                    currentFrame = MotionFrame.Zero;
                     engine.UpdateMotion(MotionFrame.Zero, clock.Elapsed);
                     try { engine.SuspendUntilRest(); }
                     catch (Exception ex)
@@ -108,9 +113,30 @@ internal static class Program
                         string.Equals(browser.VerifiedOrigin(window, executable,
                                 TimeSpan.FromSeconds(2.2)),
                             "https://cad.onshape.com", StringComparison.OrdinalIgnoreCase);
+                    var capAtRest = CapAtRest(currentFrame, options.DeadZone);
+                    if (inject && capAtRest) liveSink!.AllowPointerAfterCapRest();
                     var pointer = !inject || (onshape && liveSink!.PointerAvailable(window));
-                    engine.Tick(now, onshape, pointer);
+                    if (!ready)
+                    {
+                        SafeStop(engine);
+                        if (onshape && pointer && input.IsConnected && capAtRest)
+                        {
+                            engine.Tick(now, true, true);
+                            ready = !engine.RequiresRest;
+                            if (ready)
+                                diagnostics.Write(now, "READY: target and pointer verified; cap at rest",
+                                    receivedFrames, liveSink?.DragStarts ?? 0,
+                                    liveSink?.Moves ?? 0, liveSink?.Wheels ?? 0,
+                                    liveSink?.HookCounters ?? default, force: true);
+                        }
+                    }
+                    else
+                    {
+                        engine.Tick(now, onshape && input.IsConnected, pointer);
+                        if (!onshape || !pointer || !input.IsConnected) ready = false;
+                    }
                     var status = $"gate={engine.GateState} " +
+                        $"phase={(ready ? "ready" : capAtRest ? "awaiting-target" : "awaiting-cap-rest")} " +
                         $"foreground={(browserForeground ? "browser" : "other")} " +
                         $"site={(onshape ? "verified" : "unverified")} " +
                         $"pointer={(inject ? liveSink!.BlockReason : PointerBlockReason.None)} " +
@@ -169,6 +195,11 @@ internal static class Program
         try { engine.Stop(); }
         catch (Exception ex) { Console.Error.WriteLine("Release retry pending: " + ex.Message); }
     }
+
+    private static bool CapAtRest(MotionFrame frame, double deadZone) =>
+        Math.Abs(frame.Tx) <= deadZone && Math.Abs(frame.Ty) <= deadZone &&
+        Math.Abs(frame.Tz) <= deadZone && Math.Abs(frame.Rx) <= deadZone &&
+        Math.Abs(frame.Ry) <= deadZone && Math.Abs(frame.Rz) <= deadZone;
 }
 
 internal sealed class LoggingGestureSink : IMouseGestureSink

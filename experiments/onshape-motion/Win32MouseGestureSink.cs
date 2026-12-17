@@ -96,6 +96,9 @@ public sealed class Win32MouseGestureSink : IMouseGestureSink, IDisposable
 
     public void AllowPointerAfterCapRest()
     {
+        // An ordinary cap stop must not restart the 1.75-second wait. Only a
+        // physical takeover or cursor-boundary interruption needs settling.
+        if (!_pointerInterrupted && !_human.IsInterrupted) return;
         _pointerInterrupted = false;
         _human.AllowAfterCapRest();
     }

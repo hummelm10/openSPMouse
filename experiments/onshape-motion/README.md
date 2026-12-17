@@ -47,8 +47,9 @@ maximum is 60. Press
 **Esc** or **Ctrl+C** to stop. On normal exit it attempts to release any
 injected mouse button. Focus or tab-signal loss, stale device input, or moving
 the regular mouse also releases a drag. After human mouse or tab-switch input,
-the cap must return to rest and the browser signal must settle before another
-drag can start. This reduces wrong-tab risk but still needs a live check. The
+the cap must be at rest and the browser signal must settle before another drag
+can start. The diagnostic log prints `READY` when the target, pointer, and
+resting cap permit motion. This reduces wrong-tab risk but still needs a live check. The
 run does not change profile settings. It cannot identify the manual Assembly or
 Drawing profile context, so keep the test in a disposable Part Studio.
 
