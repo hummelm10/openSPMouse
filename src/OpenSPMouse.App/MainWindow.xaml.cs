@@ -84,6 +84,9 @@ public partial class MainWindow : Window
     private bool _editorPreviewMode;
     private bool _editorPreviewPinned;
     private bool _exitRequested;
+    private bool _shutdownStarted;
+    private bool _shutdownFrameComplete;
+    private bool _skipDisplayDispose;
     private bool _dirty;
     private ReleaseUpdate? _pendingUpdate;
     private IReadOnlyList<string> _pictureFiles = [];
@@ -199,6 +202,7 @@ public partial class MainWindow : Window
         UpdateCompetingSoftwareWarning();
         try { await _integrations.StartAsync(); }
         catch (Exception ex) { IntegrationStatus.Text = ex.Message; }
+        if (_shutdownStarted) return;
         ForegroundTimer_Tick(this, EventArgs.Empty);
         _foregroundTimer.Start();
         _appletTimer.Start();
@@ -368,12 +372,49 @@ public partial class MainWindow : Window
         RequestDisplayRefresh();
     }
 
-    private void Window_Closing(object? sender, CancelEventArgs e)
+    private async void Window_Closing(object? sender, CancelEventArgs e)
     {
         if (!_exitRequested && _tray is not null)
         {
             e.Cancel = true;
             Hide();
+            return;
+        }
+        if (!_shutdownFrameComplete)
+        {
+            e.Cancel = true;
+            if (_shutdownStarted) return;
+            _shutdownStarted = true;
+            _foregroundTimer.Stop();
+            _displayTimer.Stop();
+            _longHoldTimer.Stop();
+            _appletTimer.Stop();
+            _pictureTransitionTimer.Stop();
+            Interlocked.Increment(ref _displayRefreshVersion);
+            Interlocked.Increment(ref _displayConnectionVersion);
+
+            try
+            {
+                var display = _display;
+                if (display?.IsConnected == true)
+                {
+                    var stoppedFrame = LcdAppletRenderer.RenderStopped(_brightness);
+                    var result = await LcdShutdownWriter.WriteAsync(_displayRefreshGate,
+                        token => display.WriteFrameAsync(stoppedFrame.Rgb565, token),
+                        TimeSpan.FromSeconds(3));
+                    // A timed-out WinUSB transfer may still own its internal
+                    // write lock. Process exit will close its handles without
+                    // blocking the UI thread in Display.Dispose().
+                    _skipDisplayDispose = result == LcdShutdownWriteResult.TimedOut;
+                }
+            }
+            catch (Exception) { /* A disconnected LCD must not prevent app exit. */ }
+            finally
+            {
+                _shutdownFrameComplete = true;
+                // Avoid a recursive Close when there was no connected LCD to await.
+                _ = Dispatcher.BeginInvoke((Action)Close);
+            }
             return;
         }
         _foregroundTimer.Stop();
@@ -391,7 +432,7 @@ public partial class MainWindow : Window
         if (_dirty) SaveProfiles();
         ReleasePressedButtons();
         _input?.Dispose();
-        _display?.Dispose();
+        if (!_skipDisplayDispose) _display?.Dispose();
         _browserTabs.Dispose();
         _tray?.Dispose();
         _ = _integrations.DisposeAsync();
@@ -399,7 +440,7 @@ public partial class MainWindow : Window
 
     private void OpenDisplay()
     {
-        if (_display is null) return;
+        if (_shutdownStarted || _display is null) return;
         try
         {
             bool connected = _display.TryOpen();
@@ -739,6 +780,7 @@ public partial class MainWindow : Window
 
     private void OnBezel(ushort mask)
     {
+        if (_shutdownStarted) return;
         var pressed = (ushort)(mask & ~_lastBezelMask);
         _lastBezelMask = mask;
         if (pressed != 0)
@@ -1288,6 +1330,7 @@ public partial class MainWindow : Window
 
     private void RequestDisplayRefresh()
     {
+        if (_shutdownStarted) return;
         Interlocked.Increment(ref _displayRefreshVersion);
         _displayTimer.Stop();
         _displayTimer.Start();
@@ -1301,6 +1344,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshDisplayAsync()
     {
+        if (_shutdownStarted) return;
         var generation = Interlocked.Increment(ref _displayRefreshVersion);
         try
         {

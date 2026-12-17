@@ -71,6 +71,37 @@ public sealed class LcdAppletRendererTests
     }
 
     [Fact]
+    public void StoppedFrameIsDarkDistinctAndRespectsImageBrightness()
+    {
+        RunOnSta(() =>
+        {
+            var stopped = LcdAppletRenderer.RenderStopped();
+            var chooser = LcdAppletRenderer.RenderChooser(LcdAppletPage.FunctionPage);
+            var blank = LcdAppletRenderer.RenderStopped(0);
+
+            Assert.Equal(SpacePilotProDisplay.Width, stopped.Preview.PixelWidth);
+            Assert.Equal(SpacePilotProDisplay.Height, stopped.Preview.PixelHeight);
+            Assert.True(stopped.Preview.IsFrozen);
+            Assert.Equal(SpacePilotProDisplay.Rgb565Bytes, stopped.Rgb565.Length);
+            Assert.NotEqual(chooser.Rgb565, stopped.Rgb565);
+            Assert.All(blank.Rgb565, value => Assert.Equal((byte)0, value));
+
+            // A small amount of text may be bright, but the final image is
+            // mostly subdued so it does not leave a full bright LCD page.
+            var brightPixels = 0;
+            for (var offset = 0; offset < stopped.Rgb565.Length; offset += 2)
+            {
+                var pixel = stopped.Rgb565[offset] | (stopped.Rgb565[offset + 1] << 8);
+                var red = ((pixel >> 11) & 0x1f) * 255 / 31;
+                var green = ((pixel >> 5) & 0x3f) * 255 / 63;
+                var blue = (pixel & 0x1f) * 255 / 31;
+                if (Math.Max(red, Math.Max(green, blue)) >= 120) brightPixels++;
+            }
+            Assert.InRange(brightPixels, 100, SpacePilotProDisplay.Width * SpacePilotProDisplay.Height / 6);
+        });
+    }
+
+    [Fact]
     public void OptionalAppletFramesCanBeExportedForVisualInspection()
     {
         var directory = Environment.GetEnvironmentVariable("OPENSPMOUSE_LCD_APPLET_PREVIEW_DIR");
@@ -98,6 +129,7 @@ public sealed class LcdAppletRendererTests
                 fill: true, shiftIndex: 1).Preview);
             Save("clock.png", LcdAppletRenderer.RenderClock(
                 new DateTime(2026, 12, 15, 18, 35, 0), false, true, 0).Preview);
+            Save("stopped.png", LcdAppletRenderer.RenderStopped().Preview);
 
             void Save(string name, BitmapSource frame)
             {

@@ -170,6 +170,24 @@ internal static class LcdAppletRenderer
         });
     }
 
+    /// <summary>
+    /// Leave a subdued, original frame on the LCD after the desktop app exits.
+    /// The mostly dark screen is distinct from an active function page while
+    /// limiting the static bright area left on the display.
+    /// </summary>
+    public static (BitmapSource Preview, byte[] Rgb565) RenderStopped(
+        byte brightness = 100) => Render(brightness, dc =>
+    {
+        dc.DrawRectangle(Brush(Color.FromRgb(3, 7, 12)), null,
+            new Rect(0, 0, Width, Height));
+        dc.DrawLine(new Pen(Brush(Color.FromRgb(31, 69, 83)), 1),
+            new Point(64, 140), new Point(256, 140));
+        Text(dc, "OpenSPMouse", 24, 87, 27, Brush(Muted), 272,
+            TextAlignment.Center);
+        Text(dc, "Stopped", 60, 151, 18, Brush(Cyan), 200,
+            TextAlignment.Center);
+    });
+
     private static void DrawChoice(DrawingContext dc, LcdAppletPage page,
         LcdAppletPage selected, double top, string label)
     {
