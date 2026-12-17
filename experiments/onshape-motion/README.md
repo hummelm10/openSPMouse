@@ -1,17 +1,19 @@
 # Onshape mouse-motion experiment
 
-This is a source-only, opt-in usability experiment for Onshape's [documented
+This is a source-only usability experiment for Onshape's [documented
 Windows mouse controls](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm):
 right drag rotates, middle drag pans, and wheel zooms. It reuses OpenSPMouse's
 own Raw Input parser and exact focused-tab signal. It does not use Onshape's
 internal local-service protocol, modify the Onshape page, or ship in an
-installer. The default run only logs planned gestures; it sends no mouse input.
+installer. It only logs planned gestures; live mouse injection is disabled in
+source following an unsuccessful physical test.
 
 This is **not true six-axis navigation**. The mouse has one pointer, so pan and
 rotation cannot occur simultaneously. The cap's physical `Ry` roll axis has no
 continuous documented mouse equivalent and is ignored. A live test must decide
-whether the remaining five axes are usable. Nothing here closes the Onshape
-release gate.
+whether the remaining five axes are usable. A Windows 11 live check found
+inconsistent model movement, real-pointer drift, and an apparent click. Nothing
+here closes the Onshape release gate.
 
 Build from `experiments/onshape-motion`:
 
@@ -37,31 +39,21 @@ Dry run, 20 seconds:
 dotnet run --project .\OnshapeMotionExperiment.csproj -- --seconds=20
 ```
 
-Live injection is deliberately disabled unless `--inject` is supplied and the
-operator presses Enter at the console. Coordinate the test, use a disposable
-**Part Studio only**, save other work, and hover the pointer over the model
-viewport during the three-second countdown after Enter. The low-level human
-input guard is installed after that countdown, so focusing Chrome for the test
-does not immediately trip it. The default armed interval is 45 seconds; the
-maximum is 60. Press
-**Esc** or **Ctrl+C** to stop. On normal exit it attempts to release any
-injected mouse button. Focus or tab-signal loss, stale device input, or moving
-the regular mouse also releases a drag. After human mouse or tab-switch input,
-the cap must be at rest and the browser signal must settle before another drag
-can start. The diagnostic log prints `READY` when the target, pointer, and
-resting cap permit motion. This reduces wrong-tab risk but still needs a live check. The
-run does not change profile settings. It cannot identify the manual Assembly or
-Drawing profile context, so keep the test in a disposable Part Studio.
-
-```powershell
-dotnet run --project .\OnshapeMotionExperiment.csproj -- --inject --seconds=45
-```
+`--inject` now exits with a refusal and sends no mouse input. The live test
+showed why this approach needs redesign: synthetic relative moves move the
+ordinary system pointer, so it drifts across the browser. The engine starts a
+right- or middle-button drag after as little as one pixel of planned motion;
+releasing it at cap rest may be interpreted as a click if that movement never
+crosses the browser or Windows drag threshold. That is a plausible explanation
+for the apparent click, not a confirmed Onshape internal behavior. The mouse
+also cannot express physical roll or simultaneous pan and rotation. Do not
+re-enable injection in a release or use this prototype as Onshape navigation.
 
 The `config.example.json` file shows initial axis directions, rates, and the
 default Onshape mouse preset. Use `--config=path` to test a copy with adjusted
 signs or speeds. Other Onshape mouse-control presets may require different
-button choices. `--inject` should only be used in a coordinated local test;
-it is not an end-user feature.
+button choices. These settings affect dry-run planning only while injection is
+disabled.
 
 Every run writes a small diagnostic file at
 `%LOCALAPPDATA%\OpenSPMouse\diagnostics\onshape-motion-last-run.log`. It records

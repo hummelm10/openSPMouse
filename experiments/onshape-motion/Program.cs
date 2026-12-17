@@ -7,13 +7,18 @@ using OpenSPMouse.OnshapeMotion;
 
 internal static class Program
 {
+    // A live check caused pointer drift and an apparent click. Keep the source
+    // available for analysis, but prevent another injection run until the
+    // gesture design changes and is reviewed.
+    private const bool LiveInjectionEnabled = false;
+
     [STAThread]
     private static int Main(string[] args)
     {
         if (args.Contains("--help", StringComparer.OrdinalIgnoreCase))
         {
-            Console.WriteLine("Onshape motion experiment [--inject] [--seconds=N] [--config=path]");
-            Console.WriteLine("Default is dry-run. --inject requires Enter before any mouse input.");
+            Console.WriteLine("Onshape motion experiment [--seconds=N] [--config=path]");
+            Console.WriteLine("Dry-run only. --inject is disabled after a failed physical test.");
             return 0;
         }
         if (args.Any(arg => !arg.Equals("--inject", StringComparison.OrdinalIgnoreCase) &&
@@ -27,6 +32,11 @@ internal static class Program
         try
         {
             var inject = args.Contains("--inject", StringComparer.OrdinalIgnoreCase);
+            if (inject && !LiveInjectionEnabled)
+            {
+                Console.Error.WriteLine("Live Onshape mouse injection is disabled after an unsuccessful physical test. Run without --inject for diagnostics.");
+                return 3;
+            }
             var secondsArg = args.FirstOrDefault(arg =>
                 arg.StartsWith("--seconds=", StringComparison.OrdinalIgnoreCase));
             var seconds = secondsArg is null ? (inject ? 45 : 20) : int.Parse(secondsArg[10..]);

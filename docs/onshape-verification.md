@@ -17,7 +17,8 @@ document ID, or page content is forwarded to the desktop app.
 | Numbered shortcut keys | Passed for numbered key 1 tap (Create Sketch) and key 5 hold (Shortcut toolbar), once each with matching LCD labels. Other tap/hold pairs remain unverified. |
 | Dedicated base views | The user tested the configured view keys, including tap and hold, in the disposable Part Studio and reported that they work. The 90° roll keys are explicitly unassigned because [Onshape's published shortcuts](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm) do not provide the same camera roll. |
 | Part Studio, Assembly, Drawing context | Not yet detected. The experimental tool defaults target a Part Studio. |
-| Six-axis Onshape motion | Not implemented. The site profile supplies button shortcuts only. |
+| Mouse-gesture motion experiment | Failed as a usable integration on Windows 11: a disposable Part Studio moved inconsistently, the ordinary pointer drifted, and the user observed an apparent click. The final 25-second diagnostic run recorded 459 cap frames, six synthetic drags, 50 pointer moves, and five wheel sends; those counts do not establish smooth camera navigation. Live injection is now disabled in source. |
+| Six-axis Onshape motion | Not implemented. The site profile supplies button shortcuts only; the mouse-gesture experiment cannot provide continuous roll or simultaneous pan and rotation. |
 
 Before offering Onshape support in an installer, test each tap and hold action,
 view shortcut, Chrome/Edge restart, multiple profiles and windows, device
@@ -25,6 +26,13 @@ reconnect, and sustained use. Then prototype and verify continuous six-axis
 navigation separately and review the distribution terms. Chrome's normal
 Windows extension distribution requires a Chrome Web Store listing; see the
 [optional installer plan](installer-plan.md#optional-onshape-browser-support).
+
+The apparent click has a plausible cause in the experiment: it begins a
+synthetic right- or middle-button drag for as little as one pixel of movement,
+then releases the button at cap rest. Such a short motion can remain below a
+drag threshold and act like a click. Relative mouse events also move the real
+Windows pointer, explaining the observed drift. This is an experiment failure,
+not a completed Onshape adapter; it stays out of installers and releases.
 
 ## Onshape completion gate for 1.0
 
