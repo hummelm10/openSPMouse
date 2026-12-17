@@ -59,13 +59,19 @@ The device's **Menu** bezel key opens the applet chooser. Use the pad's **Up/Dow
 
 In the desktop **LCD preview** tab, expand **Picture Viewer and Clock settings**. Choose a local picture folder, slide interval, shuffle and fill options, clock format, and the idle delay. Click **Apply LCD settings** to save and rescan the folder after adding pictures. Slides use short random fade, wipe, or dissolve transitions. The clock can show local time and date, and its image shifts to reduce static display content. Picture Viewer and Clock leave CAD navigation and button mappings active. By default, the LCD opens Picture Viewer after five minutes without SpacePilot input, or Clock if no picture folder is configured. Cap motion or a numbered function key returns from an idle applet to the function-key page; the key still performs its mapped action. See [applet controls and remaining hardware checks](lcd-applets-plan.md).
 
+If the desktop status reads **LCD: Unavailable**, click **Set up LCD** beside it to open the installed setup guide. The input HID child remains separate from the LCD child.
+
 | Settings page | Clock page |
 | --- | --- |
 | ![LCD brightness settings](images/settings.png) | ![LCD clock](images/clock.png) |
 
+## Launch preferences
+
+In **App settings**, choose whether OpenSPMouse starts when you sign in to Windows and whether it starts directly in the system tray without opening a desktop window. Both are off by default and save when changed. Double-click the tray icon to open the window; right-click it and choose **Exit** before uninstalling. The sign-in option writes a per-user Windows startup entry, which the uninstaller removes. If tray creation fails, the app opens its window so the controls remain available.
+
 ## Back up and restore settings
 
-The app stores profiles, LCD applet preferences, and brightness in `%APPDATA%\OpenSPMouse\profiles.json` using a versioned schema. To back up your configuration, close OpenSPMouse and copy that file to a private location outside the source repositories. To restore it, close the app, replace the file with your backup, then reopen OpenSPMouse. Keep a copy of the current file before replacing it.
+The app stores profiles, LCD applet preferences, brightness, and launch preferences in `%APPDATA%\OpenSPMouse\profiles.json` using a versioned schema. To back up your configuration, close OpenSPMouse and copy that file to a private location outside the source repositories. To restore it, close the app, replace the file with your backup, then reopen OpenSPMouse. Keep a copy of the current file before replacing it.
 
 **Import 3DxWare XML…** reads the legacy file you select and previews converted labels, supported actions, and actions needing manual mapping before conversion. The source XML is not changed, and vendor artwork is not copied. Back up any legacy XML separately; do not put personal XML or vendor images in this repository. For LCD driver rollback, follow the [WinUSB restore steps](winusb-setup.md#restore-the-original-lcd-driver).
 

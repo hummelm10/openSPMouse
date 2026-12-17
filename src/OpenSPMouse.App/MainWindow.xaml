@@ -16,7 +16,18 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Input:" FontWeight="Bold"/><TextBlock x:Name="InputStatus" Text="Starting" Margin="4,0,18,0"/>
-                    <TextBlock Text="LCD:" FontWeight="Bold"/><TextBlock x:Name="DisplayStatus" Text="Checking" Margin="4,0,18,0"/>
+                    <TextBlock Text="LCD:" FontWeight="Bold"/><TextBlock x:Name="DisplayStatus" Text="Checking" Margin="4,0,7,0"/>
+                    <Button Content="Set up LCD" Click="LcdSetup_Click" Padding="6,1" Margin="0,0,12,0"
+                            ToolTip="Open the LCD setup guide for the SpacePilot Pro display interface">
+                        <Button.Style><Style TargetType="Button">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=DisplayStatus}" Value="Unavailable">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style></Button.Style>
+                    </Button>
                     <TextBlock Text="Application:" FontWeight="Bold"/><TextBlock x:Name="ActiveAppStatus" Text="Global" Margin="4,0,18,0"/>
                     <TextBlock Text="Integration:" FontWeight="Bold"/><TextBlock x:Name="IntegrationStatus" Text="Checking" Margin="4,0,18,0"/>
                     <TextBlock x:Name="MessageStatus" Text="Ready" Foreground="#32577E"/>
@@ -209,6 +220,20 @@
                             <Border Background="Black" Width="260" Height="196" HorizontalAlignment="Left" BorderBrush="#7E92A5" BorderThickness="2">
                                 <Image x:Name="LcdPreviewImage" Stretch="Fill" Width="256" Height="192"/></Border>
                         </StackPanel></ScrollViewer></TabItem>
+                        <TabItem Header="App settings" Padding="12,7">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="12" MaxWidth="640" HorizontalAlignment="Left">
+                                    <TextBlock Text="Launch preferences" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,12"/>
+                                    <CheckBox x:Name="StartWithWindowsCheck" Content="Start OpenSPMouse when I sign in to Windows"
+                                              Checked="LaunchSettingsChanged" Unchecked="LaunchSettingsChanged" Margin="0,0,0,8"/>
+                                    <CheckBox x:Name="StartMinimizedCheck" Content="Start directly in the system tray"
+                                              Checked="LaunchSettingsChanged" Unchecked="LaunchSettingsChanged" Margin="0,0,0,8"/>
+                                    <TextBlock Text="When started in the tray, device input and the LCD continue running. Double-click the tray icon to open this window, or right-click it and choose Exit before uninstalling."
+                                               Foreground="#61758A" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                                    <TextBlock x:Name="StartupRegistrationStatus" Foreground="#385371" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
                     </TabControl>
                 </DockPanel>
             </Border>

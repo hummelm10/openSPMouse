@@ -2,7 +2,8 @@
 param(
     [ValidateSet('Status', 'Guide', 'Verify', 'CheckTool', 'AuditInbox', 'InstallInbox', 'ManualZadig', 'AuditRemoval', 'Remove', 'Rollback')]
     [string]$Action = 'Status',
-    [switch]$ConfirmedByUninstaller
+    [switch]$ConfirmedByUninstaller,
+    [switch]$FromInstaller
 )
 
 $ErrorActionPreference = 'Stop'
@@ -461,6 +462,9 @@ try {
     if ($ConfirmedByUninstaller -and $Action -ne 'Remove') {
         throw '-ConfirmedByUninstaller is valid only with -Action Remove.'
     }
+    if ($FromInstaller -and $Action -ne 'Guide') {
+        throw '-FromInstaller is valid only with -Action Guide.'
+    }
     if (-not (Get-Command Get-PnpDevice -ErrorAction SilentlyContinue) -or
         -not (Get-Command Get-PnpDeviceProperty -ErrorAction SilentlyContinue)) {
         throw 'Windows PnP device commands are unavailable.'
@@ -571,7 +575,9 @@ try {
         Write-Host 'The exact LCD child already uses WinUSB. No driver change is needed.'
         if ($Action -eq 'Guide') {
             if (Test-LcdInterfaceRegistered $state.Lcd.InstanceId) {
-                Show-LcdInfo 'The SpacePilot Pro LCD already uses WinUSB and has a registered display interface. No driver change is needed. OpenSPMouse can now show the LCD function page.'
+                if (-not $FromInstaller) {
+                    Show-LcdInfo 'The SpacePilot Pro LCD already uses WinUSB and has a registered display interface. No driver change is needed. OpenSPMouse can now show the LCD function page.'
+                }
             } else {
                 Show-LcdInfo 'The SpacePilot Pro LCD already uses WinUSB, but no display interface GUID is registered. OpenSPMouse may show LCD unavailable. This pre-existing binding will not be changed automatically; use the manual fallback or configure the exact MI_00 interface in Device Manager.'
             }

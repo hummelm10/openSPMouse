@@ -26,6 +26,7 @@ Compression=lzma2
 SolidCompression=yes
 SetupIconFile=..\assets\branding\openspmouse.ico
 LicenseFile=..\LICENSE
+InfoBeforeFile=LCD-install-step.txt
 InfoAfterFile=LCD-setup.txt
 UninstallDisplayIcon={app}\OpenSPMouse.App.exe
 
@@ -48,7 +49,7 @@ Name: "{group}\LCD setup manual fallback"; Filename: "{sys}\WindowsPowerShell\v1
 Name: "{group}\Restore SpacePilot Pro LCD driver"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Remove"
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"; Description: "Configure SpacePilot Pro LCD now (can be deferred)"; Flags: postinstall skipifsilent waituntilterminated
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide -FromInstaller"; StatusMsg: "Configuring the SpacePilot Pro LCD (MI_00)..."; Flags: runasoriginaluser skipifsilent waituntilterminated
 Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
@@ -117,10 +118,23 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  StartupCommand: String;
 begin
-  if (CurUninstallStep = usPostUninstall) and DeleteProfilesAfterUninstall then
+  if CurUninstallStep = usPostUninstall then
   begin
-    DeleteFile(ExpandConstant('{userappdata}\OpenSPMouse\profiles.json'));
-    RemoveDir(ExpandConstant('{userappdata}\OpenSPMouse'));
+    if RegQueryStringValue(HKCU,
+        'Software\Microsoft\Windows\CurrentVersion\Run',
+        'OpenSPMouse.SpacePilotPro', StartupCommand) and
+        (CompareText(StartupCommand,
+          '"' + ExpandConstant('{app}\OpenSPMouse.App.exe') + '"') = 0) then
+      RegDeleteValue(HKCU,
+        'Software\Microsoft\Windows\CurrentVersion\Run',
+        'OpenSPMouse.SpacePilotPro');
+    if DeleteProfilesAfterUninstall then
+    begin
+      DeleteFile(ExpandConstant('{userappdata}\OpenSPMouse\profiles.json'));
+      RemoveDir(ExpandConstant('{userappdata}\OpenSPMouse'));
+    end;
   end;
 end;

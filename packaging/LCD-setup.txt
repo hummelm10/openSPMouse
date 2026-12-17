@@ -4,14 +4,16 @@ The application is self-contained. Six-axis motion and buttons use Windows HID
 on the SpacePilot Pro's MI_01 interface. Its LCD and bezel keys need WinUSB on
 the separate MI_00 interface. Windows 10 and 11 include the WinUSB driver.
 
-On the installer's Finish page, leave "Configure SpacePilot Pro LCD now"
-checked for the one-step LCD setup. It verifies exactly one connected
-USB\VID_046D&PID_C629&MI_00 child and both Microsoft HID MI_01 children,
+The interactive installer runs the guided LCD setup before its Finish page.
+The preceding information page explains the driver change. The LCD step
+verifies exactly one connected USB\VID_046D&PID_C629&MI_00 child and both
+Microsoft HID MI_01 children,
 selects Windows' inbox WinUsb Device driver for MI_00, and registers the LCD
 interface for OpenSPMouse. The only normal prompts are a clear confirmation and
 Windows administrator approval. There is no device list to select and no
-PowerShell text to type. The setup runs before OpenSPMouse launches. If the
-device is unplugged, connect it and choose Retry, or defer until later.
+PowerShell text to type. If the device is unplugged, connect it and choose
+Retry, or explicitly defer until later. Unattended silent setup skips this
+interactive step; run the Start-menu LCD setup afterward.
 
 If MI_00 already uses WinUSB, setup leaves its existing driver alone. If the
 automatic inbox model is absent or Windows rejects the binding, the setup

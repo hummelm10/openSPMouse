@@ -20,8 +20,17 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        MainWindow = new MainWindow();
-        MainWindow.Show();
+        var window = new MainWindow();
+        MainWindow = window;
+        if (window.StartMinimizedToTray)
+        {
+            // The Loaded event creates the tray icon and then hides this
+            // initially minimized window before a desktop surface is shown.
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.WindowState = WindowState.Minimized;
+        }
+        window.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)

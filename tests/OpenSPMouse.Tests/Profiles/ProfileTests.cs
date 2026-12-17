@@ -36,6 +36,8 @@ public sealed class ProfileTests
             var store = new ProfileStore(path);
             var document = new ProfileDocument();
             document.LcdBrightnessPercent = 35;
+            document.StartWithWindows = true;
+            document.StartMinimizedToTray = true;
             var fusion = document.ForExecutable("Fusion360.exe");
             document.ForExecutable("MitCad.exe").MitCadNavigationMode =
                 MitCadNavigationMode.OpenSPMouseBridge;
@@ -47,6 +49,8 @@ public sealed class ProfileTests
             Assert.Equal("Autodesk Fusion", loaded.ForExecutable(@"C:\Program Files\Autodesk\Fusion360.exe").Name);
             Assert.Equal("Extrude", loaded.ForExecutable("Fusion360.exe").GetOrCreateButton(13).ShortAction.Value);
             Assert.Equal(35, loaded.LcdBrightnessPercent);
+            Assert.True(loaded.StartWithWindows);
+            Assert.True(loaded.StartMinimizedToTray);
             Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
                 loaded.ForExecutable("MitCad.exe").MitCadNavigationMode);
             Assert.True(loaded.ForExecutable("unknown.exe").IsGlobal);
@@ -67,6 +71,8 @@ public sealed class ProfileTests
             Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
             Assert.Equal(100, loaded.LcdBrightnessPercent);
+            Assert.False(loaded.StartWithWindows);
+            Assert.False(loaded.StartMinimizedToTray);
             Assert.Equal(versionOne, File.ReadAllText(path));
 
             loaded.LcdBrightnessPercent = 80;
@@ -343,7 +349,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 16)]
+    [InlineData(50, 17)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");

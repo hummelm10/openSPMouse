@@ -116,6 +116,7 @@ public partial class MainWindow : Window
         _dirty = _profiles.HasUnsavedProfileMigration;
         _activeProfile = _profiles.GlobalProfile;
         InitializeComponent();
+        LoadLaunchSettings();
         UpdateBrightnessLabel();
         LoadAppletSettings();
         _loadingEditor = true;
@@ -162,6 +163,18 @@ public partial class MainWindow : Window
             System.Windows.MessageBox.Show(this, _loadError, "Profile load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         CreateTray();
+        if (StartMinimizedToTray)
+        {
+            if (_tray is not null) Hide();
+            else
+            {
+                // Keep a way back into the app if Windows cannot show a tray icon.
+                ShowInTaskbar = true;
+                WindowState = WindowState.Normal;
+                Activate();
+            }
+        }
+        ApplyStartupRegistration();
         try
         {
             _input = new SpacePilotProInput();
@@ -273,6 +286,7 @@ public partial class MainWindow : Window
 
     private void ShowFromTray()
     {
+        ShowInTaskbar = true;
         Show();
         WindowState = WindowState.Normal;
         Activate();

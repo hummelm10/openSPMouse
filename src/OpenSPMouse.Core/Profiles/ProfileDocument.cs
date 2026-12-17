@@ -4,10 +4,12 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 15;
+    public const int CurrentSchemaVersion = 16;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
+    public bool StartWithWindows { get; set; }
+    public bool StartMinimizedToTray { get; set; }
     public List<ProfileDefinition> Profiles { get; set; } = CreateDefaultProfiles();
     [JsonIgnore]
     public bool HasUnsavedProfileMigration { get; private set; }

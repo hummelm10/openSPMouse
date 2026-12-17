@@ -1,0 +1,21 @@
+SpacePilot Pro LCD setup
+
+After copying the app files, Setup will check the connected SpacePilot Pro
+and guide you through configuring its LCD. This is part of the normal
+interactive installation, before OpenSPMouse starts.
+
+The LCD needs Windows' built-in WinUSB driver on the display interface
+USB\VID_046D&PID_C629&MI_00. A confirmation dialog will name that exact
+interface, then Windows will ask for administrator approval. The six-axis
+motion and buttons remain on Windows HID interface MI_01. You do not need
+to choose a device in Zadig or type anything into PowerShell.
+
+Please connect the SpacePilot Pro before continuing. If it is unplugged,
+the LCD step will offer Retry or Cancel. Cancel explicitly defers LCD setup;
+motion and button profiles can still work, but the screen will be unavailable.
+You can finish LCD setup later from Start > OpenSPMouse > Configure
+SpacePilot Pro LCD. If Windows rejects the driver change, Setup will show
+the error and leave the other USB interface alone.
+
+For an unattended silent installation, the interactive LCD step is skipped.
+Run Configure SpacePilot Pro LCD afterward when someone can approve it.

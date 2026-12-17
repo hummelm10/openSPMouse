@@ -93,7 +93,7 @@ public sealed class SolidCraftStarterProfileTests
             var loaded = store.Load();
             var profile = loaded.ForExecutable("C:\\Apps\\SolidCraft.exe");
 
-            Assert.Equal(15, loaded.SchemaVersion);
+            Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.Equal(87, loaded.LcdBrightnessPercent);
             Assert.Equal("My SolidCraft", profile.Name);
             Assert.Equal("Ctrl+M", loaded.ResolveButton(profile, 13)?.ShortAction.Value);
@@ -164,7 +164,7 @@ public sealed class SolidCraftStarterProfileTests
                 .Name = "Solid";
             store.Save(document);
             File.WriteAllText(path, File.ReadAllText(path).Replace(
-                "\"SchemaVersion\": 15", "\"SchemaVersion\": 14", StringComparison.Ordinal));
+                $"\"SchemaVersion\": {ProfileDocument.CurrentSchemaVersion}", "\"SchemaVersion\": 14", StringComparison.Ordinal));
 
             var loaded = store.Load();
             Assert.Equal("Model", loaded.ForExecutable("solidcraft.exe").Contexts
@@ -197,7 +197,7 @@ public sealed class SolidCraftStarterProfileTests
             SetPreviousSurfaceFirstButton(surface.Buttons[0]);
             store.Save(document);
             File.WriteAllText(path, File.ReadAllText(path).Replace(
-                "\"SchemaVersion\": 15", "\"SchemaVersion\": 14", StringComparison.Ordinal));
+                $"\"SchemaVersion\": {ProfileDocument.CurrentSchemaVersion}", "\"SchemaVersion\": 14", StringComparison.Ordinal));
             var loaded = store.Load();
             Assert.Equal("sketch.create", loaded.ResolveButton(
                 loaded.ForExecutable("solidcraft.exe"), 13,
@@ -308,7 +308,7 @@ public sealed class SolidCraftStarterProfileTests
     private static string DowngradeToSchemaFourteen(string path)
     {
         var original = File.ReadAllText(path).Replace(
-            "\"SchemaVersion\": 15", "\"SchemaVersion\": 14", StringComparison.Ordinal);
+            $"\"SchemaVersion\": {ProfileDocument.CurrentSchemaVersion}", "\"SchemaVersion\": 14", StringComparison.Ordinal);
         File.WriteAllText(path, original);
         return original;
     }
@@ -334,7 +334,7 @@ public sealed class SolidCraftStarterProfileTests
             };
             store.Save(document);
             var oldFile = File.ReadAllText(path).Replace(
-                "\"SchemaVersion\": 15", "\"SchemaVersion\": 14", StringComparison.Ordinal);
+                $"\"SchemaVersion\": {ProfileDocument.CurrentSchemaVersion}", "\"SchemaVersion\": 14", StringComparison.Ordinal);
             File.WriteAllText(path, oldFile);
 
             var loaded = store.Load();

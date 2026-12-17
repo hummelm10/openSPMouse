@@ -35,6 +35,7 @@ public sealed class ProfileStore
         // Schema 13 fills the Manage page in early schema 12 profile files.
         // Schema 14 seeds SolidCraft's first three tool pages. Schema 15 adds
         // the other supported Design tabs and updates exact early stock labels.
+        // Schema 16 adds opt-in desktop launch preferences, both off by default.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.

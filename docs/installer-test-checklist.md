@@ -1,6 +1,6 @@
 # Separate installer test checklist
 
-Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.9) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.10) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist is for the first manual test of the automatic inbox WinUSB step on Windows 11; Windows 10 remains untested.
 
 ## Before installing
 
@@ -11,10 +11,11 @@ Use the two private GitHub prereleases separately: the [OpenSPMouse core install
 
 ## Install and check the core
 
-1. Download the new core EXE from its private GitHub prerelease. Run it interactively. Leave **Configure SpacePilot Pro LCD now** selected on Finish. The automatic step should identify only `USB\VID_046D&PID_C629&MI_00`, request administrator approval, and configure the LCD without a Zadig device selection or PowerShell typing. If it requests a Windows restart or a USB reconnect, complete that step before checking the LCD.
+1. Download the new core EXE from its private GitHub prerelease and run it interactively. Before copying files, the installer should explain that LCD setup is part of the normal installation and names only `USB\VID_046D&PID_C629&MI_00`; `MI_01` HID stays unchanged. After copying files, the guided LCD step should request administrator approval and configure the LCD without a Finish-page checkbox, Zadig device selection, or PowerShell typing. If the device is absent, Retry or Cancel explicitly defers the LCD only. If Windows requests a restart or USB reconnect, complete that step before checking the LCD.
 2. If setup reports that the inbox WinUSB class option is unavailable or verification fails, record the exact dialog and stop the clean-install check. The Start menu's **LCD setup manual fallback** can be used after we inspect the failure. Do not change `MI_01` or the composite parent in Device Manager.
-3. Open OpenSPMouse. Check **Input: Connected** and **LCD: Connected**, the physical function-key page, a numbered key, cap motion in a supported CAD app, and unplug/reconnect recovery. Check that the default profiles and LCD icons are present.
+3. Open OpenSPMouse. Check **Input: Connected** and **LCD: Connected**, the physical function-key page, a numbered key, cap motion in a supported CAD app, and unplug/reconnect recovery. Check that the default profiles and LCD icons are present. If LCD setup was deferred, the app should show a direct **Set up LCD** action while HID input remains available.
 4. Select the Fusion profile while Fusion is closed and the add-in is absent. Expect a prominent **red missing add-in** notice. The profile should still be editable.
+5. In **App settings**, verify both launch options start off. Enable **Start directly in the system tray**, choose **Exit** from the tray icon, and relaunch OpenSPMouse: no desktop window should open, while the tray icon and device remain active. Open the window from the tray and switch the option off again. The Windows sign-in option should create or remove only OpenSPMouse's per-user startup entry when toggled.
 
 ## Install and check Fusion separately
 
