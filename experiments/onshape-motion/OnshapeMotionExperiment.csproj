@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OpenSPMouse.Core\OpenSPMouse.Core.csproj" />
+    <Compile Remove="tests\**\*.cs" />
+    <Compile Include="..\..\src\OpenSPMouse.App\Hardware\SpacePilotProInput.cs" Link="Shared\SpacePilotProInput.cs" />
+    <Compile Include="..\..\src\OpenSPMouse.App\Hardware\SpacePilotProReportParser.cs" Link="Shared\SpacePilotProReportParser.cs" />
+    <Compile Include="..\..\src\OpenSPMouse.App\Integrations\BrowserTabSignalMonitor.cs" Link="Shared\BrowserTabSignalMonitor.cs" />
+  </ItemGroup>
+</Project>

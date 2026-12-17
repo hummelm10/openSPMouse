@@ -1,0 +1,13 @@
+{
+  "RotateButton": "Right",
+  "PanButton": "Middle",
+  "DeadZone": 0.08,
+  "RotatePixelsPerSecond": 520,
+  "PanPixelsPerSecond": 480,
+  "WheelDetentsPerSecond": 5,
+  "RotateHorizontalSign": -1,
+  "RotateVerticalSign": 1,
+  "PanHorizontalSign": 1,
+  "PanVerticalSign": -1,
+  "ZoomSign": 1
+}

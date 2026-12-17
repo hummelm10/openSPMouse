@@ -18,6 +18,11 @@ public sealed class BrowserTabSignalTests
         Assert.Equal("https://cad.onshape.com",
             state.VerifiedOrigin(12345, @"C:\Program Files\Google\Chrome\chrome.exe",
                 TimeSpan.FromSeconds(14)));
+        Assert.Null(state.VerifiedOrigin(12345, "chrome.exe",
+            TimeSpan.FromSeconds(14), TimeSpan.FromSeconds(2.2)));
+        Assert.Equal("https://cad.onshape.com",
+            state.VerifiedOrigin(12345, "chrome.exe",
+                TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(2.2)));
         Assert.Null(state.VerifiedOrigin(54321, "chrome.exe", TimeSpan.FromSeconds(14)));
         Assert.Null(state.VerifiedOrigin(12345, "msedge.exe", TimeSpan.FromSeconds(14)));
         Assert.Null(state.VerifiedOrigin(12345, "chrome.exe", TimeSpan.FromSeconds(17)));

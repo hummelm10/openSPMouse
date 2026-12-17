@@ -25,9 +25,10 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
 
     internal void Start() => _loop ??= Task.Run(ReceiveLoopAsync);
 
-    internal string? VerifiedOrigin(nint foregroundWindow, string? foregroundExecutable) =>
+    internal string? VerifiedOrigin(nint foregroundWindow, string? foregroundExecutable,
+        TimeSpan? maximumAge = null) =>
         _state.VerifiedOrigin((long)RootWindow(foregroundWindow),
-            foregroundExecutable, _clock.Elapsed);
+            foregroundExecutable, _clock.Elapsed, maximumAge);
 
     private async Task ReceiveLoopAsync()
     {
@@ -213,13 +214,16 @@ internal sealed class BrowserTabSignalState
     }
 
     internal string? VerifiedOrigin(long foregroundWindow, string? foregroundExecutable,
-        TimeSpan now)
+        TimeSpan now, TimeSpan? maximumAge = null)
     {
         if (foregroundWindow <= 0 || foregroundExecutable is null) return null;
+        var ageLimit = maximumAge is { } requested && requested < MaxAge
+            ? requested : MaxAge;
+        if (ageLimit <= TimeSpan.Zero) return null;
         var fileName = Path.GetFileName(foregroundExecutable);
         lock (_gate)
             return _active.TryGetValue(foregroundWindow, out var entry) &&
-                   entry.Confirmed && now >= entry.At && now - entry.At <= MaxAge &&
+                   entry.Confirmed && now >= entry.At && now - entry.At <= ageLimit &&
                    string.Equals(fileName, entry.Browser, StringComparison.OrdinalIgnoreCase)
                 ? entry.Origin : null;
     }
