@@ -7,6 +7,7 @@ const RETRY_MS = 5000;
 let nativePort = null;
 let heartbeat = null;
 let retry = null;
+let confirmation = null;
 let snapshotVersion = 0;
 
 function isOnshapeDocument(url) {
@@ -63,6 +64,15 @@ async function reportFocusedTab() {
   }
 }
 
+function reportAfterTabChange() {
+  void reportFocusedTab();
+  if (confirmation) clearTimeout(confirmation);
+  confirmation = setTimeout(() => {
+    confirmation = null;
+    void reportFocusedTab();
+  }, 350);
+}
+
 function connectHost() {
   if (nativePort) return;
   if (retry) {
@@ -83,16 +93,16 @@ function connectHost() {
       if (!retry) retry = setTimeout(connectHost, RETRY_MS);
     });
     heartbeat = setInterval(reportFocusedTab, HEARTBEAT_MS);
-    void reportFocusedTab();
+    reportAfterTabChange();
   } catch {
     if (!retry) retry = setTimeout(connectHost, RETRY_MS);
   }
 }
 
-chrome.tabs.onActivated.addListener(() => void reportFocusedTab());
-chrome.tabs.onUpdated.addListener(() => void reportFocusedTab());
-chrome.tabs.onRemoved.addListener(() => void reportFocusedTab());
-chrome.windows.onFocusChanged.addListener(() => void reportFocusedTab());
+chrome.tabs.onActivated.addListener(reportAfterTabChange);
+chrome.tabs.onUpdated.addListener(reportAfterTabChange);
+chrome.tabs.onRemoved.addListener(reportAfterTabChange);
+chrome.windows.onFocusChanged.addListener(reportAfterTabChange);
 chrome.runtime.onStartup.addListener(connectHost);
 chrome.runtime.onInstalled.addListener(connectHost);
 connectHost();

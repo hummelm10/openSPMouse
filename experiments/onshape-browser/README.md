@@ -8,7 +8,9 @@ of the OpenSPMouse installer or a released Onshape integration.
 
 The Manifest V3 extension has only `nativeMessaging` and the narrow
 `https://cad.onshape.com/*` host permission. It sends an active signal on
-tab/window changes and every 1.5 seconds while connected. Full tab URLs,
+tab/window changes, confirms it again after 350 ms, and sends a 1.5-second
+heartbeat while connected. The desktop requires two matching reports before
+activating a website profile. Full tab URLs,
 including document IDs and query values, stay inside the extension; it sends
 only the canonical site origin. Other sites produce an inactive signal without
 sending their URLs. Chrome/Edge launches the
@@ -65,9 +67,11 @@ Edge may assign different IDs to the same unpacked extension; allowlist each
 one explicitly. Do not use a wildcard origin. Run
 `dotnet test tests/OnshapeBrowserHost.Tests.csproj` to check host protocol and
 caller validation, then `node --test tests/background.test.cjs` for the
-extension's document filter and focus snapshots. The desktop source contains a matching listener, but this
-prototype has not been installed or checked with a live browser and does not
-ship in the installer.
+extension's document filter and focus snapshots. The desktop source contains a
+matching listener. An unpacked Chrome 159 test on Windows 11 confirmed active
+and inactive signals, two-window LCD profile switching, and a faster handoff
+after the 350 ms confirmation. The [verification log](../../docs/onshape-verification.md)
+records the exact scope. This prototype does not ship in the installer.
 
 Browser API references: [Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging),
 [Chrome tabs and site permissions](https://developer.chrome.com/docs/extensions/reference/api/tabs),

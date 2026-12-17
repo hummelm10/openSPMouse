@@ -21,6 +21,8 @@ function event() {
 
 async function harness() {
   const messages = [];
+  const timers = new Map();
+  let nextTimerId = 1;
   let windowValue = { id: 42, focused: true };
   let tabUrl = documentUrl;
   const port = {
@@ -59,8 +61,12 @@ async function harness() {
     URL,
     setInterval: () => 1,
     clearInterval: () => {},
-    setTimeout: () => 2,
-    clearTimeout: () => {}
+    setTimeout: (callback, delay) => {
+      const id = nextTimerId++;
+      timers.set(id, { callback, delay });
+      return id;
+    },
+    clearTimeout: id => { timers.delete(id); }
   });
   vm.runInContext(source, context, { filename: sourcePath });
   await new Promise(resolve => setImmediate(resolve));
@@ -72,6 +78,17 @@ async function harness() {
     setWindow(value) { windowValue = value; },
     setTabUrl(value) { tabUrl = value; },
     report() { return vm.runInContext('reportFocusedTab()', context); },
+    async changed() {
+      chrome.windows.onFocusChanged.fire(42);
+      await new Promise(resolve => setImmediate(resolve));
+    },
+    async confirm() {
+      const scheduled = [...timers].find(([, timer]) => timer.delay === 350);
+      assert.ok(scheduled, 'a short confirmation is scheduled');
+      timers.delete(scheduled[0]);
+      scheduled[1].callback();
+      await new Promise(resolve => setImmediate(resolve));
+    },
     accepts(url) {
       context.candidateUrl = url;
       return vm.runInContext('isOnshapeDocument(candidateUrl)', context);
@@ -88,6 +105,16 @@ test('accepts only a document element at the exact Onshape origin', async () => 
   assert.equal(app.accepts(documentUrl.replace('cad.onshape.com', 'cad.onshape.com.evil.test')), false);
   assert.equal(app.accepts(documentUrl.replace('https:', 'http:')), false);
   assert.equal(app.accepts('not a URL'), false);
+});
+
+test('window change sends a quick second report without waiting for heartbeat', async () => {
+  const app = await harness();
+  await app.changed();
+  assert.equal(app.messages.length, 1);
+  await app.confirm();
+  assert.equal(app.messages.length, 2);
+  assert.deepEqual(app.messages[0], app.messages[1]);
+  assert.equal(app.messages[0].browserWindowId, 42);
 });
 
 test('active report contains only origin and browser window ID', async () => {
