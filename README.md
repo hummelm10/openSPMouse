@@ -37,7 +37,7 @@ For legacy-software warnings, profiles, application pages, LCD applets, and scre
 | Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the separate Fusion add-in from its private release. The core app retains its Fusion profile when the add-in is absent. |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 
-The [architecture](docs/architecture.md) and [hardware notes](docs/hardware-protocol.md) document the independent implementation and current verification status.
+The [architecture](docs/architecture.md) and [hardware notes](docs/hardware-protocol.md) document the independent implementation and current verification status. The [adapter development guide](docs/adapter-development.md) explains how to add another application's native navigation and tool pages.
 
 For duplicate-free navigation, stop 3DxWare's direct application integration while OpenSPMouse is running. The desktop app also prevents a second OpenSPMouse instance from starting in the same Windows session.
 
