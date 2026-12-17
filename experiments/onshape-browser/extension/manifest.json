@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "OpenSPMouse Onshape Tab Signal (Experimental)",
+  "version": "0.1.0",
+  "description": "Reports only whether the focused browser tab is Onshape to the local OpenSPMouse prototype.",
+  "permissions": ["nativeMessaging"],
+  "host_permissions": ["https://cad.onshape.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

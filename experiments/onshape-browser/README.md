@@ -1,0 +1,75 @@
+# Experimental Onshape browser identity
+
+This prototype reports whether the focused Chrome or Edge tab has an Onshape
+document open at `https://cad.onshape.com`. The dashboard and unrelated tabs
+produce an inactive signal. It does not read document contents, inject a page
+script, send SpacePilot motion, or control Onshape's camera. It is **not** part
+of the OpenSPMouse installer or a released Onshape integration.
+
+The Manifest V3 extension has only `nativeMessaging` and the narrow
+`https://cad.onshape.com/*` host permission. It sends an active signal on
+tab/window changes and every 1.5 seconds while connected. Full tab URLs,
+including document IDs and query values, stay inside the extension; it sends
+only the canonical site origin. Other sites produce an inactive signal without
+sending their URLs. Chrome/Edge launches the
+.NET native host through [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
+The host validates the caller against a local exact extension-origin list,
+checks the exact origin string, samples the current foreground Chrome/Edge
+window through Windows, and forwards a compact report to a same-user named-pipe
+listener. Chrome and Edge pass `--parent-window=0` to native hosts launched by
+a Manifest V3 service worker, so that argument cannot identify the browser
+window. The extension includes its internal browser-window ID as a second
+stability signal. The host clears its last known browser window when focus or
+tab identity changes. The desktop must independently check the sampled HWND,
+browser process, window ID continuity, origin, and heartbeat age. The internal
+browser-window ID has no public Windows HWND mapping and is only an advisory
+signal; a live test is still required.
+
+## IPC contract
+
+The host connects to `OpenSPMouse.BrowserTarget.v2` and writes one
+newline-terminated UTF-8 JSON object per connection, capped at 4 KiB:
+
+```json
+{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123456,"browserWindowId":42,"browser":"chrome.exe"}
+```
+
+An inactive report uses `active:false` and `origin:null`, retaining the last
+valid HWND and browser-window ID so the desktop can clear that target. The
+numeric Windows handle and browser name come from Windows, not a page script.
+The pipe receiver must use a same-user ACL and treat this as a hint that expires
+quickly, not as authority to run arbitrary Onshape commands.
+
+## Developer-only setup
+
+Build the host with:
+
+```powershell
+dotnet publish host/OnshapeBrowserHost.csproj -c Release -r win-x64 --self-contained true
+```
+
+Load `extension/` as an unpacked extension
+in Chrome or Edge developer mode, and note its extension ID. Copy
+`host/host-config.example.json` to `host-config.json` beside the published
+host EXE, replacing the sample ID with that exact ID. Likewise copy
+`host/native-host-manifest.example.json` to a local JSON file and set its
+`path` and `allowed_origins` to the published EXE and exact extension ID.
+Register that manifest path under the per-user
+`Software\Google\Chrome\NativeMessagingHosts\com.openspmouse.browser_target`
+or `Software\Microsoft\Edge\NativeMessagingHosts\com.openspmouse.browser_target`
+registry key, respectively. This experiment does not change the registry or
+install an extension by itself.
+
+The host intentionally refuses to start without a local allowlist. Chrome and
+Edge may assign different IDs to the same unpacked extension; allowlist each
+one explicitly. Do not use a wildcard origin. Run
+`dotnet test tests/OnshapeBrowserHost.Tests.csproj` to check host protocol and
+caller validation, then `node --test tests/background.test.cjs` for the
+extension's document filter and focus snapshots. The desktop source contains a matching listener, but this
+prototype has not been installed or checked with a live browser and does not
+ship in the installer.
+
+Browser API references: [Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging),
+[Chrome tabs and site permissions](https://developer.chrome.com/docs/extensions/reference/api/tabs),
+[Edge native messaging](https://learn.microsoft.com/en-us/microsoft-edge/extensions/developer-guide/native-messaging),
+and [Onshape's document URL structure](https://onshape-public.github.io/docs/api-intro/).

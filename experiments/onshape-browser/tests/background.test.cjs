@@ -1,0 +1,145 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const sourcePath = path.join(__dirname, '..', 'extension', 'background.js');
+const source = fs.readFileSync(sourcePath, 'utf8');
+const documentId = '0123456789abcdef01234567';
+const workspaceId = 'abcdef0123456789abcdef01';
+const elementId = '1234567890abcdef12345678';
+const documentUrl = `https://cad.onshape.com/documents/${documentId}/w/${workspaceId}/e/${elementId}?private=1`;
+
+function event() {
+  const listeners = [];
+  return {
+    addListener(listener) { listeners.push(listener); },
+    fire(...args) { for (const listener of listeners) listener(...args); }
+  };
+}
+
+async function harness() {
+  const messages = [];
+  let windowValue = { id: 42, focused: true };
+  let tabUrl = documentUrl;
+  const port = {
+    onMessage: event(),
+    onDisconnect: event(),
+    postMessage(message) { messages.push(JSON.parse(JSON.stringify(message))); },
+    disconnect() { this.onDisconnect.fire(); }
+  };
+  const chrome = {
+    runtime: {
+      connectNative(name) {
+        assert.equal(name, 'com.openspmouse.browser_target');
+        return port;
+      },
+      onStartup: event(),
+      onInstalled: event()
+    },
+    tabs: {
+      query: async ({ active, windowId }) => {
+        assert.equal(active, true);
+        assert.equal(windowId, windowValue.id);
+        return [{ url: tabUrl }];
+      },
+      onActivated: event(),
+      onUpdated: event(),
+      onRemoved: event()
+    },
+    windows: {
+      getLastFocused: async () => windowValue,
+      onFocusChanged: event(),
+      WINDOW_ID_NONE: -1
+    }
+  };
+  const context = vm.createContext({
+    chrome,
+    URL,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    setTimeout: () => 2,
+    clearTimeout: () => {}
+  });
+  vm.runInContext(source, context, { filename: sourcePath });
+  await new Promise(resolve => setImmediate(resolve));
+  messages.length = 0;
+  return {
+    chrome,
+    messages,
+    context,
+    setWindow(value) { windowValue = value; },
+    setTabUrl(value) { tabUrl = value; },
+    report() { return vm.runInContext('reportFocusedTab()', context); },
+    accepts(url) {
+      context.candidateUrl = url;
+      return vm.runInContext('isOnshapeDocument(candidateUrl)', context);
+    }
+  };
+}
+
+test('accepts only a document element at the exact Onshape origin', async () => {
+  const app = await harness();
+  assert.equal(app.accepts(documentUrl), true);
+  assert.equal(app.accepts('https://cad.onshape.com/documents'), false);
+  assert.equal(app.accepts('https://cad.onshape.com/'), false);
+  assert.equal(app.accepts(documentUrl.replace('/e/', '/x/')), false);
+  assert.equal(app.accepts(documentUrl.replace('cad.onshape.com', 'cad.onshape.com.evil.test')), false);
+  assert.equal(app.accepts(documentUrl.replace('https:', 'http:')), false);
+  assert.equal(app.accepts('not a URL'), false);
+});
+
+test('active report contains only origin and browser window ID', async () => {
+  const app = await harness();
+  await app.report();
+  assert.deepEqual(app.messages, [{
+    version: 2,
+    active: true,
+    origin: 'https://cad.onshape.com',
+    browserWindowId: 42
+  }]);
+  const payload = JSON.stringify(app.messages[0]);
+  assert.equal(payload.includes(documentId), false);
+  assert.equal(payload.includes('private=1'), false);
+});
+
+test('dashboard, another site, and unfocused window report inactive', async () => {
+  const app = await harness();
+  app.setTabUrl('https://cad.onshape.com/documents');
+  await app.report();
+  app.setTabUrl('https://example.com/');
+  await app.report();
+  app.setTabUrl(documentUrl);
+  app.setWindow({ id: 42, focused: false });
+  await app.report();
+  assert.deepEqual(app.messages, [
+    { version: 2, active: false, browserWindowId: 42 },
+    { version: 2, active: false, browserWindowId: 42 },
+    { version: 2, active: false, browserWindowId: 42 }
+  ]);
+});
+
+test('reports the focused browser window ID and ignores a stale async lookup', async () => {
+  const app = await harness();
+  let resolveOld;
+  app.chrome.windows.getLastFocused = () => new Promise(resolve => {
+    resolveOld = resolve;
+  });
+  const oldLookup = app.report();
+
+  app.setWindow({ id: 91, focused: true });
+  app.chrome.windows.getLastFocused = async () => ({ id: 91, focused: true });
+  await app.report();
+  resolveOld({ id: 42, focused: true });
+  // The older lookup may fail its tab query in this fake browser, but it must
+  // never supersede the newer report.
+  await oldLookup;
+
+  assert.deepEqual(app.messages, [{
+    version: 2,
+    active: true,
+    origin: 'https://cad.onshape.com',
+    browserWindowId: 91
+  }]);
+});

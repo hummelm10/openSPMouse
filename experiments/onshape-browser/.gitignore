@@ -1,0 +1,4 @@
+**/bin/
+**/obj/
+host/host-config.json
+host/native-host-manifest.json

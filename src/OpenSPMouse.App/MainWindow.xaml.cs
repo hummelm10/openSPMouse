@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private readonly ProfileStore _store = new();
     private readonly ProfileDocument _profiles;
     private readonly IntegrationManager _integrations = new();
+    private readonly BrowserTabSignalMonitor _browserTabs = new();
     private readonly DispatcherTimer _foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private readonly SemaphoreSlim _displayRefreshGate = new(1, 1);
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
     private ProfileDefinition _activeProfile;
     private ProfileDefinition? _lastExternalPreviewProfile;
     private string? _activeExecutable;
+    private string? _activeWebOrigin;
     private string _activeContext = string.Empty;
     private string _lastExternalPreviewContext = string.Empty;
     private string _editingContextId = string.Empty;
@@ -136,7 +138,7 @@ public partial class MainWindow : Window
         _pictureTransitionTimer.Tick += PictureTransitionTimer_Tick;
         _integrations.StatusChanged += status => Dispatcher.BeginInvoke(() =>
         {
-            IntegrationStatus.Text = status;
+            ShowIntegrationStatus(status);
             UpdateFusionAddInNotice();
         });
         _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
@@ -164,6 +166,7 @@ public partial class MainWindow : Window
             System.Windows.MessageBox.Show(this, _loadError, "Profile load failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         CreateTray();
+        _browserTabs.Start();
         if (StartMinimizedToTray)
         {
             if (_tray is not null) Hide();
@@ -318,12 +321,13 @@ public partial class MainWindow : Window
         ReleasePressedButtons();
         _integrations.SetActiveProcess(null);
         _activeExecutable = null;
+        _activeWebOrigin = null;
         _activeProfile = _profiles.GlobalProfile;
         _activeContext = string.Empty;
         if (!_editorPreviewPinned) FollowLastActiveProfileForPreview();
         RuntimeContextStatus.Text = string.Empty;
         ActiveAppStatus.Text = "Editor";
-        IntegrationStatus.Text = _integrations.Status;
+        ShowIntegrationStatus(_integrations.Status);
         UpdateMitCadRuntimeNotice();
         UpdateFusionAddInNotice();
         RequestDisplayRefresh();
@@ -388,6 +392,7 @@ public partial class MainWindow : Window
         ReleasePressedButtons();
         _input?.Dispose();
         _display?.Dispose();
+        _browserTabs.Dispose();
         _tray?.Dispose();
         _ = _integrations.DisposeAsync();
     }
@@ -666,7 +671,11 @@ public partial class MainWindow : Window
             catch { executable = process.ProcessName + ".exe"; }
         }
         catch { return; }
-        if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase))
+        var webOrigin = _browserTabs.VerifiedOrigin(hwnd, executable);
+        var targetProfile = _profiles.ForForegroundTarget(executable, webOrigin);
+        if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(webOrigin, _activeWebOrigin, StringComparison.OrdinalIgnoreCase) &&
+            ReferenceEquals(targetProfile, _activeProfile))
         {
             if (_editorPreviewMode)
             {
@@ -677,23 +686,32 @@ public partial class MainWindow : Window
         }
         ReleasePressedButtons();
         _activeExecutable = executable;
-        _activeProfile = _profiles.ForExecutable(executable);
+        _activeWebOrigin = webOrigin;
+        _activeProfile = targetProfile;
         _editorPreviewMode = false;
         NoteApplicationAppletActivity();
         var fileName = System.IO.Path.GetFileName(executable);
-        ActiveAppStatus.Text = fileName + " → " + _activeProfile.Name;
-        _lastExternalProfile = fileName + " → " + _activeProfile.Name;
+        var targetName = webOrigin is null ? fileName
+            : new Uri(webOrigin).Host + " (" + fileName + ")";
+        ActiveAppStatus.Text = targetName + " → " + _activeProfile.Name;
+        _lastExternalProfile = ActiveAppStatus.Text;
         LastActiveProfileText.Text = "Last active: " + _lastExternalProfile;
         _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         _integrations.SetActiveProcess(fileName);
         _activeContext = _integrations.ActiveContext;
         _lastExternalPreviewProfile = _activeProfile;
         _lastExternalPreviewContext = _activeContext;
-        IntegrationStatus.Text = _integrations.Status;
+        ShowIntegrationStatus(_integrations.Status);
         UpdateMitCadRuntimeNotice();
         UpdateFusionAddInNotice();
         RequestDisplayRefresh();
     }
+
+    private void ShowIntegrationStatus(string status) =>
+        IntegrationStatus.Text = _activeProfile.WebOrigin is null
+            ? status
+            : _activeProfile.Name +
+              " experimental Part Studio shortcuts; tab type and six-axis navigation pending";
 
     private void UpdateCompetingSoftwareWarning()
     {
@@ -748,7 +766,12 @@ public partial class MainWindow : Window
         if (_editingProfile is null) return;
         _loadingEditor = true;
         SelectedProfileName.Text = _editingProfile.Name;
-        SelectedExecutable.Text = _editingProfile.IsGlobal ? "Default for all applications" : _editingProfile.Executable;
+        SelectedExecutable.Text = _editingProfile.IsGlobal
+            ? "Default for all applications"
+            : _editingProfile.WebOrigin is { } origin
+                ? origin + (string.IsNullOrWhiteSpace(_editingProfile.Executable)
+                    ? " (Chrome or Edge)" : " (" + _editingProfile.Executable + ")")
+                : _editingProfile.Executable;
         LoadAxes(_editingProfile);
         LoadButtonContext(_editingProfile);
         LoadButton(_editingProfile, _editingButtonKey);

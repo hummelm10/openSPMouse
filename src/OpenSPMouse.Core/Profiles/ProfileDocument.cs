@@ -96,7 +96,7 @@ public sealed class ProfileDocument
     }
 
     /// <summary>
-    /// Add the opt-in Onshape Part Studio shortcut starter once. A user-created
+    /// Add the experimental Onshape Part Studio shortcut starter once. A user-created
     /// profile for the same origin takes precedence and is never rewritten.
     /// </summary>
     public bool EnsureOnshapeStarterProfile()

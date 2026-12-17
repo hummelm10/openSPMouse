@@ -6,6 +6,24 @@ namespace OpenSPMouse.Tests.Profiles;
 public class ActionPresetCatalogTests
 {
     [Fact]
+    public void OnshapePickerNamesDocumentShortcutsAndRestoresStarterIcon()
+    {
+        var profile = new ProfileDocument().ForForegroundTarget(
+            "chrome.exe", OnshapeDefaults.Origin);
+        var presets = ActionPresetCatalog.ForProfile(profile, null);
+        var sketch = ActionPresetCatalog.Match(presets, ButtonActionKind.Shortcut,
+            "Shift+S");
+        Assert.Equal("Onshape · Create Sketch", sketch.Label);
+        Assert.Equal("builtin:fusion-tool-create-sketch", sketch.SuggestedIcon);
+        Assert.DoesNotContain(presets, preset =>
+            preset.Kind == ButtonActionKind.AppCommand && preset.Value == "iso");
+
+        profile.GetOrCreateButton(17).ShortIconPath = @"C:\Images\search.png";
+        Assert.Equal("builtin:onshape-search",
+            StarterIconCatalog.ForButton(profile, null, 17, held: false));
+    }
+
+    [Fact]
     public void FusionPickerNamesStoredViewAndToolCommands()
     {
         var fusion = new ProfileDocument().ForExecutable("Fusion360.exe");

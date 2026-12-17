@@ -1,0 +1,98 @@
+// Experimental tab identity only. No content scripts, page reads, or camera access.
+const HOST_NAME = "com.openspmouse.browser_target";
+const ONSHAPE_ORIGIN = "https://cad.onshape.com";
+const HEARTBEAT_MS = 1500;
+const RETRY_MS = 5000;
+
+let nativePort = null;
+let heartbeat = null;
+let retry = null;
+let snapshotVersion = 0;
+
+function isOnshapeDocument(url) {
+  if (typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const id = value => /^[0-9a-f]{24}$/i.test(value ?? "");
+    return parsed.origin === ONSHAPE_ORIGIN &&
+      parts[0] === "documents" && id(parts[1]) &&
+      ["w", "v", "m"].includes(parts[2]) && id(parts[3]) &&
+      parts[4] === "e" && id(parts[5]);
+  } catch {
+    return false;
+  }
+}
+
+async function reportFocusedTab() {
+  if (!nativePort) connectHost();
+  const version = ++snapshotVersion;
+  let message = { version: 2, active: false, browserWindowId: 0 };
+  try {
+    const browserWindow = await chrome.windows.getLastFocused({
+      windowTypes: ["normal"]
+    });
+    if (Number.isInteger(browserWindow?.id) && browserWindow.id > 0) {
+      message.browserWindowId = browserWindow.id;
+    }
+    if (browserWindow?.focused) {
+      const tabs = await chrome.tabs.query({
+        active: true,
+        windowId: browserWindow.id
+      });
+      const url = tabs[0]?.url;
+      if (isOnshapeDocument(url)) {
+        // Keep document IDs and queries inside the extension.
+        message = {
+          version: 2,
+          active: true,
+          origin: ONSHAPE_ORIGIN,
+          browserWindowId: browserWindow.id
+        };
+      }
+    }
+  } catch {
+    // A closed window or revoked permission is an inactive signal.
+  }
+  if (version === snapshotVersion && nativePort) {
+    try {
+      nativePort.postMessage(message);
+    } catch {
+      // The disconnect handler retries the native connection.
+    }
+  }
+}
+
+function connectHost() {
+  if (nativePort) return;
+  if (retry) {
+    clearTimeout(retry);
+    retry = null;
+  }
+  try {
+    const port = chrome.runtime.connectNative(HOST_NAME);
+    nativePort = port;
+    port.onMessage.addListener(() => {
+      // The native host acknowledges delivery without returning page data.
+    });
+    port.onDisconnect.addListener(() => {
+      if (nativePort !== port) return;
+      nativePort = null;
+      if (heartbeat) clearInterval(heartbeat);
+      heartbeat = null;
+      if (!retry) retry = setTimeout(connectHost, RETRY_MS);
+    });
+    heartbeat = setInterval(reportFocusedTab, HEARTBEAT_MS);
+    void reportFocusedTab();
+  } catch {
+    if (!retry) retry = setTimeout(connectHost, RETRY_MS);
+  }
+}
+
+chrome.tabs.onActivated.addListener(() => void reportFocusedTab());
+chrome.tabs.onUpdated.addListener(() => void reportFocusedTab());
+chrome.tabs.onRemoved.addListener(() => void reportFocusedTab());
+chrome.windows.onFocusChanged.addListener(() => void reportFocusedTab());
+chrome.runtime.onStartup.addListener(connectHost);
+chrome.runtime.onInstalled.addListener(connectHost);
+connectHost();

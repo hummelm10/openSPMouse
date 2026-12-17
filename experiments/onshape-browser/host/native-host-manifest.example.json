@@ -1,0 +1,9 @@
+{
+  "name": "com.openspmouse.browser_target",
+  "description": "Experimental OpenSPMouse Onshape tab signal",
+  "path": "C:\\absolute\\path\\to\\OnshapeBrowserHost.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"
+  ]
+}

@@ -190,7 +190,38 @@ internal static class ActionPresetCatalog
             AddStarterCommandPresets(presets, starter, contextId, "SolidCraft", "Model");
         }
 
+        if (profile.WebOrigin is { } origin)
+        {
+            var starter = new ProfileDocument().Profiles.FirstOrDefault(candidate =>
+                !candidate.IsGlobal &&
+                string.Equals(candidate.WebOrigin, origin, StringComparison.OrdinalIgnoreCase));
+            if (starter is not null)
+                AddWebsiteShortcutPresets(presets, starter);
+        }
+
         return presets;
+    }
+
+    private static void AddWebsiteShortcutPresets(List<Preset> presets,
+        ProfileDefinition starter)
+    {
+        foreach (var binding in starter.Buttons)
+        {
+            Add(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath);
+            Add(binding.LongAction, binding.LongLabel, binding.LongIconPath);
+        }
+
+        void Add(ButtonAction action, string label, string? icon)
+        {
+            if (action.Kind != ButtonActionKind.Shortcut ||
+                string.IsNullOrWhiteSpace(action.Value) ||
+                string.IsNullOrWhiteSpace(label) ||
+                presets.Any(existing => existing.Kind == action.Kind &&
+                    string.Equals(existing.Value, action.Value, StringComparison.OrdinalIgnoreCase)))
+                return;
+            presets.Add(new Preset($"{starter.Name} · {label}", action.Kind,
+                action.Value, label, icon));
+        }
     }
 
     /// <summary>Adds any supported starter tool commands, prioritizing the edited context.</summary>
@@ -257,9 +288,14 @@ internal static class StarterIconCatalog
     {
         var starterDocument = new ProfileDocument();
         var starterProfile = editedProfile.IsGlobal ? starterDocument.GlobalProfile :
-            starterDocument.Profiles.FirstOrDefault(candidate => !candidate.IsGlobal &&
-                string.Equals(Path.GetFileName(candidate.Executable), Path.GetFileName(editedProfile.Executable),
-                    StringComparison.OrdinalIgnoreCase));
+            editedProfile.WebOrigin is { } origin
+                ? starterDocument.Profiles.FirstOrDefault(candidate => !candidate.IsGlobal &&
+                    string.Equals(candidate.WebOrigin, origin, StringComparison.OrdinalIgnoreCase))
+                : starterDocument.Profiles.FirstOrDefault(candidate => !candidate.IsGlobal &&
+                    candidate.WebOrigin is null &&
+                    string.Equals(Path.GetFileName(candidate.Executable),
+                        Path.GetFileName(editedProfile.Executable),
+                        StringComparison.OrdinalIgnoreCase));
         return starterProfile is null ? null : starterDocument.ResolveButton(starterProfile, key, contextId);
     }
 
