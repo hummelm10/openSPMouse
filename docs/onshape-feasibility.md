@@ -80,6 +80,9 @@ Studio, Assembly, or Drawing. The documented [elements API](https://onshape-publ
 can return an element type, but a desktop API client would require
 [authentication](https://onshape-public.github.io/docs/auth/) and an explicit
 change to the current no-document-ID browser signal. Do not infer type from
-undocumented page internals. The starter profile therefore remains an
-experimental button-only Part Studio page. Manual context selection is the
-near-term fallback; automatic routing needs a separate opt-in design.
+undocumented page internals. The source build supplies editable Part Studio,
+Assembly, and Drawing shortcut pages from [Onshape's published keyboard
+shortcuts](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm).
+The user selects the page in the Buttons editor; this selection drives the
+live LCD and numbered keys and persists in the profile. Automatic routing
+needs a separate opt-in design.

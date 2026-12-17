@@ -146,17 +146,16 @@ public partial class MainWindow : Window
         });
         _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
         {
-            if (!string.Equals(_activeContext, context, StringComparison.Ordinal))
+            var selectedContext = _profiles.ActiveContextFor(_activeProfile, context);
+            if (!string.Equals(_activeContext, selectedContext, StringComparison.Ordinal))
             {
                 ReleasePressedButtons();
                 if (_activeExecutable is not null) NoteApplicationAppletActivity();
             }
-            _activeContext = context;
-            if (!_editorPreviewMode && _activeExecutable is not null) _lastExternalPreviewContext = context;
-            var contextName = _activeProfile.Contexts.FirstOrDefault(item =>
-                string.Equals(item.Id, context, StringComparison.OrdinalIgnoreCase))?.Name;
-            RuntimeContextStatus.Text = string.IsNullOrEmpty(context) ? string.Empty :
-                "Active: " + (contextName ?? (context == "fusion.sketch" ? "Sketch" : "Design"));
+            _activeContext = selectedContext;
+            if (!_editorPreviewMode && _activeExecutable is not null)
+                _lastExternalPreviewContext = selectedContext;
+            UpdateRuntimeContextStatus();
             RequestDisplayRefresh();
         });
     }
@@ -718,6 +717,15 @@ public partial class MainWindow : Window
             string.Equals(webOrigin, _activeWebOrigin, StringComparison.OrdinalIgnoreCase) &&
             ReferenceEquals(targetProfile, _activeProfile))
         {
+            var manualContext = _profiles.ActiveContextFor(targetProfile, _integrations.ActiveContext);
+            if (!string.Equals(_activeContext, manualContext, StringComparison.Ordinal))
+            {
+                ReleasePressedButtons();
+                _activeContext = manualContext;
+                _lastExternalPreviewContext = manualContext;
+                UpdateRuntimeContextStatus();
+                RequestDisplayRefresh();
+            }
             if (_editorPreviewMode)
             {
                 _editorPreviewMode = false;
@@ -739,9 +747,11 @@ public partial class MainWindow : Window
         LastActiveProfileText.Text = "Last active: " + _lastExternalProfile;
         _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         _integrations.SetActiveProcess(fileName);
-        _activeContext = _integrations.ActiveContext;
+        _activeContext = _profiles.ActiveContextFor(_activeProfile,
+            _integrations.ActiveContext);
         _lastExternalPreviewProfile = _activeProfile;
         _lastExternalPreviewContext = _activeContext;
+        UpdateRuntimeContextStatus();
         ShowIntegrationStatus(_integrations.Status);
         UpdateMitCadRuntimeNotice();
         UpdateFusionAddInNotice();
@@ -751,8 +761,32 @@ public partial class MainWindow : Window
     private void ShowIntegrationStatus(string status) =>
         IntegrationStatus.Text = _activeProfile.WebOrigin is null
             ? status
-            : _activeProfile.Name +
-              " experimental Part Studio shortcuts; tab type and six-axis navigation pending";
+            : string.Equals(_activeProfile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.OrdinalIgnoreCase)
+                ? "Onshape · " + OnshapePageName(_activeProfile, _activeContext) +
+                  " (manual page; shortcuts only; six-axis navigation unavailable)"
+                : _activeProfile.Name + " website shortcut profile";
+
+    private void UpdateRuntimeContextStatus()
+    {
+        if (string.Equals(_activeProfile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            RuntimeContextStatus.Text = "Active: " +
+                OnshapePageName(_activeProfile, _activeContext) + " (manual)";
+            return;
+        }
+        var contextName = _activeProfile.Contexts.FirstOrDefault(item =>
+            string.Equals(item.Id, _activeContext, StringComparison.OrdinalIgnoreCase))?.Name;
+        RuntimeContextStatus.Text = string.IsNullOrEmpty(_activeContext)
+            ? string.Empty
+            : "Active: " + (contextName ??
+                (_activeContext == "fusion.sketch" ? "Sketch" : "Design"));
+    }
+
+    private static string OnshapePageName(ProfileDefinition profile, string? contextId) =>
+        profile.Contexts.FirstOrDefault(context => string.Equals(context.Id,
+            contextId, StringComparison.OrdinalIgnoreCase))?.Name ?? "Part Studio";
 
     private void UpdateCompetingSoftwareWarning()
     {
@@ -981,14 +1015,22 @@ public partial class MainWindow : Window
         var fusionProfile = executable.Contains("fusion", StringComparison.OrdinalIgnoreCase);
         var defaultName = fusionProfile ? "Design (default)" :
             executable.Contains("solidcraft", StringComparison.OrdinalIgnoreCase) ? "Model (default)" :
-            executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase) ? "Solid (default)" : "Default";
+            executable.Contains("mitcad", StringComparison.OrdinalIgnoreCase) ? "Solid (default)" :
+            string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.OrdinalIgnoreCase) ? "Part Studio (default)" : "Default";
         var options = new List<ButtonContextOption> { new("", defaultName) };
         options.AddRange(profile.Contexts.Select(context => new ButtonContextOption(context.Id, context.Name)));
         if (fusionProfile && options.All(option => option.Id != "fusion.sketch"))
             options.Add(new ButtonContextOption("fusion.sketch", "Sketch"));
         ButtonContextPanel.Visibility = options.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        OnshapePageHelp.Visibility = string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+            StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
         ButtonContextCombo.ItemsSource = options;
-        var choice = options.FirstOrDefault(option => option.Id == _editingContextId) ?? options[0];
+        var requestedContext = !_automaticPreviewSelection &&
+            string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.OrdinalIgnoreCase)
+                ? profile.ManualContextId ?? string.Empty : _editingContextId;
+        var choice = options.FirstOrDefault(option => option.Id == requestedContext) ?? options[0];
         ButtonContextCombo.SelectedItem = choice;
         _editingContextId = choice.Id;
         _loadingEditor = false;
@@ -1000,6 +1042,20 @@ public partial class MainWindow : Window
             return;
         if (_editorPreviewMode && !_automaticPreviewSelection) PinEditorPreview();
         _editingContextId = option.Id;
+        if (!_automaticPreviewSelection &&
+            _profiles.SelectOnshapeContext(_editingProfile, option.Id))
+        {
+            _dirty = true;
+            if (ReferenceEquals(_lastExternalPreviewProfile, _editingProfile))
+                _lastExternalPreviewContext = option.Id;
+            if (ReferenceEquals(_activeProfile, _editingProfile))
+            {
+                ReleasePressedButtons();
+                _activeContext = option.Id;
+                UpdateRuntimeContextStatus();
+                ShowIntegrationStatus(_integrations.Status);
+            }
+        }
         LoadButton(_editingProfile, _editingButtonKey);
         RequestDisplayRefresh();
     }

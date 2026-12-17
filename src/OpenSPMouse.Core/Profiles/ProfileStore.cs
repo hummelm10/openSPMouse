@@ -40,6 +40,8 @@ public sealed class ProfileStore
         // profiles need no field migration; site profiles require a trusted
         // active-tab signal and never match by browser process name alone.
         // Schema 18 adds an experimental Onshape Part Studio shortcut starter.
+        // Schema 19 adds manual Onshape Assembly and Drawing pages without
+        // replacing edited Part Studio mappings or other saved profile fields.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
@@ -70,6 +72,7 @@ public sealed class ProfileStore
                 document.EnsureSolidCraftAdditionalTabContexts();
             }
             if (previousSchema < 18) document.EnsureOnshapeStarterProfile();
+            if (previousSchema < 19) document.EnsureOnshapeContextPages();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }

@@ -1,13 +1,21 @@
 namespace OpenSPMouse.Core.Profiles;
 
 /// <summary>
-/// Experimental Part Studio starter using Onshape's published Windows keyboard
-/// shortcuts. These keys are editable and some tools depend on the current tab.
-/// The profile has no six-axis navigation adapter.
+/// Experimental Onshape starters using its published Windows keyboard shortcuts.
+/// The main page is Part Studio for compatibility with existing saved mappings.
+/// Assembly and Drawing are selected manually until an approved context signal exists.
 /// </summary>
 public static class OnshapeDefaults
 {
     public const string Origin = "https://cad.onshape.com";
+    public const string AssemblyContextId = "onshape.assembly";
+    public const string DrawingContextId = "onshape.drawing";
+
+    public static IReadOnlyList<ProfileContextDefinition> Contexts() =>
+    [
+        new() { Id = AssemblyContextId, Name = "Assembly", Buttons = AssemblyButtons().ToList() },
+        new() { Id = DrawingContextId, Name = "Drawing", Buttons = DrawingButtons().ToList() }
+    ];
 
     public static IReadOnlyList<ButtonBinding> Buttons() =>
     [
@@ -33,6 +41,47 @@ public static class OnshapeDefaults
         Tool(17, "Search tools", "Alt+C", "onshape-search",
             "Shortcut toolbar", "S", "onshape-toolbar")
     ];
+
+    public static IReadOnlyList<ButtonBinding> AssemblyButtons() =>
+    [
+        Tool(13, "Insert", "I", "fusion-tool-insert-component",
+            "Search tools", "Alt+C", "onshape-search"),
+        Tool(14, "Fasten mate", "M", "fusion-tool-joint",
+            "Mate connector", "Ctrl+M", "fusion-tool-joint-origin"),
+        Tool(15, "Show mates", "J", "fusion-tool-as-built-joint",
+            "Show mates mode", "H", "fusion-tool-rigid-group"),
+        Tool(16, "Snap mode", "Shift+S", "fusion-tool-align",
+            "Shortcut toolbar", "S", "onshape-toolbar"),
+        Tool(17, "Undo", "Ctrl+Z", "generic-undo",
+            "Redo", "Ctrl+Y", "generic-redo")
+    ];
+
+    public static IReadOnlyList<ButtonBinding> DrawingButtons() =>
+    [
+        // The dedicated base views are 3D commands. A Drawing should never
+        // inherit them from the Part Studio page and send unrelated shortcuts.
+        NoDrawingView(2), NoDrawingView(3), NoDrawingView(4),
+        NoDrawingView(5), NoDrawingView(6), NoDrawingView(7),
+        NoDrawingView(8), NoDrawingView(11), NoDrawingView(12),
+        Tool(13, "Note", "N", "solidcraft-tab-note-add",
+            "Diameter", "Shift+D", "fusion-sketch-circle"),
+        Tool(14, "Dimension", "D", "fusion-sketch-dimension",
+            "Radial dim", "Shift+R", "fusion-tool-sketch-arc"),
+        Tool(15, "Projected view", "P", "fusion-design-front",
+            "Update views", "Ctrl+Q", "fusion-tool-compute-all"),
+        Tool(16, "Previous sheet", "PageUp", "fusion-design-left",
+            "First sheet", "Home", "fusion-design-top"),
+        Tool(17, "Next sheet", "PageDown", "fusion-design-right",
+            "Last sheet", "End", "fusion-design-bottom")
+    ];
+
+    private static ButtonBinding NoDrawingView(int key) => new()
+    {
+        Key = key,
+        ShortLabel = "3D view unavailable",
+        ShortAction = new ButtonAction(),
+        LongAction = new ButtonAction()
+    };
 
     private static ButtonBinding Tool(int key, string shortLabel, string shortcut,
         string shortIcon, string longLabel, string longShortcut, string longIcon) => new()

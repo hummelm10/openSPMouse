@@ -118,12 +118,15 @@
                             <TextBlock Text="Button mappings" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
                             <TextBlock Text="Press a button to select it. The five numbered function keys use 13–17 for a tap and 18–22 for their second action; edit both under physical keys 13–17." Foreground="#61758A" TextWrapping="Wrap" Margin="0,0,0,12"/>
                             <StackPanel x:Name="ButtonContextPanel" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,12">
-                                <TextBlock Text="Mapping context" Width="110" VerticalAlignment="Center"/>
+                                <TextBlock Text="Mapping page" Width="110" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="ButtonContextCombo" Width="180" DisplayMemberPath="Name"
                                           SelectionChanged="ButtonContextCombo_SelectionChanged"/>
                                 <TextBlock x:Name="RuntimeContextStatus" Margin="13,0,0,0" VerticalAlignment="Center"
                                            Foreground="#61758A"/>
                             </StackPanel>
+                            <TextBlock x:Name="OnshapePageHelp" Visibility="Collapsed"
+                                       Text="Onshape does not report whether a document tab is a Part Studio, Assembly, or Drawing. Choose its page here; the choice also controls the live LCD and numbered keys, and is saved with this profile."
+                                       Foreground="#526B84" TextWrapping="Wrap" Margin="0,-5,0,13"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Text="Physical button" Width="110" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="ButtonKeyCombo" Width="115" SelectionChanged="ButtonKeyCombo_SelectionChanged"/>
                                 <TextBlock x:Name="LastPressedText" Text="Press a button to identify it" Foreground="#61758A" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel>

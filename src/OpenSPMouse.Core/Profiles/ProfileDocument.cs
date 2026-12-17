@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 18;
+    public const int CurrentSchemaVersion = 19;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
@@ -80,6 +80,31 @@ public sealed class ProfileDocument
         profile.Buttons.FirstOrDefault(b => b.Key == key) ??
         (profile.IsGlobal ? null : GlobalProfile.Buttons.FirstOrDefault(b => b.Key == key));
 
+    /// <summary>
+    /// Onshape's current browser signal identifies the site, not its element type.
+    /// A user-selected page takes precedence there; desktop CAD apps keep their
+    /// integration-provided context.
+    /// </summary>
+    public string ActiveContextFor(ProfileDefinition profile, string? detectedContext) =>
+        string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+            StringComparison.OrdinalIgnoreCase)
+            ? profile.ManualContextId ?? string.Empty
+            : detectedContext ?? string.Empty;
+
+    public bool SelectOnshapeContext(ProfileDefinition profile, string? contextId)
+    {
+        if (!string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.OrdinalIgnoreCase)) return false;
+        var selected = string.IsNullOrWhiteSpace(contextId) ? null : contextId;
+        if (selected is not null && profile.Contexts.All(context =>
+                !string.Equals(context.Id, selected, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("The Onshape page is not in this profile.", nameof(contextId));
+        if (string.Equals(profile.ManualContextId, selected,
+                StringComparison.OrdinalIgnoreCase)) return false;
+        profile.ManualContextId = selected;
+        return true;
+    }
+
     private static List<ProfileDefinition> CreateDefaultProfiles()
     {
         // Seed Fusion while Global F1-F5 are still absent. This lets its tool
@@ -106,6 +131,26 @@ public sealed class ProfileDocument
         return true;
     }
 
+    /// <summary>Add only the new Assembly/Drawing pages to existing Onshape profiles.</summary>
+    public bool EnsureOnshapeContextPages()
+    {
+        var changed = false;
+        foreach (var profile in Profiles.Where(profile => !profile.IsGlobal &&
+                     string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+                         StringComparison.OrdinalIgnoreCase)))
+        {
+            foreach (var context in OnshapeDefaults.Contexts())
+            {
+                if (profile.Contexts.Any(existing => string.Equals(existing.Id,
+                        context.Id, StringComparison.OrdinalIgnoreCase))) continue;
+                profile.Contexts.Add(context);
+                changed = true;
+            }
+        }
+        if (changed) HasUnsavedProfileMigration = true;
+        return changed;
+    }
+
     private static bool AddOnshapeStarterProfile(List<ProfileDefinition> profiles,
         ProfileDefinition global)
     {
@@ -117,7 +162,8 @@ public sealed class ProfileDocument
             Name = "Onshape",
             WebOrigin = OnshapeDefaults.Origin,
             Axes = CopyAxes(global.Axes),
-            Buttons = OnshapeDefaults.Buttons().ToList()
+            Buttons = OnshapeDefaults.Buttons().ToList(),
+            Contexts = OnshapeDefaults.Contexts().ToList()
         });
         return true;
     }
@@ -892,6 +938,9 @@ public sealed class ProfileDefinition
     public AxisConfiguration Axes { get; set; } = new();
     public List<ButtonBinding> Buttons { get; set; } = [];
     public List<ProfileContextDefinition> Contexts { get; set; } = [];
+    /// <summary>Selected website page when the site cannot report its active element type.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ManualContextId { get; set; }
     public MitCadNavigationMode MitCadNavigationMode { get; set; } =
         global::OpenSPMouse.Core.Profiles.MitCadNavigationMode.NativeDevice;
 
@@ -996,6 +1045,11 @@ public sealed class ProfileDefinition
         if (Contexts is null || Contexts.GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() != 1))
             throw new InvalidDataException($"Profile '{Name}' has missing or duplicate contexts.");
         foreach (var context in Contexts) context.Validate();
+        if (ManualContextId is not null &&
+            (WebOrigin is null || Contexts.All(context =>
+                !string.Equals(context.Id, ManualContextId,
+                    StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidDataException($"Profile '{Name}' has an unknown manual page.");
         if (!Enum.IsDefined<MitCadNavigationMode>(MitCadNavigationMode))
             throw new InvalidDataException($"Profile '{Name}' has an unsupported MitCad navigation mode.");
         Axes.Validate();

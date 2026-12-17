@@ -13,7 +13,7 @@ public class ActionPresetCatalogTests
         var presets = ActionPresetCatalog.ForProfile(profile, null);
         var sketch = ActionPresetCatalog.Match(presets, ButtonActionKind.Shortcut,
             "Shift+S");
-        Assert.Equal("Onshape · Create Sketch", sketch.Label);
+        Assert.Equal("Onshape · Part Studio · Create Sketch", sketch.Label);
         Assert.Equal("builtin:fusion-tool-create-sketch", sketch.SuggestedIcon);
         Assert.DoesNotContain(presets, preset =>
             preset.Kind == ButtonActionKind.AppCommand && preset.Value == "iso");
@@ -21,6 +21,26 @@ public class ActionPresetCatalogTests
         profile.GetOrCreateButton(17).ShortIconPath = @"C:\Images\search.png";
         Assert.Equal("builtin:onshape-search",
             StarterIconCatalog.ForButton(profile, null, 17, held: false));
+    }
+
+    [Fact]
+    public void OnshapePickerUsesTheSelectedPagesMeaningForSharedShortcuts()
+    {
+        var profile = new ProfileDocument().ForForegroundTarget(
+            "chrome.exe", OnshapeDefaults.Origin);
+        var assembly = ActionPresetCatalog.ForProfile(profile, OnshapeDefaults.AssemblyContextId);
+        var snap = ActionPresetCatalog.Match(assembly, ButtonActionKind.Shortcut,
+            "Shift+S");
+        Assert.Equal("Onshape · Assembly · Snap mode", snap.Label);
+        Assert.Equal("builtin:fusion-tool-align", snap.SuggestedIcon);
+
+        var drawing = ActionPresetCatalog.ForProfile(profile, OnshapeDefaults.DrawingContextId);
+        var note = ActionPresetCatalog.Match(drawing, ButtonActionKind.Shortcut, "N");
+        Assert.Equal("Onshape · Drawing · Note", note.Label);
+        Assert.Equal("builtin:solidcraft-tab-note-add", note.SuggestedIcon);
+        Assert.Equal("builtin:fusion-sketch-dimension",
+            StarterIconCatalog.ForButton(profile, OnshapeDefaults.DrawingContextId,
+                14, held: false));
     }
 
     [Fact]

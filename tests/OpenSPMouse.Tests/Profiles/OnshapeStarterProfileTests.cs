@@ -5,6 +5,96 @@ namespace OpenSPMouse.Tests.Profiles;
 public sealed class OnshapeStarterProfileTests
 {
     [Fact]
+    public void ManualPagesHaveDistinctDocumentedShortcutsAndDrawingDisablesThreeDViews()
+    {
+        var document = new ProfileDocument();
+        var profile = document.ForForegroundTarget("chrome.exe", OnshapeDefaults.Origin);
+        Assert.Equal([OnshapeDefaults.AssemblyContextId, OnshapeDefaults.DrawingContextId],
+            profile.Contexts.Select(context => context.Id));
+        Assert.Equal("", document.ActiveContextFor(profile, "some.untrusted.tab"));
+        Assert.Equal("Shift+S", document.ResolveButton(profile, 13)?.ShortAction.Value);
+
+        Assert.True(document.SelectOnshapeContext(profile, OnshapeDefaults.AssemblyContextId));
+        Assert.Equal(OnshapeDefaults.AssemblyContextId,
+            document.ActiveContextFor(profile, "some.untrusted.tab"));
+        string[] assemblyTaps = ["I", "M", "J", "Shift+S", "Ctrl+Z"];
+        string[] assemblyHolds = ["Alt+C", "Ctrl+M", "H", "S", "Ctrl+Y"];
+        for (var index = 0; index < 5; index++)
+        {
+            var binding = document.ResolveButton(profile, index + 13,
+                OnshapeDefaults.AssemblyContextId)!;
+            Assert.Equal(assemblyTaps[index], binding.ShortAction.Value);
+            Assert.Equal(assemblyHolds[index], binding.LongAction.Value);
+            Assert.StartsWith("builtin:", binding.ShortIconPath);
+            Assert.StartsWith("builtin:", binding.LongIconPath);
+        }
+
+        Assert.True(document.SelectOnshapeContext(profile, OnshapeDefaults.DrawingContextId));
+        string[] drawingTaps = ["N", "D", "P", "PageUp", "PageDown"];
+        string[] drawingHolds = ["Shift+D", "Shift+R", "Ctrl+Q", "Home", "End"];
+        for (var index = 0; index < 5; index++)
+        {
+            var binding = document.ResolveButton(profile, index + 13,
+                OnshapeDefaults.DrawingContextId)!;
+            Assert.Equal(drawingTaps[index], binding.ShortAction.Value);
+            Assert.Equal(drawingHolds[index], binding.LongAction.Value);
+            Assert.StartsWith("builtin:", binding.ShortIconPath);
+            Assert.StartsWith("builtin:", binding.LongIconPath);
+        }
+        foreach (var key in new[] { 2, 3, 4, 5, 6, 7, 8, 11, 12 })
+            Assert.Equal(ButtonActionKind.None,
+                document.ResolveButton(profile, key,
+                    OnshapeDefaults.DrawingContextId)?.ShortAction.Kind);
+        Assert.Throws<ArgumentException>(() =>
+            document.SelectOnshapeContext(profile, "onshape.unknown"));
+        Assert.Equal(OnshapeDefaults.DrawingContextId, profile.ManualContextId);
+        Assert.Equal("fusion.sketch", document.ActiveContextFor(
+            document.ForExecutable("Fusion360.exe"), "fusion.sketch"));
+        document.Validate();
+    }
+
+    [Fact]
+    public void SchemaEighteenAddsMissingOnshapePagesWithoutReplacingPersonalBindings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "openspmouse-onshape-pages-" + Guid.NewGuid() + ".json");
+        const string old = """
+            {"SchemaVersion":18,"Profiles":[
+              {"Name":"Global","IsGlobal":true},
+              {"Name":"My Onshape","WebOrigin":"https://cad.onshape.com",
+               "Buttons":[{"Key":13,"ShortLabel":"Personal sketch","ShortAction":{"Kind":"Shortcut","Value":"Ctrl+J"}}],
+               "Contexts":[{"Id":"onshape.assembly","Name":"My Assembly","Buttons":[
+                  {"Key":13,"ShortLabel":"Personal insert","ShortAction":{"Kind":"Shortcut","Value":"Ctrl+I"}}]}]}
+            ]}
+            """;
+        try
+        {
+            File.WriteAllText(path, old);
+            var store = new ProfileStore(path);
+            var migrated = store.Load();
+            var site = migrated.ForForegroundTarget("chrome.exe", OnshapeDefaults.Origin);
+            Assert.True(migrated.HasUnsavedProfileMigration);
+            Assert.Equal("Personal sketch", site.GetOrCreateButton(13).ShortLabel);
+            Assert.Equal("My Assembly", site.Contexts.Single(context =>
+                context.Id == OnshapeDefaults.AssemblyContextId).Name);
+            Assert.Equal("Personal insert", migrated.ResolveButton(site, 13,
+                OnshapeDefaults.AssemblyContextId)?.ShortLabel);
+            Assert.Contains(site.Contexts, context =>
+                context.Id == OnshapeDefaults.DrawingContextId);
+            Assert.Equal(old, File.ReadAllText(path));
+
+            Assert.True(migrated.SelectOnshapeContext(site,
+                OnshapeDefaults.DrawingContextId));
+            store.Save(migrated);
+            var reloaded = store.Load();
+            Assert.Equal(OnshapeDefaults.DrawingContextId,
+                reloaded.ForForegroundTarget("chrome.exe", OnshapeDefaults.Origin)
+                    .ManualContextId);
+            Assert.False(reloaded.HasUnsavedProfileMigration);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void StarterMatchesOnlyAVerifiedActiveOnshapeBrowserTab()
     {
         var document = new ProfileDocument();

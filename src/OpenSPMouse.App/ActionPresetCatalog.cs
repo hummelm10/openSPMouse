@@ -196,22 +196,33 @@ internal static class ActionPresetCatalog
                 !candidate.IsGlobal &&
                 string.Equals(candidate.WebOrigin, origin, StringComparison.OrdinalIgnoreCase));
             if (starter is not null)
-                AddWebsiteShortcutPresets(presets, starter);
+                AddWebsiteShortcutPresets(presets, starter, contextId);
         }
 
         return presets;
     }
 
     private static void AddWebsiteShortcutPresets(List<Preset> presets,
-        ProfileDefinition starter)
+        ProfileDefinition starter, string? contextId)
     {
-        foreach (var binding in starter.Buttons)
+        var selected = starter.Contexts.FirstOrDefault(context =>
+            string.Equals(context.Id, contextId, StringComparison.OrdinalIgnoreCase));
+        if (selected is not null) AddPage(selected.Buttons, selected.Name);
+        AddPage(starter.Buttons, string.Equals(starter.WebOrigin, OnshapeDefaults.Origin,
+            StringComparison.OrdinalIgnoreCase) ? "Part Studio" : "Default");
+        foreach (var context in starter.Contexts)
+            if (!ReferenceEquals(context, selected)) AddPage(context.Buttons, context.Name);
+
+        void AddPage(IEnumerable<ButtonBinding> bindings, string page)
         {
-            Add(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath);
-            Add(binding.LongAction, binding.LongLabel, binding.LongIconPath);
+            foreach (var binding in bindings)
+            {
+                Add(binding.ShortAction, binding.ShortLabel, binding.ShortIconPath, page);
+                Add(binding.LongAction, binding.LongLabel, binding.LongIconPath, page);
+            }
         }
 
-        void Add(ButtonAction action, string label, string? icon)
+        void Add(ButtonAction action, string label, string? icon, string page)
         {
             if (action.Kind != ButtonActionKind.Shortcut ||
                 string.IsNullOrWhiteSpace(action.Value) ||
@@ -219,7 +230,7 @@ internal static class ActionPresetCatalog
                 presets.Any(existing => existing.Kind == action.Kind &&
                     string.Equals(existing.Value, action.Value, StringComparison.OrdinalIgnoreCase)))
                 return;
-            presets.Add(new Preset($"{starter.Name} · {label}", action.Kind,
+            presets.Add(new Preset($"{starter.Name} · {page} · {label}", action.Kind,
                 action.Value, label, icon));
         }
     }
