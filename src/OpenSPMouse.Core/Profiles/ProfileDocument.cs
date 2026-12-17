@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 16;
+    public const int CurrentSchemaVersion = 17;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
@@ -39,11 +39,40 @@ public sealed class ProfileDocument
         if (!string.Equals(executablePath, fileName, StringComparison.OrdinalIgnoreCase))
         {
             var exact = Profiles.FirstOrDefault(p => !p.IsGlobal &&
+                p.WebOrigin is null &&
                 string.Equals(p.Executable, executablePath, StringComparison.OrdinalIgnoreCase));
             if (exact is not null) return exact;
         }
-        return Profiles.FirstOrDefault(p => !p.IsGlobal &&
+        return Profiles.FirstOrDefault(p => !p.IsGlobal && p.WebOrigin is null &&
             string.Equals(p.Executable, fileName, StringComparison.OrdinalIgnoreCase)) ?? GlobalProfile;
+    }
+
+    /// <summary>
+    /// Select a website profile only when a trusted browser bridge supplied the
+    /// active tab's exact origin. A window title or address-bar guess is not a
+    /// verified origin. Without that signal, ordinary executable matching wins.
+    /// </summary>
+    public ProfileDefinition ForForegroundTarget(string? executablePath, string? verifiedWebOrigin)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath) ||
+            !WebProfileOrigin.IsSupportedBrowser(executablePath) ||
+            !WebProfileOrigin.TryCanonicalHttps(verifiedWebOrigin, out var origin))
+            return ForExecutable(executablePath);
+
+        var browserName = Path.GetFileName(executablePath);
+        var matches = Profiles.Where(profile => !profile.IsGlobal &&
+            string.Equals(profile.WebOrigin, origin, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.FirstOrDefault(profile =>
+                   !string.IsNullOrWhiteSpace(profile.Executable) &&
+                   !string.Equals(profile.Executable, Path.GetFileName(profile.Executable),
+                       StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(profile.Executable, executablePath,
+                       StringComparison.OrdinalIgnoreCase)) ??
+               matches.FirstOrDefault(profile =>
+                   string.Equals(profile.Executable, browserName,
+                       StringComparison.OrdinalIgnoreCase)) ??
+               matches.FirstOrDefault(profile => string.IsNullOrWhiteSpace(profile.Executable)) ??
+               ForExecutable(executablePath);
     }
 
     /// <summary>An application can override individual physical keys while inheriting the rest.</summary>
@@ -826,8 +855,11 @@ public sealed class ProfileDocument
 public sealed class ProfileDefinition
 {
     public string Name { get; set; } = "New application";
-    /// <summary>Executable file name or absolute path. Empty for the global profile.</summary>
+    /// <summary>Executable name/path, or empty for a global or website profile.</summary>
     public string Executable { get; set; } = string.Empty;
+    /// <summary>Exact canonical HTTPS origin; requires a verified active browser tab.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WebOrigin { get; set; }
     public bool IsGlobal { get; set; }
     public AxisConfiguration Axes { get; set; } = new();
     public List<ButtonBinding> Buttons { get; set; } = [];
@@ -922,8 +954,15 @@ public sealed class ProfileDefinition
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name)) throw new InvalidDataException("A profile needs a name.");
-        if (!IsGlobal && string.IsNullOrWhiteSpace(Executable))
-            throw new InvalidDataException($"Profile '{Name}' needs an executable name or path.");
+        if (IsGlobal && WebOrigin is not null)
+            throw new InvalidDataException("The Global profile cannot target a website.");
+        if (WebOrigin is not null &&
+            (!WebProfileOrigin.TryCanonicalHttps(WebOrigin, out _) ||
+             !string.IsNullOrWhiteSpace(Executable) &&
+             !WebProfileOrigin.IsSupportedBrowser(Executable)))
+            throw new InvalidDataException($"Profile '{Name}' needs a canonical HTTPS origin and an optional Chrome or Edge executable.");
+        if (!IsGlobal && string.IsNullOrWhiteSpace(Executable) && WebOrigin is null)
+            throw new InvalidDataException($"Profile '{Name}' needs an executable name, path, or HTTPS origin.");
         if (Buttons.Any(b => b.Key < 1 || b.Key > 128) || Buttons.Select(b => b.Key).Distinct().Count() != Buttons.Count)
             throw new InvalidDataException($"Profile '{Name}' has invalid or duplicate button numbers.");
         if (Contexts is null || Contexts.GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() != 1))
@@ -932,6 +971,30 @@ public sealed class ProfileDefinition
         if (!Enum.IsDefined<MitCadNavigationMode>(MitCadNavigationMode))
             throw new InvalidDataException($"Profile '{Name}' has an unsupported MitCad navigation mode.");
         Axes.Validate();
+    }
+}
+
+internal static class WebProfileOrigin
+{
+    internal static bool IsSupportedBrowser(string executablePath)
+    {
+        var fileName = Path.GetFileName(executablePath);
+        return fileName.Equals("chrome.exe", StringComparison.OrdinalIgnoreCase) ||
+               fileName.Equals("msedge.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool TryCanonicalHttps(string? value, out string origin)
+    {
+        origin = string.Empty;
+        if (string.IsNullOrWhiteSpace(value) || value != value.Trim() ||
+            !Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            !uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
+            uri.HostNameType != UriHostNameType.Dns || uri.UserInfo.Length != 0)
+            return false;
+        var authority = uri.GetLeftPart(UriPartial.Authority);
+        if (!value.Equals(authority, StringComparison.OrdinalIgnoreCase)) return false;
+        origin = authority;
+        return true;
     }
 }
 
