@@ -60,11 +60,16 @@ The personal release needs all three application gates, the LCD applets, and the
 Onshape is the next development investigation. A source-only browser document
 identity prototype, site profile, shortcut defaults, and original icons are
 prepared. Its [integration path](onshape-feasibility.md) covers a separate
-local browser-motion experiment. The identity path still needs a live
-Chrome/Edge check, and Onshape does not expose a public continuous camera
+local browser-motion experiment. Chrome identity and two-window LCD switching
+passed a first live check; Edge and restart recovery remain untested. Onshape
+does not expose a public continuous camera
 setter in the reviewed extension messages. Do not claim working Onshape
 navigation until a motion adapter passes a live physical test and distribution
 review.
+
+The [Onshape verification log](onshape-verification.md) records the first
+Windows 11 Chrome tab-identity and LCD profile checks. Shortcut actions,
+browser context, and six-axis motion remain open.
 
 ## Contributor integration guide
 

@@ -37,4 +37,31 @@ The EXE is written to `artifacts/installer/`. Use `-PublishOnly` to check the se
 
 The installer does not stage the source-only INF, a locally exported driver, or a self-signed Zadig package automatically. The manual Zadig path remains available if inbox selection fails. The uninstaller removes only a verified app-owned inbox binding or uniquely matched third-party `MI_00` package after consent; a silent uninstall preserves the binding and profiles. [Windows Update targeting](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/establish-relationship-for-chid-targeting) of Logitech's hardware ID may require an owner relationship if a future signed package is used.
 
+## Optional Onshape browser support
+
+Keep the original browser identity extension and native host in the core source
+repository. They share the core license and release cadence. The current
+unpacked extension is a development prototype and is not in preview.13's
+installer. A later installer can offer an **Install Onshape support** choice,
+place the native host, register its exact per-user Chrome/Edge native-messaging
+manifest, and open the extension's store page for the user's browser profile.
+If Chrome or Edge is absent, the choice should explain that browser setup can
+be completed later. The core app must still work without the extension.
+
+On Windows, Chrome's normal distribution route requires the Chrome Web Store;
+local unpacked loading is for development, and self-hosted installs require a
+managed browser. The installer should never claim to silently add a local CRX.
+Chrome installs extensions per browser profile, so the app should report when
+the native host is present but the Onshape extension has not connected. During
+uninstall, remove the host files and only the registration this installer owns;
+guide the user to remove a separately installed browser extension if desired.
+Do not include the optional step in a release until live tab switching,
+shortcuts, motion ownership, and distribution checks pass. Keep any later
+undocumented browser-motion adapter isolated until its protocol and release
+terms have been reviewed.
+
+Sources: [Chrome extension distribution](https://developer.chrome.com/docs/extensions/how-to/distribute),
+[Windows extension install options](https://developer.chrome.com/docs/extensions/how-to/distribute/install-extensions),
+and [native messaging hosts](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
+
 References: [Microsoft WinUSB INF installation](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation), [driver catalog signatures](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/catalog-files), [driver signature categories](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/signature-categories-and-driver-installation), [driver signing options](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings), [Hardware Developer Program registration](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/register-for-the-hardware-program), [PnPUtil ranking behavior](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-command-syntax), [self-contained .NET deployment](https://learn.microsoft.com/en-us/dotnet/core/deploying/), [Inno Setup compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm).

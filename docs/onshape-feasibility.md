@@ -65,8 +65,9 @@ and physical SpacePilot Pro test demonstrates stable, duplicate-free motion.
 
 The website profile model and editable [Onshape Part Studio starter shortcuts](../src/OpenSPMouse.Core/Profiles/OnshapeDefaults.cs)
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)
-and desktop listener are also in source, but have not been installed or tested
-in a live browser. The signal does not yet identify whether the selected
+and desktop listener passed an initial Chrome 159, two-window physical LCD
+check on Windows 11; see the [verification log](onshape-verification.md).
+The signal does not yet identify whether the selected
 Onshape element is a Part Studio, Assembly, or Drawing. The starter profile
 therefore remains an experimental button-only page; its tool shortcuts are
 intended for a Part Studio. The local browser motion protocol remains a
