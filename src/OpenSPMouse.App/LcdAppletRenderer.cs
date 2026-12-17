@@ -33,7 +33,7 @@ internal static class LcdAppletRenderer
     private static readonly (double X, double Y)[] PictureShifts =
         [(0, 0), (5, -4), (-5, 4), (4, 5), (-4, -5)];
     private static readonly (double X, double Y)[] ClockShifts =
-        [(-24, -22), (22, -20), (25, 20), (-20, 21), (0, 0)];
+        [(0, 0), (4, -3), (-4, 3), (3, 4), (-3, -4)];
 
     public static (BitmapSource Preview, byte[] Rgb565) RenderChooser(
         LcdAppletPage selected, byte brightness = 100)

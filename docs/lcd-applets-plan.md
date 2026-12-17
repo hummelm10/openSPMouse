@@ -58,9 +58,10 @@ the foreground CAD application still changes the function page behind it.
 ## Clock
 
 The first digital clock uses the computer's local time and optional date, with
-12/24-hour format selection. Its placement shifts periodically so digits and
-labels do not stay at one fixed pixel position. Additional clock faces can
-follow after the first version works on the physical display.
+12/24-hour format selection. It starts centered and shifts by at most four
+pixels periodically so digits and labels do not stay at one fixed pixel
+position. Additional clock faces can follow after the first version works on
+the physical display.
 
 ## Implementation order and checks
 

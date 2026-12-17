@@ -97,7 +97,7 @@ public sealed class LcdAppletRendererTests
             Save("picture.png", LcdAppletRenderer.RenderPicture(picture, null, false,
                 fill: true, shiftIndex: 1).Preview);
             Save("clock.png", LcdAppletRenderer.RenderClock(
-                new DateTime(2026, 12, 15, 18, 35, 0), false, true, 1).Preview);
+                new DateTime(2026, 12, 15, 18, 35, 0), false, true, 0).Preview);
 
             void Save(string name, BitmapSource frame)
             {
