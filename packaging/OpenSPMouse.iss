@@ -123,10 +123,60 @@ begin
   end;
 end;
 
+function ShowLcdRemovalProgress(): TSetupForm;
+var
+  Heading, Detail: TNewStaticText;
+  Progress: TNewProgressBar;
+begin
+  // InitializeUninstall runs before Inno creates UninstallProgressForm. Show
+  // our own modeless window while the exact-MI_00 helper runs. Exec's wait
+  // pumps messages, so the marquee and window remain responsive.
+#if Ver >= EncodeVer(6, 6, 0)
+  Result := CreateCustomForm(440, 132, False, False);
+#else
+  Result := CreateCustomForm;
+  Result.ClientWidth := ScaleX(440);
+  Result.ClientHeight := ScaleY(132);
+#endif
+  Result.Caption := 'OpenSPMouse LCD removal';
+  Result.Position := poScreenCenter;
+  Result.BorderIcons := [];
+
+  Heading := TNewStaticText.Create(Result);
+  Heading.Parent := Result;
+  Heading.Left := ScaleX(18);
+  Heading.Top := ScaleY(18);
+  Heading.Width := Result.ClientWidth - ScaleX(36);
+  Heading.Caption := 'Removing the SpacePilot Pro LCD binding (MI_00)...';
+  Heading.Font.Style := [fsBold];
+
+  Detail := TNewStaticText.Create(Result);
+  Detail.Parent := Result;
+  Detail.Left := Heading.Left;
+  Detail.Top := Heading.Top + Heading.Height + ScaleY(9);
+  Detail.Width := Heading.Width;
+  Detail.Height := ScaleY(36);
+  Detail.WordWrap := True;
+  Detail.Caption := 'Please wait for the completion message. Approve the Windows administrator prompt if it appears.';
+
+  Progress := TNewProgressBar.Create(Result);
+  Progress.Parent := Result;
+  Progress.Left := Heading.Left;
+  Progress.Top := Detail.Top + Detail.Height + ScaleY(9);
+  Progress.Width := Heading.Width;
+  Progress.Height := ScaleY(17);
+  Progress.Style := npbstMarquee;
+
+  Result.Show;
+  Result.Repaint;
+end;
+
 function InitializeUninstall(): Boolean;
 var
   ResultCode: Integer;
   ScriptPath, Params: String;
+  ProgressForm: TSetupForm;
+  HelperStarted: Boolean;
 begin
   Result := True;
   DeleteProfilesAfterUninstall := False;
@@ -155,8 +205,15 @@ begin
   begin
     ScriptPath := ExpandConstant('{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1');
     Params := '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + ScriptPath + '" -Action Remove -ConfirmedByUninstaller';
-    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-        Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ProgressForm := ShowLcdRemovalProgress();
+    try
+      HelperStarted := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+        Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    finally
+      ProgressForm.Close;
+      ProgressForm.Free;
+    end;
+    if not HelperStarted then
     begin
       if MsgBox('The LCD driver cleanup did not complete. Continue uninstalling the app? You can restore MI_00 later through Device Manager using LCD-setup.txt.',
           mbConfirmation, MB_YESNO) = IDNO then Result := False;

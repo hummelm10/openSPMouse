@@ -1,6 +1,6 @@
 # Separate installer test checklist
 
-Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.12) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist covers follow-up installer checks on Windows 11; Windows 10 remains untested.
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.13) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist covers follow-up installer checks on Windows 11; Windows 10 remains untested.
 
 ## Before installing
 
@@ -26,6 +26,7 @@ Use the two private GitHub prereleases separately: the [OpenSPMouse core install
 ## Tray exit check
 
 1. With OpenSPMouse still running in the tray, start the core installer again; when ready to remove the test install, start its uninstaller the same way. Each must ask you to exit OpenSPMouse first. The uninstaller must show that prompt **before** asking about LCD driver removal. Choose **Exit** from the tray icon, then click **Retry** in the uninstall prompt; the uninstaller must leave no tray process.
-2. If choosing to remove the app-owned LCD binding and delete profiles, verify uninstall also removes OpenSPMouse's `before-inbox-*.json` and `before-zadig-*.json` snapshots from `%LOCALAPPDATA%\OpenSPMouse\driver-state`. This cleanup is new in preview.12 and still needs a live test; unrelated files in that directory must remain.
+2. If choosing to remove the app-owned LCD binding, verify the uninstaller shows an **OpenSPMouse LCD removal** window with a moving progress bar while Windows removes the exact `MI_00` binding. It should close before the removal result appears, without a blank pause or PowerShell typing. If removal needs a restart or fails, its existing restart or continue/cancel choice must still appear.
+3. If also deleting profiles, verify uninstall removes OpenSPMouse's `before-inbox-*.json` and `before-zadig-*.json` snapshots from `%LOCALAPPDATA%\OpenSPMouse\driver-state`. This worked for one app-owned inbox binding in preview.12; unrelated files in that directory must remain.
 
 If a driver, app, or add-in step fails, send the exact dialog text and the last step completed. The driver installer must never bind `MI_01` to WinUSB. This prerelease test checks one Windows 11 device and USB port; Windows 10, another USB port, and a clean system still need testing. A signed exact-device package remains the fallback if inbox selection cannot meet those checks.
