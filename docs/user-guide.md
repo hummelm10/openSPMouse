@@ -67,7 +67,7 @@ If the desktop status reads **LCD: Unavailable**, click **Set up LCD** beside it
 
 ## Launch preferences
 
-In **App settings**, choose whether OpenSPMouse starts when you sign in to Windows and whether it starts directly in the system tray without opening a desktop window. Both are off by default and save when changed. Double-click the tray icon to open the window; right-click it and choose **Exit** before uninstalling. The sign-in option writes a per-user Windows startup entry, which the uninstaller removes. If tray creation fails, the app opens its window so the controls remain available.
+On a fresh install, the installer offers separate choices for starting OpenSPMouse when you sign in to Windows and starting directly in the system tray without opening a desktop window. Both are off by default. Upgrades or reinstalls that keep your profile preserve the saved choices. You can change either later in **App settings**. Double-click the tray icon to open the window; right-click it and choose **Exit** before uninstalling. The sign-in option writes a per-user Windows startup entry, which the uninstaller removes. If tray creation fails, the app opens its window so the controls remain available.
 
 ## Back up and restore settings
 

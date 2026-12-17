@@ -42,6 +42,10 @@ Source: "SpacePilotPro-LcdSetup.ps1"; DestDir: "{app}\lcd-setup"; Flags: ignorev
 Source: "WinUsbInboxBinding.cs"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
 Source: "{#DriverToolsDir}\*"; DestDir: "{app}\lcd-setup"; Flags: ignoreversion
 
+[Tasks]
+Name: "startwithwindows"; Description: "Start OpenSPMouse when I sign in to Windows"; GroupDescription: "Launch preferences:"; Flags: unchecked
+Name: "startintray"; Description: "Start directly in the system tray (no desktop window)"; GroupDescription: "Launch preferences:"; Flags: unchecked
+
 [Icons]
 Name: "{group}\OpenSPMouse"; Filename: "{app}\OpenSPMouse.App.exe"
 Name: "{group}\Configure SpacePilot Pro LCD"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide"
@@ -49,6 +53,7 @@ Name: "{group}\LCD setup manual fallback"; Filename: "{sys}\WindowsPowerShell\v1
 Name: "{group}\Restore SpacePilot Pro LCD driver"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Remove"
 
 [Run]
+Filename: "{app}\OpenSPMouse.App.exe"; Parameters: "{code:InstallerLaunchSettingsParameters}"; StatusMsg: "Saving OpenSPMouse launch preferences..."; Flags: runasoriginaluser waituntilterminated; Check: ShouldApplyInstallerLaunchSettings
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\lcd-setup\SpacePilotPro-LcdSetup.ps1"" -Action Guide -FromInstaller"; StatusMsg: "Configuring the SpacePilot Pro LCD (MI_00)..."; Flags: runasoriginaluser skipifsilent waituntilterminated
 Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags: nowait postinstall skipifsilent
 
@@ -56,16 +61,42 @@ Filename: "{app}\OpenSPMouse.App.exe"; Description: "Launch OpenSPMouse"; Flags:
 var
   DeleteProfilesAfterUninstall: Boolean;
   LcdRemovalSucceeded: Boolean;
+  FreshLaunchSettingsInstall: Boolean;
 
 function InitializeSetup(): Boolean;
 var
-  CombinedUninstallKey: String;
+  CombinedUninstallKey, CoreUninstallKey: String;
 begin
   CombinedUninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenSPMouse.PersonalFusion_is1';
+  CoreUninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenSPMouse.SpacePilotPro_is1';
+  // Existing installs and retained profile files keep their saved choices.
+  FreshLaunchSettingsInstall := not (
+    RegKeyExists(HKCU, CoreUninstallKey) or RegKeyExists(HKLM, CoreUninstallKey) or
+    FileExists(ExpandConstant('{userappdata}\OpenSPMouse\profiles.json')));
   Result := not (RegKeyExists(HKCU, CombinedUninstallKey) or
                 RegKeyExists(HKLM, CombinedUninstallKey));
   if not Result then
     MsgBox('OpenSPMouse Personal already includes the desktop app. Uninstall it before installing this separate core package, or keep using the combined package.', mbError, MB_OK);
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  // The current Tasks page contains only first-install launch preferences.
+  Result := (PageID = wpSelectTasks) and not FreshLaunchSettingsInstall;
+end;
+
+function ShouldApplyInstallerLaunchSettings(): Boolean;
+begin
+  Result := FreshLaunchSettingsInstall;
+end;
+
+function InstallerLaunchSettingsParameters(Param: String): String;
+begin
+  Result := '--install-launch-settings=';
+  if WizardIsTaskSelected('startwithwindows') then Result := Result + '1'
+  else Result := Result + '0';
+  if WizardIsTaskSelected('startintray') then Result := Result + '1'
+  else Result := Result + '0';
 end;
 
 procedure DeleteDriverSnapshotPattern(DriverStateDir, FileMask: String);

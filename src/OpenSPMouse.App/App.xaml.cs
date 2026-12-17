@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Windows;
+using OpenSPMouse.Core.Profiles;
 
 namespace OpenSPMouse.App;
 
@@ -11,12 +12,34 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        var installerRequest = InstallerLaunchSettings.IsRequest(e.Args);
         _instanceMutex = new Mutex(initiallyOwned: true, name: @"Local\OpenSPMouse", createdNew: out _ownsMutex);
         if (!_ownsMutex)
         {
-            System.Windows.MessageBox.Show("OpenSPMouse is already running. Open it from the notification area.",
-                "OpenSPMouse", MessageBoxButton.OK, MessageBoxImage.Information);
-            Shutdown();
+            if (!installerRequest)
+                System.Windows.MessageBox.Show("OpenSPMouse is already running. Open it from the notification area.",
+                    "OpenSPMouse", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(installerRequest ? 2 : 0);
+            return;
+        }
+
+        if (installerRequest)
+        {
+            try
+            {
+                var settings = InstallerLaunchSettings.Parse(e.Args);
+                settings.Apply(new ProfileStore(), new WindowsStartupRegistration(),
+                    Environment.ProcessPath ?? throw new InvalidOperationException(
+                        "The OpenSPMouse executable path is unavailable."));
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show("The installer could not save launch preferences: " + ex.Message +
+                    "\n\nYou can set them later in OpenSPMouse's App settings tab.",
+                    "OpenSPMouse setup", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Shutdown(1);
+            }
             return;
         }
 
