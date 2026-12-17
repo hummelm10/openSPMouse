@@ -64,7 +64,21 @@ async function reportFocusedTab() {
   }
 }
 
+function invalidateFocusedTab() {
+  // Clear the desktop's previous target before an asynchronous browser lookup.
+  // A tab switch in the same Chrome window would otherwise leave the old
+  // Onshape signal live until the lookup resolves or its heartbeat expires.
+  ++snapshotVersion;
+  if (!nativePort) return;
+  try {
+    nativePort.postMessage({ version: 2, active: false, browserWindowId: 0 });
+  } catch {
+    // The native connection's disconnect handler retries it.
+  }
+}
+
 function reportAfterTabChange() {
+  invalidateFocusedTab();
   void reportFocusedTab();
   if (confirmation) clearTimeout(confirmation);
   confirmation = setTimeout(() => {
@@ -100,7 +114,12 @@ function connectHost() {
 }
 
 chrome.tabs.onActivated.addListener(reportAfterTabChange);
-chrome.tabs.onUpdated.addListener(reportAfterTabChange);
+chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+  // Background-tab titles and favicons can update frequently. A focused
+  // document navigation is the only update that needs to revoke ownership.
+  if (tab?.active && (changeInfo?.url || changeInfo?.status === "loading"))
+    reportAfterTabChange();
+});
 chrome.tabs.onRemoved.addListener(reportAfterTabChange);
 chrome.windows.onFocusChanged.addListener(reportAfterTabChange);
 chrome.runtime.onStartup.addListener(connectHost);

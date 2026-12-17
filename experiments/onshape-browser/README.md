@@ -7,8 +7,9 @@ script, send SpacePilot motion, or control Onshape's camera. It is **not** part
 of the OpenSPMouse installer or a released Onshape integration.
 
 The Manifest V3 extension has only `nativeMessaging` and the narrow
-`https://cad.onshape.com/*` host permission. It sends an active signal on
-tab/window changes, confirms it again after 350 ms, and sends a 1.5-second
+`https://cad.onshape.com/*` host permission. It first sends an inactive
+signal on tab/window changes so the previous target is revoked before the
+new asynchronous lookup; it confirms a new active signal after 350 ms and sends a 1.5-second
 heartbeat while connected. The desktop requires two matching reports before
 activating a website profile. Full tab URLs,
 including document IDs and query values, stay inside the extension; it sends

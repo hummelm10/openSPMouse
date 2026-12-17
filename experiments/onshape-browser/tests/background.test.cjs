@@ -109,12 +109,55 @@ test('accepts only a document element at the exact Onshape origin', async () => 
 
 test('window change sends a quick second report without waiting for heartbeat', async () => {
   const app = await harness();
-  await app.changed();
-  assert.equal(app.messages.length, 1);
-  await app.confirm();
+  app.chrome.windows.onFocusChanged.fire(42);
+  assert.deepEqual(app.messages, [{
+    version: 2, active: false, browserWindowId: 0
+  }], 'the previous target is revoked synchronously');
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(app.messages.length, 2);
-  assert.deepEqual(app.messages[0], app.messages[1]);
-  assert.equal(app.messages[0].browserWindowId, 42);
+  await app.confirm();
+  assert.equal(app.messages.length, 3);
+  assert.deepEqual(app.messages[1], app.messages[2]);
+  assert.equal(app.messages[1].browserWindowId, 42);
+});
+
+test('irrelevant tab updates do not revoke the active target', async () => {
+  const app = await harness();
+  app.chrome.tabs.onUpdated.fire(7, { title: 'Changed title' }, { active: true });
+  app.chrome.tabs.onUpdated.fire(8, { url: 'https://example.com/' }, { active: false });
+  assert.deepEqual(app.messages, []);
+
+  app.chrome.tabs.onUpdated.fire(7, { status: 'loading' }, { active: true });
+  assert.deepEqual(app.messages, [{
+    version: 2, active: false, browserWindowId: 0
+  }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.messages[1].active, true);
+});
+
+test('switching tabs in one window revokes Onshape before lookup completes', async () => {
+  const app = await harness();
+  let resolveOldTab;
+  app.chrome.tabs.query = () => new Promise(resolve => {
+    resolveOldTab = resolve;
+  });
+  const staleLookup = app.report();
+  await new Promise(resolve => setImmediate(resolve));
+
+  app.setTabUrl('https://example.com/');
+  app.chrome.tabs.query = async () => [{ url: 'https://example.com/' }];
+  app.chrome.tabs.onActivated.fire({ tabId: 8, windowId: 42 });
+  assert.deepEqual(app.messages, [
+    { version: 2, active: false, browserWindowId: 0 }
+  ]);
+
+  await new Promise(resolve => setImmediate(resolve));
+  resolveOldTab([{ url: documentUrl }]);
+  await staleLookup;
+  assert.deepEqual(app.messages, [
+    { version: 2, active: false, browserWindowId: 0 },
+    { version: 2, active: false, browserWindowId: 42 }
+  ]);
 });
 
 test('active report contains only origin and browser window ID', async () => {
@@ -157,16 +200,25 @@ test('reports the focused browser window ID and ignores a stale async lookup', a
 
   app.setWindow({ id: 91, focused: true });
   app.chrome.windows.getLastFocused = async () => ({ id: 91, focused: true });
-  await app.report();
+  app.chrome.windows.onFocusChanged.fire(91);
+  assert.deepEqual(app.messages, [{
+    version: 2,
+    active: false,
+    browserWindowId: 0
+  }]);
+  await new Promise(resolve => setImmediate(resolve));
   resolveOld({ id: 42, focused: true });
   // The older lookup may fail its tab query in this fake browser, but it must
   // never supersede the newer report.
   await oldLookup;
 
-  assert.deepEqual(app.messages, [{
-    version: 2,
-    active: true,
-    origin: 'https://cad.onshape.com',
-    browserWindowId: 91
-  }]);
+  assert.deepEqual(app.messages, [
+    { version: 2, active: false, browserWindowId: 0 },
+    {
+      version: 2,
+      active: true,
+      origin: 'https://cad.onshape.com',
+      browserWindowId: 91
+    }
+  ]);
 });
