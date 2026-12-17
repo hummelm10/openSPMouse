@@ -1,6 +1,6 @@
 # SolidCraft setup and verification
 
-This guide covers the SolidCraft 0.65.0 starter integration. The command IDs below were checked against the installed `solidcraft-cli 0.65.0` command registry and the visible ribbon. On Windows 11, live device checks have confirmed smooth six-axis motion, Model and Sketch tap/hold actions, Surface keys 1–2 in the revised layout, context return, fitted dedicated views, cap handoff, and both 90° roll keys. All additional Design pages followed the ribbon on the physical LCD; Assemble, Insert, and Inspect actions passed. Other tab actions and recovery checks remain open.
+This guide covers the SolidCraft 0.65.0 starter integration. The command IDs below were checked against the installed `solidcraft-cli 0.65.0` command registry and the visible ribbon. On Windows 11, live device checks have confirmed smooth six-axis motion, Model and Sketch tap/hold actions, Surface keys 1–2 in the revised layout, context return, fitted dedicated views, cap handoff, and both 90° roll keys. All additional Design pages followed the ribbon on the physical LCD; Assemble, Insert, and Inspect actions passed. Other tab actions and recovery checks remain open. They are deferred during Onshape development and must be revisited before final release; no untested button is recorded as passed.
 
 ## Connect both local channels
 

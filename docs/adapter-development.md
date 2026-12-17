@@ -41,7 +41,11 @@ stop at rest even if reports are lost.
    in [IntegrationManager.SetActiveProcess](../src/OpenSPMouse.App/Integrations/IntegrationManager.cs).
    Add a precise target match and avoid claiming an unrelated process with a
    similar name. For a browser target, add a verified active-tab identity
-   signal rather than matching a browser executable alone.
+   signal rather than matching a browser executable alone. Website profiles use
+   `ProfileDocument.ForForegroundTarget` with a canonical HTTPS origin and
+   Chrome or Edge foreground executable. The experimental Onshape source under
+   `experiments/onshape-browser/` shows a narrow active-document signal; it is
+   not a general browser plug-in API or a released navigation adapter.
 2. **Implement and wire the transport.** Follow the closest bridge under
    [the Integrations directory](../src/OpenSPMouse.App/Integrations):
    [FusionBridge](../src/OpenSPMouse.App/Integrations/FusionBridge.cs) for a

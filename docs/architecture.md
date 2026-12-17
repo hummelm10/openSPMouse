@@ -4,7 +4,7 @@ OpenSPMouse is an independent implementation for the SpacePilot Pro USB device (
 
 The implementation must be based on observed device behavior, public platform APIs, and original code. The repository must not contain copies or derivatives of 3Dconnexion or Logitech binaries, source code, SDK headers, profile defaults, images, or icons. Public protocol notes can inform experiments, but independently captured fixtures and tests are the authority for this device. Local raw captures and a user's 3DxWare XML files belong under ignored `captures/raw/` or `local-data/`, never in commits. REA is not required for v1.
 
-The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives in the separate private `openSPMouse-fusion` repository, checked out at ignored `fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking exception. Personal builds package both repositories. No public release of the add-in is planned until Autodesk API distribution terms are resolved.
+The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives in the separate private `openSPMouse-fusion` repository, checked out at ignored `fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking exception. Core and Fusion have separate private installers; combined builds are local-only. No public release of the add-in is planned until Autodesk API distribution terms are resolved.
 
 Application integrations are intentionally explicit. SolidCraft uses its device-app navigation bridge; MitCad uses its local `mcp --connect` interface; Autodesk Fusion uses an original add-in. Generic profiles provide button shortcuts, not universal six-axis CAD navigation.
 

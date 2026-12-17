@@ -171,7 +171,7 @@
                         </StackPanel></ScrollViewer></TabItem>
                         <TabItem x:Name="LcdTab" Header="LCD preview" Padding="12,7"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="12">
                             <TextBlock Text="Function-key display" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,7"/>
-                            <TextBlock Text="Function keys follow the active application. Bezel Menu opens the applet chooser; Up/Down navigate it. Bezel Settings opens on-device brightness controls. Picture Viewer and Clock leave CAD mappings active." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,9"/>
+                            <TextBlock Text="The LCD starts on the applet chooser; Up/Down select a page. Function keys follow the active application. Bezel Menu reopens the chooser, and Settings opens on-device brightness controls. Picture Viewer and Clock leave CAD mappings active." Foreground="#61758A" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left" Margin="0,0,0,9"/>
                             <CheckBox x:Name="FollowActivePreviewCheck" Content="Follow last active application when editor opens" IsChecked="True"
                                       Checked="FollowActivePreview_Changed" Unchecked="FollowActivePreview_Changed" Margin="3,0,0,6"/>
                             <TextBlock x:Name="PreviewPageStatus" Text="Preview page: checking" Foreground="#385371"

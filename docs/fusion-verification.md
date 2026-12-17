@@ -1,10 +1,10 @@
 # Fusion completion checks
 
 Check one physical behavior at a time on the attached SpacePilot Pro. The
-current Windows 11 candidate uses the latest core and private Fusion checkouts,
-with saved profile schema 10 at 100% brightness. The exact release commit IDs
-will be recorded in the private bundle. The
-legacy 3DxWare and Logitech LCD suite were removed from this test computer.
+Windows 11 checks below used development builds; source has since advanced.
+Repeat the deferred checks against a final installed core/Fusion version pair
+and record both source commits and installer hashes. The legacy 3DxWare and
+Logitech LCD suite were removed from this test computer.
 
 | Check | Result |
 | --- | --- |
@@ -15,8 +15,8 @@ legacy 3DxWare and Logitech LCD suite were removed from this test computer.
 | Seven tabs visible in ordinary Design | Passed: Solid, Surface, Mesh, Sheet Metal, Plastic, Manage, and Utilities; see per-page results below |
 | Fusion command-result feedback | Core and add-in automated tests passed. After reload, Solid F2 opened Extrude once and the desktop reported “Fusion command started”; Fusion stayed responsive. A live unavailable result remains to be checked. |
 | Motion-mode state persistence | Passed for Fusion Dominant: the LCD indicator and saved per-app profile changed together on each press, then returned to the user's original off setting. Pan/Zoom and Rotation use the same save path. |
-| Sustained Fusion session with no duplicate motion or hang | Pending with current candidate |
-| Exact private bundle from both committed source versions | Pending |
+| Sustained Fusion session with no duplicate motion or hang | Deferred final-release check with current candidate |
+| Installed core/Fusion version pair and source hashes | Pending; verify the separate installers together |
 
 ## Toolbar page coverage
 
@@ -45,10 +45,11 @@ catalog; that check does not establish whether a command runs in a live tab.
 | Package | Native-command pass in an unsaved disposable Electronics library and Package document: `NewElectronLbrDocumentCommand` followed by `Package3DCreateCmd` opened `Package3DEnvironment`/`Package3DTab` without saving a cloud library. The installed add-in reported that context, the desktop preview showed Package, and all eight assigned tap/hold command IDs started and were canceled. Physical numbered-key presses and the LCD image remain unverified. |
 
 Record unavailable tabs as unverified rather than treating catalog presence as
-a live pass. After the physical checks, rebuild the private personal bundle,
-record both repository commit IDs and hashes, and test that exact installed
-copy. Windows 10 hardware and the final signed WinUSB installer are separate
-release checks.
+a live pass. The remaining physical Position, 3D PCB, Package, and button checks
+are deferred during Onshape development, not marked as passed. Before final
+release, verify the separately installed core and Fusion versions and their
+source hashes together. Windows 10 hardware and the final signed installer are
+separate release checks.
 
 Fusion's [opt-in local MCP server](https://help.autodesk.com/cloudhelp/ENU/ADSKMCP-FusionDesktopMcp/files/ADSKMCP_FusionDesktopMcp_connecting_to_the_fusion_mcp_server_html.html)
 at `http://127.0.0.1:27182/mcp` can create

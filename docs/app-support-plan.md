@@ -1,6 +1,6 @@
 # Application support plan
 
-Finish each stage before expanding the next. The order is **Autodesk Fusion → LCD applets → MitCad → SolidCraft**. Explore Onshape's integration path now, but defer its implementation until after SolidCraft. A profile and its LCD function page are developed and tested together. Generic keyboard and mouse profiles remain available for other applications; six-axis navigation needs a named adapter.
+The development order is **Autodesk Fusion → LCD applets → MitCad → SolidCraft → Onshape research**. The first four implementations are in place. Their remaining physical checks stay open for the final release pass, as requested; an untested action is not recorded as passed. A profile and its LCD function page are developed together. Generic keyboard and mouse profiles remain available for other applications; six-axis navigation needs a named adapter.
 
 ## Completion gate for each application
 
@@ -49,19 +49,26 @@ The bezel-driven Function Page / Picture Viewer / Clock chooser and on-device Se
 
 **Verified on Windows 11:** six-axis cap motion, Model and Sketch taps/holds, revised Surface keys 1–2, Sketch context return, dedicated fitted views, cap handoff during animation, and both 90° rolls passed in a disposable design. All eight additional Design pages followed SolidCraft's ribbon on the physical LCD; Assemble, Insert, and Inspect each passed all ten actions. The command audit found 100 unique stock IDs, with 90 enabled and 10 correctly gated on editing a sketch. Matching dialogs opened through `ui.start` for representative Assemble, Sheet Metal, Weldments, and Annotate actions.
 
-**Next:** physically verify the remaining revised Surface keys and Annotate, Manage, View, Sheet Metal, and Weldments actions, then mode controls, foreground page switching, bridge/app/device reconnects, and sustained use. Confirm the separate SolidCraft control setting persists after a normal restart. The [SolidCraft verification guide](solidcraft-verification.md) has the full default matrix and check results.
+**Deferred final-release checks:** physically verify the remaining revised Surface keys and Annotate, Manage, View, Sheet Metal, and Weldments actions, then mode controls, foreground page switching, bridge/app/device reconnects, and sustained use. Confirm the separate SolidCraft control setting persists after a normal restart. These buttons are provisionally assumed to work for development sequencing, not marked as verified. The [SolidCraft verification guide](solidcraft-verification.md) has the full default matrix and check results.
 
 **Exit:** the physical device and LCD pass the [SolidCraft verification checklist](solidcraft-verification.md) in a live SolidCraft model, without duplicate movement or button actions.
 
-## Personal release and later Onshape research
+## Release checks and Onshape research
 
-The personal release needs all three application gates, the LCD applets, the core button/profile/import/LCD tests, and a private Fusion bundle that records both commit IDs. The Global page now has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
+The personal release needs all three application gates, the LCD applets, and the core button/profile/import/LCD tests. Core and Fusion have separate private prerelease installers; a combined installer is for local testing only and is not a GitHub release. Verify the installed versions and source commits as a pair. The Global page has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
-Onshape is a later integration candidate. Its [feasibility note](onshape-feasibility.md) records the browser-profile architecture needed now and the unresolved native six-axis input path. Do not claim working Onshape navigation until a supported path passes a live test.
+Onshape is the next development investigation. A source-only browser document
+identity prototype, site profile, shortcut defaults, and original icons are
+prepared. Its [integration path](onshape-feasibility.md) covers a separate
+local browser-motion experiment. The identity path still needs a live
+Chrome/Edge check, and Onshape does not expose a public continuous camera
+setter in the reviewed extension messages. Do not claim working Onshape
+navigation until a motion adapter passes a live physical test and distribution
+review.
 
-## Contributor integration guide — final milestone
+## Contributor integration guide
 
-Before inviting new application adapters, publish `docs/adapter-development.md` with a repeatable path from a documented app API to a tested profile. It should cover:
+The [adapter development guide](adapter-development.md) gives contributors a repeatable path from a documented app API to a tested profile. It covers:
 
 - The adapter contract: six-axis frame units, axis order and signs, motion rest, HID button press/release and hold semantics, view commands, connection state, and reconnect behavior.
 - Foreground executable/process matching, supported context events and fallback when context is unavailable, and how starter profiles, default labels, original icons, and user overrides are registered.
