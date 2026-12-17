@@ -25,3 +25,45 @@ reconnect, and sustained use. Then prototype and verify continuous six-axis
 navigation separately and review the distribution terms. Chrome's normal
 Windows extension distribution requires a Chrome Web Store listing; see the
 [optional installer plan](installer-plan.md#optional-onshape-browser-support).
+
+## Onshape completion gate for 1.0
+
+Record each physical result with the browser version, Windows version, test
+document type, core commit, and extension/native-host commit. The checks above
+remain partial evidence; they do not establish complete navigation.
+
+1. **Motion:** in a disposable Part Studio and Assembly, check each of six cap
+   axes, mixed axes, dead zone, invert and speed controls, Dominant/Pan-Zoom/
+   Rotation mode buttons, and smooth motion that stops at rest. Confirm the
+   ordinary mouse remains usable. The prototype must not claim simultaneous
+   six-axis motion if it only serializes mouse gestures. This is pending.
+2. **Ownership:** only the focused Onshape document receives motion and mapped
+   buttons. Switch to another tab, another Chrome window, another browser
+   profile, and a non-browser app; each must stop Onshape motion immediately
+   and show the correct LCD profile. Test Chrome first and Edge only if Edge
+   support is advertised. Two same-profile Chrome windows passed for profile
+   switching, but motion and multiple profiles remain pending.
+3. **Buttons and contexts:** test all five numbered tap/hold pairs, dedicated
+   view keys and their holds, and any assigned mode keys against the active LCD
+   labels/icons. Check Part Studio, Assembly, Drawing, and sketch editing
+   separately. If context selection remains manual, show that choice clearly
+   and test the unknown-context fallback. Only two numbered actions and the
+   configured base view shortcuts have passed so far.
+4. **Recovery and endurance:** restart the browser, extension, native host,
+   desktop app, and USB device independently. Confirm each recovers without
+   stale input or duplicate motion; leave a disposable document active for at
+   least a minute of intermittent use. These checks are pending.
+5. **End-user installation:** install the core and optional native host from a
+   clean Windows 10 x64 and Windows 11 x64 state, then install the extension
+   from its reviewed browser-store listing in the chosen browser profile.
+   Verify a clear missing-extension/host status, exact per-user host allowlist,
+   no Onshape motion when the extension is absent, upgrade preservation, and
+   cleanup of only app-owned host registrations. The current unpacked extension
+   and manual host setup are development-only.
+6. **Release review:** use only an authorized integration path. Onshape's
+   [terms](https://www.onshape.com/en/legal/terms-of-use) restrict reverse
+   engineering and impose API conditions for access outside its unmodified
+   client. Do not include an implementation of its internal 3D mouse service
+   protocol in a release without an authorization and terms review. Do not
+   label Onshape complete while motion, distribution, or these live checks are
+   open.

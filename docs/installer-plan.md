@@ -37,6 +37,18 @@ The EXE is written to `artifacts/installer/`. Use `-PublishOnly` to check the se
 
 The installer does not stage the source-only INF, a locally exported driver, or a self-signed Zadig package automatically. The manual Zadig path remains available if inbox selection fails. The uninstaller removes only a verified app-owned inbox binding or uniquely matched third-party `MI_00` package after consent; a silent uninstall preserves the binding and profiles. [Windows Update targeting](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/establish-relationship-for-chid-targeting) of Logitech's hardware ID may require an owner relationship if a future signed package is used.
 
+## 1.0 release-candidate gate
+
+Use `1.0.0-rc.1` for the acceptance build and reserve `1.0.0` for a build that
+passes the gates. Build the core and private Fusion installers separately from
+recorded source commits; a combined personal installer remains local-only.
+Repeat the deferred Fusion and SolidCraft physical checks, then test the exact
+downloaded installer assets, clean installation and rollback on Windows 10 and
+11 x64, a second USB port, and Windows sign-in startup. No Windows 10 physical
+test machine is currently available. If Onshape is advertised in 1.0, its
+[application gate](onshape-verification.md#onshape-completion-gate-for-10) and
+browser-store distribution must pass before stable `1.0.0`.
+
 ## Optional Onshape browser support
 
 Keep the original browser identity extension and native host in the core source
@@ -48,9 +60,16 @@ manifest, and open the extension's store page for the user's browser profile.
 If Chrome or Edge is absent, the choice should explain that browser setup can
 be completed later. The core app must still work without the extension.
 
-On Windows, Chrome's normal distribution route requires the Chrome Web Store;
-local unpacked loading is for development, and self-hosted installs require a
-managed browser. The installer should never claim to silently add a local CRX.
+On Windows, Chrome's normal distribution route requires a reviewed Chrome Web
+Store listing; unlisted visibility is allowed but has the same review
+requirements as public visibility. Publishing requires a developer account
+and a one-time registration fee. Local unpacked loading is for development,
+and self-hosted installs require a managed browser. A Windows external install
+from the store still asks the browser user to enable it. The installer should
+never claim to silently add a local CRX. Use the final store-assigned extension
+ID in the native-host allowlist; the current unpacked ID is not a release ID.
+If Edge support is advertised, publish or provide a supported store path and
+test it in Edge rather than assuming the Chrome test applies.
 Chrome installs extensions per browser profile, so the app should report when
 the native host is present but the Onshape extension has not connected. During
 uninstall, remove the host files and only the registration this installer owns;
@@ -62,6 +81,9 @@ terms have been reviewed.
 
 Sources: [Chrome extension distribution](https://developer.chrome.com/docs/extensions/how-to/distribute),
 [Windows extension install options](https://developer.chrome.com/docs/extensions/how-to/distribute/install-extensions),
+[Chrome Web Store visibility and review](https://developer.chrome.com/docs/webstore/cws-dashboard-distribution),
+[developer registration](https://developer.chrome.com/docs/webstore/register/),
+[Edge Add-ons publishing](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension),
 and [native messaging hosts](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
 
 References: [Microsoft WinUSB INF installation](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/winusb-installation), [driver catalog signatures](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/catalog-files), [driver signature categories](https://learn.microsoft.com/en-us/windows-hardware/drivers/install/signature-categories-and-driver-installation), [driver signing options](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings), [Hardware Developer Program registration](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/register-for-the-hardware-program), [PnPUtil ranking behavior](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-command-syntax), [self-contained .NET deployment](https://learn.microsoft.com/en-us/dotnet/core/deploying/), [Inno Setup compiler](https://jrsoftware.org/inno-setup/documentation/topic_compilercmdline.htm).
