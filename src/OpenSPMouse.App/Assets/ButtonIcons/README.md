@@ -1,9 +1,11 @@
 # Default button pictograms
 
-The `fusion-*.png`, `mitcad-*.png`, and `generic-*.png` files are original 96 × 96 transparent LCD pictograms.
+The `fusion-*.png`, `mitcad-*.png`, `generic-*.png`, and `onshape-*.png` files are original 96 × 96 transparent LCD pictograms.
 SolidCraft's starter tool pages reuse these original geometric pictograms where the actions match. Its additional Design tab pages use original geometric badges from `solidcraft-tabs.tsv` for distinct actions; each badge is paired with the full action label on the LCD. No vendor or application artwork is used. The icons use geometric cues for common views, sketch tools, core Solid tools,
 two 90° view-roll directions, mouse click/scroll actions, and the common
 Undo, Redo, Copy, Paste, Cut, and Save editing actions.
+The Onshape starter uses original search and shortcut-toolbar pictograms; it
+does not include Onshape artwork or logos.
 The other Fusion toolbar tools use original geometric badges with short letter
 marks. No Autodesk, Fusion, 3Dconnexion, or other vendor artwork is included.
 The adjacent LCD label gives the full command name. The held-view **bottom**,

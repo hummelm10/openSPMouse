@@ -4,23 +4,25 @@ namespace OpenSPMouse.Tests.Profiles;
 
 public sealed class WebProfileTests
 {
-    private const string OnshapeOrigin = "https://cad.onshape.com";
+    // A separate origin keeps these generic site-matching tests independent of
+    // the shipped Onshape starter profile.
+    private const string TestOrigin = "https://cad.example.test";
 
     [Fact]
     public void WebsiteProfileRequiresVerifiedOriginAndSupportedForegroundBrowser()
     {
         var document = new ProfileDocument();
-        var website = AddWebsite(document, "Onshape", OnshapeOrigin);
+        var website = AddWebsite(document, "Onshape", TestOrigin);
 
         Assert.Same(website, document.ForForegroundTarget(
-            @"C:\Program Files\Google\Chrome\Application\chrome.exe", OnshapeOrigin));
-        Assert.Same(website, document.ForForegroundTarget("msedge.exe", OnshapeOrigin));
-        Assert.Same(website, document.ForForegroundTarget("chrome.exe", "https://CAD.ONSHAPE.COM"));
+            @"C:\Program Files\Google\Chrome\Application\chrome.exe", TestOrigin));
+        Assert.Same(website, document.ForForegroundTarget("msedge.exe", TestOrigin));
+        Assert.Same(website, document.ForForegroundTarget("chrome.exe", "https://CAD.EXAMPLE.TEST"));
         Assert.Same(document.GlobalProfile, document.ForExecutable("chrome.exe"));
         Assert.Same(document.GlobalProfile, document.ForForegroundTarget("chrome.exe", null));
         Assert.Same(document.GlobalProfile, document.ForForegroundTarget("chrome.exe", ""));
-        Assert.Same(document.GlobalProfile, document.ForForegroundTarget("firefox.exe", OnshapeOrigin));
-        Assert.Same(document.GlobalProfile, document.ForForegroundTarget("notchrome.exe", OnshapeOrigin));
+        Assert.Same(document.GlobalProfile, document.ForForegroundTarget("firefox.exe", TestOrigin));
+        Assert.Same(document.GlobalProfile, document.ForForegroundTarget("notchrome.exe", TestOrigin));
         Assert.Same(document.GlobalProfile, document.ForForegroundTarget("chrome.exe", "https://example.com"));
         Assert.Same(document.GlobalProfile, document.ForForegroundTarget(
             "chrome.exe", "https://cad.onshape.com.evil.example"));
@@ -32,16 +34,16 @@ public sealed class WebProfileTests
         var document = new ProfileDocument();
         var browser = new ProfileDefinition { Name = "Chrome", Executable = "chrome.exe" };
         document.Profiles.Add(browser);
-        var anyBrowser = AddWebsite(document, "Any browser", OnshapeOrigin);
-        var chrome = AddWebsite(document, "Chrome Onshape", OnshapeOrigin, "chrome.exe");
-        var exact = AddWebsite(document, "Specific Chrome", OnshapeOrigin,
+        var anyBrowser = AddWebsite(document, "Any browser", TestOrigin);
+        var chrome = AddWebsite(document, "Chrome Onshape", TestOrigin, "chrome.exe");
+        var exact = AddWebsite(document, "Specific Chrome", TestOrigin,
             @"C:\Program Files\Google\Chrome\Application\chrome.exe");
 
         Assert.Same(exact, document.ForForegroundTarget(
-            @"C:\Program Files\Google\Chrome\Application\chrome.exe", OnshapeOrigin));
+            @"C:\Program Files\Google\Chrome\Application\chrome.exe", TestOrigin));
         Assert.Same(chrome, document.ForForegroundTarget(
-            @"D:\Chrome\chrome.exe", OnshapeOrigin));
-        Assert.Same(anyBrowser, document.ForForegroundTarget("msedge.exe", OnshapeOrigin));
+            @"D:\Chrome\chrome.exe", TestOrigin));
+        Assert.Same(anyBrowser, document.ForForegroundTarget("msedge.exe", TestOrigin));
         Assert.Same(browser, document.ForForegroundTarget("chrome.exe", null));
         Assert.Same(browser, document.ForForegroundTarget("chrome.exe", "https://example.com"));
     }
@@ -62,7 +64,7 @@ public sealed class WebProfileTests
         Assert.Throws<InvalidDataException>(document.Validate);
 
         document.Profiles.RemoveAt(document.Profiles.Count - 1);
-        AddWebsite(document, "Valid", OnshapeOrigin);
+        AddWebsite(document, "Valid", TestOrigin);
         Assert.Same(document.GlobalProfile, document.ForForegroundTarget("chrome.exe", origin));
     }
 
@@ -70,11 +72,11 @@ public sealed class WebProfileTests
     public void WebsiteProfilesCannotTargetGlobalOrNonbrowserExecutables()
     {
         var document = new ProfileDocument();
-        document.GlobalProfile.WebOrigin = OnshapeOrigin;
+        document.GlobalProfile.WebOrigin = TestOrigin;
         Assert.Throws<InvalidDataException>(document.Validate);
         document.GlobalProfile.WebOrigin = null;
 
-        AddWebsite(document, "Unsupported", OnshapeOrigin, "fusion360.exe");
+        AddWebsite(document, "Unsupported", TestOrigin, "fusion360.exe");
         Assert.Throws<InvalidDataException>(document.Validate);
     }
 
@@ -88,12 +90,12 @@ public sealed class WebProfileTests
             var document = new ProfileDocument();
             document.Profiles.Add(new ProfileDefinition
                 { Name = "Chrome", Executable = "chrome.exe" });
-            AddWebsite(document, "Onshape", OnshapeOrigin);
+            AddWebsite(document, "Onshape", TestOrigin);
             store.Save(document);
 
             var loaded = store.Load();
             Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
-            Assert.Equal("Onshape", loaded.ForForegroundTarget("chrome.exe", OnshapeOrigin).Name);
+            Assert.Equal("Onshape", loaded.ForForegroundTarget("chrome.exe", TestOrigin).Name);
             Assert.Equal("Chrome", loaded.ForExecutable("chrome.exe").Name);
             Assert.DoesNotContain("\"WebOrigin\": null", File.ReadAllText(path));
         }
@@ -111,7 +113,7 @@ public sealed class WebProfileTests
             var loaded = new ProfileStore(path).Load();
             Assert.Equal(ProfileDocument.CurrentSchemaVersion, loaded.SchemaVersion);
             Assert.True(loaded.HasUnsavedProfileMigration);
-            Assert.Equal("Chrome", loaded.ForForegroundTarget("chrome.exe", OnshapeOrigin).Name);
+            Assert.Equal("Chrome", loaded.ForForegroundTarget("chrome.exe", TestOrigin).Name);
             Assert.Equal(oldFile, File.ReadAllText(path));
         }
         finally { File.Delete(path); }

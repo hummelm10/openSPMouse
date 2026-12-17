@@ -156,6 +156,32 @@ function Draw-Save([System.Drawing.Graphics]$graphics) {
     } finally { $outline.Dispose(); $detail.Dispose(); $fill.Dispose(); $notch.Dispose() }
 }
 
+function Draw-Search([System.Drawing.Graphics]$graphics) {
+    $ring = New-Pen '#1CC7BB' 8
+    $handle = New-Pen '#FFAF32' 10
+    $glint = New-Pen '#F4F9FF' 4
+    try {
+        $graphics.DrawEllipse($ring, 15, 12, 53, 53)
+        $graphics.DrawLine($handle, 61, 62, 82, 83)
+        $graphics.DrawArc($glint, 25, 22, 31, 31, 205, 80)
+    } finally { $ring.Dispose(); $handle.Dispose(); $glint.Dispose() }
+}
+
+function Draw-ShortcutToolbar([System.Drawing.Graphics]$graphics) {
+    $outline = New-Pen '#F4F9FF' 5
+    $tile = New-Pen '#1CC7BB' 5
+    $highlight = New-Brush '#FFAF32'
+    $background = New-Brush '#274C77'
+    try {
+        $graphics.FillRectangle($background, 10, 23, 76, 51)
+        $graphics.DrawRectangle($outline, 10, 23, 76, 51)
+        $graphics.DrawRectangle($tile, 18, 34, 18, 26)
+        $graphics.FillRectangle($highlight, 43, 34, 18, 26)
+        $graphics.DrawRectangle($tile, 68, 34, 10, 26)
+    } finally { $outline.Dispose(); $tile.Dispose()
+        $highlight.Dispose(); $background.Dispose() }
+}
+
 $icons = [ordered]@{
     'generic-mouse-left' = 'left'
     'generic-mouse-right' = 'right'
@@ -170,6 +196,8 @@ $icons = [ordered]@{
     'generic-paste' = 'paste'
     'generic-cut' = 'cut'
     'generic-save' = 'save'
+    'onshape-search' = 'search'
+    'onshape-toolbar' = 'toolbar'
 }
 foreach ($item in $icons.GetEnumerator()) {
     $bitmap = [System.Drawing.Bitmap]::new(96, 96, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -192,6 +220,8 @@ foreach ($item in $icons.GetEnumerator()) {
             'paste' { Draw-Paste $graphics; break }
             'cut' { Draw-Cut $graphics; break }
             'save' { Draw-Save $graphics; break }
+            'search' { Draw-Search $graphics; break }
+            'toolbar' { Draw-ShortcutToolbar $graphics; break }
             default { Draw-Mouse $graphics $item.Value }
         }
         $destination = Join-Path $PSScriptRoot "$($item.Key).png"

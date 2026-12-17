@@ -4,7 +4,7 @@ namespace OpenSPMouse.Core.Profiles;
 
 public sealed class ProfileDocument
 {
-    public const int CurrentSchemaVersion = 17;
+    public const int CurrentSchemaVersion = 18;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int LcdBrightnessPercent { get; set; } = 100;
     public LcdAppletPreferences LcdApplets { get; set; } = new();
@@ -89,9 +89,37 @@ public sealed class ProfileDocument
         AddMissingStarterProfiles(profiles, global, allowStockGenericFunctions: false);
         AddMitCadStarterProfileAndButtons(profiles, global);
         AddSolidCraftStarterProfileAndButtons(profiles, global);
+        AddOnshapeStarterProfile(profiles, global);
         global.Buttons.AddRange(ProfileDefinition.GenericFunctionButtons());
         global.Buttons.Sort((left, right) => left.Key.CompareTo(right.Key));
         return profiles;
+    }
+
+    /// <summary>
+    /// Add the opt-in Onshape Part Studio shortcut starter once. A user-created
+    /// profile for the same origin takes precedence and is never rewritten.
+    /// </summary>
+    public bool EnsureOnshapeStarterProfile()
+    {
+        if (!AddOnshapeStarterProfile(Profiles, GlobalProfile)) return false;
+        HasUnsavedProfileMigration = true;
+        return true;
+    }
+
+    private static bool AddOnshapeStarterProfile(List<ProfileDefinition> profiles,
+        ProfileDefinition global)
+    {
+        if (profiles.Any(profile => !profile.IsGlobal &&
+            string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.OrdinalIgnoreCase))) return false;
+        profiles.Add(new ProfileDefinition
+        {
+            Name = "Onshape",
+            WebOrigin = OnshapeDefaults.Origin,
+            Axes = CopyAxes(global.Axes),
+            Buttons = OnshapeDefaults.Buttons().ToList()
+        });
+        return true;
     }
 
     /// <summary>Adds a missing Fusion starter profile during schema migration.</summary>

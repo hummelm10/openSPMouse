@@ -146,14 +146,15 @@ public sealed class ProfileTests
     }
 
     [Fact]
-    public void NewDocumentHasFusionMitCadAndSolidCraftStarters()
+    public void NewDocumentHasFusionMitCadSolidCraftAndOnshapeStarters()
     {
         var document = new ProfileDocument();
-        Assert.Equal(4, document.Profiles.Count);
+        Assert.Equal(5, document.Profiles.Count);
         var fusion = document.ForExecutable("Fusion360.exe");
         Assert.Equal("Autodesk Fusion", fusion.Name);
         Assert.Equal("SolidCraft", document.ForExecutable("solidcraft.exe").Name);
         Assert.Equal("MitCad", document.ForExecutable("mitcad.exe").Name);
+        Assert.Equal("Onshape", document.ForForegroundTarget("chrome.exe", OnshapeDefaults.Origin).Name);
         Assert.Equal("tool:create-sketch", document.ResolveButton(fusion, 13)?.ShortAction.Value);
         Assert.Equal("tool:extrude", document.ResolveButton(fusion, 14)?.ShortAction.Value);
         Assert.Equal("tool:sweep", document.ResolveButton(fusion, 14)?.LongAction.Value);
@@ -237,7 +238,7 @@ public sealed class ProfileTests
             Assert.Equal("My MitCad", loaded.ForExecutable("mitcad.exe").Name);
             Assert.Equal(MitCadNavigationMode.OpenSPMouseBridge,
                 loaded.ForExecutable("mitcad.exe").MitCadNavigationMode);
-            Assert.Equal(4, loaded.Profiles.Count);
+            Assert.Equal(5, loaded.Profiles.Count);
             Assert.True(loaded.ForExecutable("Fusion360.exe").Axes.Ty.Inverted);
             Assert.Equal("Ctrl+L", loaded.ResolveButton(loaded.ForExecutable("Fusion360.exe"), 13)?.ShortAction.Value);
             Assert.Equal("Ctrl+L", loaded.ResolveButton(loaded.ForExecutable("Fusion360.exe"), 13,
@@ -245,9 +246,9 @@ public sealed class ProfileTests
             Assert.Equal(versionThree, File.ReadAllText(path));
 
             loaded.AddMissingStarterProfiles();
-            Assert.Equal(4, loaded.Profiles.Count);
+            Assert.Equal(5, loaded.Profiles.Count);
             store.Save(loaded);
-            Assert.Equal(4, store.Load().Profiles.Count);
+            Assert.Equal(5, store.Load().Profiles.Count);
         }
         finally { File.Delete(path); }
     }
@@ -275,7 +276,7 @@ public sealed class ProfileTests
             Assert.Equal("Ctrl+M", loaded.ResolveButton(fusion, 14, "fusion.sketch")?.ShortAction.Value);
             Assert.Equal("L", loaded.ResolveButton(fusion, 13, "fusion.sketch")?.ShortAction.Value);
             Assert.Equal("P", loaded.ResolveButton(fusion, 17, "fusion.sketch")?.ShortAction.Value);
-            Assert.Equal(4, loaded.Profiles.Count);
+            Assert.Equal(5, loaded.Profiles.Count);
         }
         finally { File.Delete(path); }
     }
@@ -349,7 +350,7 @@ public sealed class ProfileTests
     [Theory]
     [InlineData(-1, 2)]
     [InlineData(101, 2)]
-    [InlineData(50, 18)]
+    [InlineData(50, 19)]
     public void ProfileStoreRejectsInvalidBrightnessOrFutureVersion(int brightness, int schemaVersion)
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-profile-invalid-" + Guid.NewGuid() + ".json");

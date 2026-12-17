@@ -39,6 +39,7 @@ public sealed class ProfileStore
         // Schema 17 adds optional HTTPS website profiles. Existing executable
         // profiles need no field migration; site profiles require a trusted
         // active-tab signal and never match by browser process name alone.
+        // Schema 18 adds an experimental Onshape Part Studio shortcut starter.
         // Seed Fusion first so its app/context tools
         // override the Global mouse keys; leave edited mappings and brightness intact.
         // Migration stays in memory until Save.
@@ -68,6 +69,7 @@ public sealed class ProfileStore
                 document.MigrateSolidCraftSurfaceDefaultsFromSchemaFourteen();
                 document.EnsureSolidCraftAdditionalTabContexts();
             }
+            if (previousSchema < 18) document.EnsureOnshapeStarterProfile();
             document.SchemaVersion = ProfileDocument.CurrentSchemaVersion;
             document.MarkUnsavedProfileMigration();
         }
