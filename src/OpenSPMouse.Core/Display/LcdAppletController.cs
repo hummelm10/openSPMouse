@@ -74,6 +74,15 @@ public sealed class LcdAppletController
     public bool Use24HourClock { get; set; }
     public bool ClockDateVisible { get; set; } = true;
 
+    /// <summary>Open the applet chooser for a new desktop-app session.</summary>
+    public void ShowStartupChooser()
+    {
+        _chooserReturnMode = LcdDisplayMode.FunctionPage;
+        ChooserSelection = LcdAppletPage.FunctionPage;
+        _automaticIdleApplet = false;
+        Mode = LcdDisplayMode.Chooser;
+    }
+
     /// <summary>Null or zero disables automatic opening.</summary>
     public TimeSpan? IdleAfter
     {
@@ -298,7 +307,10 @@ public sealed class LcdAppletController
         return true;
     }
 
-    /// <summary>Open the configured idle page once after device inactivity.</summary>
+    /// <summary>
+    /// Open the configured idle page once after device inactivity. The startup
+    /// chooser also yields to idle protection if nobody selects an applet.
+    /// </summary>
     public bool Tick(TimeSpan now)
     {
         if (Mode == LcdDisplayMode.Settings)
@@ -309,7 +321,8 @@ public sealed class LcdAppletController
                 ? LcdDisplayMode.FunctionPage : _settingsReturnMode;
             return true;
         }
-        if (Mode != LcdDisplayMode.FunctionPage || _idleAfter is null
+        if (Mode is not (LcdDisplayMode.FunctionPage or LcdDisplayMode.Chooser)
+            || _idleAfter is null
             || _idleAfter <= TimeSpan.Zero || now < _lastActivity
             || now - _lastActivity < _idleAfter)
             return false;

@@ -53,7 +53,7 @@ The starter profile has editable Model, Surface, Assemble, Insert, Inspect, Anno
 
 ## LCD applets
 
-The device's **Menu** bezel key opens the applet chooser. Use the pad's **Up/Down** arrows to select Function Keys, Picture Viewer, or Clock, then press **OK**. **Back** returns to the function-key page. **Settings** opens the on-device settings page; select Brightness and use **Left/Right** to adjust it. Brightness defaults to 100% and is saved when changed here or with the GUI buttons.
+On each full OpenSPMouse launch, the LCD starts on **LCD APPS**. The device's **Menu** bezel key opens this chooser again later. Use the pad's **Up/Down** arrows to select Function Keys, Picture Viewer, or Clock, then press **OK**. **Back** returns to the function-key page. If left untouched, the chooser gives way to the configured idle Picture Viewer or Clock. Reconnecting the USB device while OpenSPMouse is running restores the page already selected. **Settings** opens the on-device settings page; select Brightness and use **Left/Right** to adjust it. Brightness defaults to 100% and is saved when changed here or with the GUI buttons.
 
 ![LCD applet chooser](images/chooser.png)
 

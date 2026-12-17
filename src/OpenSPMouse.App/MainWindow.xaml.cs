@@ -119,6 +119,7 @@ public partial class MainWindow : Window
         LoadLaunchSettings();
         UpdateBrightnessLabel();
         LoadAppletSettings();
+        _applets.ShowStartupChooser();
         _loadingEditor = true;
         ProfileList.ItemsSource = _profiles.Profiles;
         ButtonKeyCombo.ItemsSource = Enumerable.Range(1, 64).ToArray();

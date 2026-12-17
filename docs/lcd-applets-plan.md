@@ -5,6 +5,9 @@ and Clock. Its CAD profile and context follow the foreground application.
 LCD applets are a separate display choice:
 choosing Picture Viewer or Clock will not change six-axis navigation or button
 mappings for the active CAD application.
+Each full app launch starts on the LCD APPS chooser with Function Keys selected;
+the configured idle applet opens if the chooser is left untouched. A USB display
+reconnect keeps the current LCD page instead of returning to the chooser.
 
 ## Bezel behavior
 

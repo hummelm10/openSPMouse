@@ -7,6 +7,31 @@ public sealed class LcdAppletControllerTests
     private static readonly TimeSpan Zero = TimeSpan.Zero;
 
     [Fact]
+    public void StartupChooserSupportsSelectionBackAndIdleProtection()
+    {
+        var lcd = new LcdAppletController
+        {
+            IdleAfter = TimeSpan.FromSeconds(5),
+            IdleApplet = LcdAppletPage.Clock
+        };
+        lcd.ShowStartupChooser();
+        Assert.Equal(LcdDisplayMode.Chooser, lcd.Mode);
+        Assert.Equal(LcdAppletPage.FunctionPage, lcd.ChooserSelection);
+
+        lcd.HandleBezel(LcdBezelKey.Down, TimeSpan.FromSeconds(1));
+        Assert.Equal(LcdAppletPage.PictureViewer, lcd.ChooserSelection);
+        lcd.HandleBezel(LcdBezelKey.Back, TimeSpan.FromSeconds(2));
+        Assert.Equal(LcdDisplayMode.FunctionPage, lcd.Mode);
+
+        lcd.ShowStartupChooser();
+        Assert.False(lcd.Tick(TimeSpan.FromSeconds(6)));
+        Assert.True(lcd.Tick(TimeSpan.FromSeconds(7)));
+        Assert.Equal(LcdDisplayMode.Clock, lcd.Mode);
+        lcd.HandleBezel(LcdBezelKey.Back, TimeSpan.FromSeconds(8));
+        Assert.Equal(LcdDisplayMode.FunctionPage, lcd.Mode);
+    }
+
+    [Fact]
     public void ChooserCyclesAndBackReturnsToItsPreviousPage()
     {
         var lcd = new LcdAppletController();
