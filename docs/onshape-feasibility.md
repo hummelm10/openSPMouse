@@ -26,6 +26,13 @@ report navigation by implementing that browser protocol. They establish a
 possible research path, not a stable Onshape API or a tested Windows adapter.
 OpenSPMouse must document its own observations and implement its own code; no
 vendor SDK, driver code, or third-party bridge implementation is copied here.
+The [current Onshape terms](https://www.onshape.com/en/legal/terms-of-use)
+restrict reverse engineering and apply additional API conditions to access
+outside the unmodified client. Independent implementations do not establish
+permission to clone or distribute that protocol. Onshape's public
+[element-tab messages](https://onshape-public.github.io/docs/app-dev/messages/element-tab/)
+and an [Onshape staff answer](https://forum.onshape.com/discussion/23047/send-control-input-to-onshape-using-the-api)
+do not identify a supported continuous camera setter.
 
 ## Development sequence
 
@@ -42,22 +49,23 @@ vendor SDK, driver code, or third-party bridge implementation is copied here.
    disposable document. Keep the selected Picture Viewer or Clock independent
    of foreground identity. The site profile must not claim native six-axis
    navigation before a motion adapter passes live tests.
-3. **Prototype six-axis navigation separately.** Independently observe the
-   browser's local-service requests and write protocol fixtures before coding
-   a user-mode loopback TLS/WebSocket adapter. Use a per-install certificate,
-   strict `https://cad.onshape.com` Origin allowlist, bounded messages, one
-   active focused client, and a stale-motion cutoff. Detect an existing
-   listener such as `3DxNLServer` and refuse to take over its port. Keep the
-   prototype out of the installer and releases until its behavior and trust
-   setup are verified.
+3. **Prototype six-axis navigation separately.** First test whether
+   user-driven cap motion can be translated into Onshape's [documented mouse
+   navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm)
+   in a disposable Part Studio. Keep this source-only, require the exact
+   foreground Onshape tab, stop motion on lost focus or stale input, and check
+   how it interacts with the ordinary mouse. Mouse gestures may not provide
+   simultaneous six-axis movement; measure that limitation before integrating
+   the experiment. The existing 3Dconnexion local-service protocol is a
+   research lead, not an approved extension point. Do not capture or implement
+   that internal protocol without an authorization and terms review.
 4. **Validate before claiming support.** Test all axes, mixed motion, rest,
    buttons, Onshape document and tab changes, two browser windows, Chrome and
    Edge, browser restart, device reconnect, and sustained navigation. Check
    that only the foreground Onshape tab moves and that an ordinary browser tab
    gets the Global profile. Review the
    [applicable Onshape terms](https://www.onshape.com/en/legal/terms-of-use)
-   and API conditions before distributing an integration that uses the local
-   browser protocol.
+   and API conditions before distributing any motion integration.
 
 This work does not change the v1 release gate for the three named desktop CAD
 applications. Onshape remains an experimental candidate until a live browser
@@ -67,8 +75,11 @@ The website profile model and editable [Onshape Part Studio starter shortcuts](.
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)
 and desktop listener passed an initial Chrome 159, two-window physical LCD
 check on Windows 11; see the [verification log](onshape-verification.md).
-The signal does not yet identify whether the selected
-Onshape element is a Part Studio, Assembly, or Drawing. The starter profile
-therefore remains an experimental button-only page; its tool shortcuts are
-intended for a Part Studio. The local browser motion protocol remains a
-separate research step.
+The signal does not yet identify whether the selected Onshape element is a Part
+Studio, Assembly, or Drawing. The documented [elements API](https://onshape-public.github.io/docs/api-adv/documents/)
+can return an element type, but a desktop API client would require
+[authentication](https://onshape-public.github.io/docs/auth/) and an explicit
+change to the current no-document-ID browser signal. Do not infer type from
+undocumented page internals. The starter profile therefore remains an
+experimental button-only Part Studio page. Manual context selection is the
+near-term fallback; automatic routing needs a separate opt-in design.
