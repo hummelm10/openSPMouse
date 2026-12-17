@@ -13,6 +13,8 @@ internal sealed class HumanInputGuard : IDisposable
 {
     private const int WhKeyboardLl = 13, WhMouseLl = 14;
     private const int WmKeyDown = 0x0100, WmSysKeyDown = 0x0104;
+    private const int WmMouseMove = 0x0200, WmMouseWheel = 0x020A,
+        WmMouseHWheel = 0x020E;
     private const int VkTab = 0x09, VkEscape = 0x1B;
     private const int VkControl = 0x11, VkLControl = 0xA2, VkRControl = 0xA3;
     private const int VkMenu = 0x12, VkLMenu = 0xA4, VkRMenu = 0xA5;
@@ -21,6 +23,8 @@ internal sealed class HumanInputGuard : IDisposable
     private nint _mouseHook, _keyboardHook;
     private int _interrupted;
     private long _blockedUntil;
+    private int _humanMoves, _humanClicks, _humanWheels;
+    private int _humanSwitchKeys, _injectedMouse, _injectedKeyboard;
 
     public HumanInputGuard()
     {
@@ -41,6 +45,12 @@ internal sealed class HumanInputGuard : IDisposable
 
     public bool IsClear => Volatile.Read(ref _interrupted) == 0 &&
                            Stopwatch.GetTimestamp() >= Volatile.Read(ref _blockedUntil);
+    public bool IsInterrupted => Volatile.Read(ref _interrupted) != 0;
+    public bool IsSettling => Stopwatch.GetTimestamp() < Volatile.Read(ref _blockedUntil);
+    public HookCounters Counters => new(
+        Volatile.Read(ref _humanMoves), Volatile.Read(ref _humanClicks),
+        Volatile.Read(ref _humanWheels), Volatile.Read(ref _humanSwitchKeys),
+        Volatile.Read(ref _injectedMouse), Volatile.Read(ref _injectedKeyboard));
 
     public void Interrupt() => Interlocked.Exchange(ref _interrupted, 1);
 
@@ -58,7 +68,16 @@ internal sealed class HumanInputGuard : IDisposable
         if (code >= 0)
         {
             var hook = Marshal.PtrToStructure<MouseHookData>(data);
-            if ((hook.Flags & 1) == 0) Interrupt();
+            if ((hook.Flags & 1) != 0)
+                Interlocked.Increment(ref _injectedMouse);
+            else
+            {
+                if (message == WmMouseMove) Interlocked.Increment(ref _humanMoves);
+                else if (message is WmMouseWheel or WmMouseHWheel)
+                    Interlocked.Increment(ref _humanWheels);
+                else Interlocked.Increment(ref _humanClicks);
+                Interrupt();
+            }
         }
         return CallNextHookEx(_mouseHook, code, message, data);
     }
@@ -68,10 +87,14 @@ internal sealed class HumanInputGuard : IDisposable
         if (code >= 0 && message is WmKeyDown or WmSysKeyDown)
         {
             var hook = Marshal.PtrToStructure<KeyboardHookData>(data);
-            if ((hook.Flags & 0x10) == 0 && hook.VkCode is
-                VkTab or VkEscape or VkControl or VkLControl or VkRControl or
-                VkMenu or VkLMenu or VkRMenu)
+            if ((hook.Flags & 0x10) != 0)
+                Interlocked.Increment(ref _injectedKeyboard);
+            else if (hook.VkCode is VkTab or VkEscape or VkControl or VkLControl or
+                     VkRControl or VkMenu or VkLMenu or VkRMenu)
+            {
+                Interlocked.Increment(ref _humanSwitchKeys);
                 Interrupt();
+            }
         }
         return CallNextHookEx(_keyboardHook, code, message, data);
     }
@@ -116,3 +139,7 @@ internal sealed class HumanInputGuard : IDisposable
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern nint GetModuleHandle(string? moduleName);
 }
+
+internal readonly record struct HookCounters(int HumanMoves, int HumanClicks,
+    int HumanWheels, int HumanSwitchKeys, int InjectedMouse,
+    int InjectedKeyboard);

@@ -4,6 +4,18 @@ using System.Runtime.InteropServices;
 
 namespace OpenSPMouse.OnshapeMotion;
 
+public enum PointerBlockReason
+{
+    None,
+    HumanInput,
+    SettlingAfterRest,
+    OutsideBrowserInterior,
+    BrowserWindowUnavailable,
+    CursorUnavailable,
+    MouseButtonHeld,
+    ModifierHeld
+}
+
 /// <summary>
 /// Sends only documented right/middle drag and wheel input. The caller must
 /// gate every frame on the exact foreground Onshape tab. No keyboard modifiers
@@ -28,31 +40,58 @@ public sealed class Win32MouseGestureSink : IMouseGestureSink, IDisposable
     private readonly HumanInputGuard _human = new();
     private MouseDragButton? _held;
     private bool _pointerInterrupted;
+    public PointerBlockReason BlockReason { get; private set; }
+    public int DragStarts { get; private set; }
+    public int Moves { get; private set; }
+    public int Wheels { get; private set; }
+    internal HookCounters HookCounters => _human.Counters;
 
     public bool PointerAvailable(nint browserWindow)
     {
-        if (_pointerInterrupted || !_human.IsClear || browserWindow == 0 ||
-            !GetCursorPos(out var cursor) || !GetWindowRect(browserWindow, out var bounds))
-            return false;
+        if (_human.IsInterrupted)
+            return Block(PointerBlockReason.HumanInput);
+        if (_pointerInterrupted)
+            return Block(PointerBlockReason.OutsideBrowserInterior);
+        if (_human.IsSettling)
+            return Block(PointerBlockReason.SettlingAfterRest);
+        if (browserWindow == 0)
+            return Block(PointerBlockReason.BrowserWindowUnavailable);
+        if (!GetCursorPos(out var cursor) || !GetWindowRect(browserWindow, out var bounds))
+            return Block(PointerBlockReason.CursorUnavailable);
         if ((GetAsyncKeyState(VkControl) & 0x8000) != 0 ||
             (GetAsyncKeyState(VkMenu) & 0x8000) != 0 ||
-            (GetAsyncKeyState(VkTab) & 0x8000) != 0 ||
-            (GetAsyncKeyState(VkLeft) & 0x8000) != 0 ||
+            (GetAsyncKeyState(VkTab) & 0x8000) != 0)
+        {
+            _human.Interrupt();
+            return Block(PointerBlockReason.ModifierHeld);
+        }
+        if ((GetAsyncKeyState(VkLeft) & 0x8000) != 0 ||
             (_held != MouseDragButton.Right &&
              (GetAsyncKeyState(VkRight) & 0x8000) != 0) ||
             (_held != MouseDragButton.Middle &&
              (GetAsyncKeyState(VkMiddle) & 0x8000) != 0))
         {
             _human.Interrupt();
-            return false;
+            return Block(PointerBlockReason.MouseButtonHeld);
         }
 
         // A conservative browser-interior gate, not an assertion about the
         // location of Onshape's canvas. The tester parks the pointer on a model.
         var inside = cursor.X >= bounds.Left + 90 && cursor.X <= bounds.Right - 90 &&
                      cursor.Y >= bounds.Top + 160 && cursor.Y <= bounds.Bottom - 90;
-        if (!inside) _pointerInterrupted = true;
-        return inside;
+        if (!inside)
+        {
+            _pointerInterrupted = true;
+            return Block(PointerBlockReason.OutsideBrowserInterior);
+        }
+        BlockReason = PointerBlockReason.None;
+        return true;
+    }
+
+    private bool Block(PointerBlockReason reason)
+    {
+        BlockReason = reason;
+        return false;
     }
 
     public void AllowPointerAfterCapRest()
@@ -96,6 +135,7 @@ public sealed class Win32MouseGestureSink : IMouseGestureSink, IDisposable
             throw new InvalidOperationException("The mouse button is already held by the user.");
         Send(button == MouseDragButton.Right ? RightDown : MiddleDown);
         _held = button;
+        DragStarts++;
     }
 
     public void Move(int dx, int dy)
@@ -103,11 +143,16 @@ public sealed class Win32MouseGestureSink : IMouseGestureSink, IDisposable
         if (_held is null) throw new InvalidOperationException("No drag is active.");
         if (dx == 0 && dy == 0) return;
         Send(MouseMove, dx, dy);
+        Moves++;
     }
 
     public void Wheel(int delta)
     {
-        if (delta != 0) Send(MouseWheel, data: unchecked((uint)delta));
+        if (delta != 0)
+        {
+            Send(MouseWheel, data: unchecked((uint)delta));
+            Wheels++;
+        }
     }
 
     public void ReleaseAll()

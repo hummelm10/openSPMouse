@@ -12,7 +12,7 @@ internal static class Program
     {
         if (args.Contains("--help", StringComparer.OrdinalIgnoreCase))
         {
-            Console.WriteLine("Onshape motion experiment [--inject] [--seconds=20] [--config=path]");
+            Console.WriteLine("Onshape motion experiment [--inject] [--seconds=N] [--config=path]");
             Console.WriteLine("Default is dry-run. --inject requires Enter before any mouse input.");
             return 0;
         }
@@ -42,20 +42,30 @@ internal static class Program
                 Console.WriteLine("Press Enter to arm for at most " + seconds +
                     " seconds, or Ctrl+C to cancel. Press Esc to stop immediately.");
                 if (Console.ReadLine() is null) return 1;
+                Console.WriteLine("Focus the disposable Onshape viewport during this countdown.");
+                for (var remaining = 3; remaining > 0; remaining--)
+                {
+                    Console.WriteLine("Arming in " + remaining + "...");
+                    Thread.Sleep(1000);
+                }
             }
             else Console.WriteLine("Dry-run only: no mouse input will be sent.");
 
             using var input = new SpacePilotProInput();
             using var browser = new BrowserTabSignalMonitor();
+            using var diagnostics = new MotionDiagnosticLog();
             using var liveSink = inject ? new Win32MouseGestureSink() : null;
+            Console.WriteLine("Motion diagnostics: " + diagnostics.Path);
             var sink = (IMouseGestureSink?)liveSink ?? new LoggingGestureSink();
             var engine = new MotionGestureEngine(sink, options);
             var clock = Stopwatch.StartNew();
             var duration = TimeSpan.FromSeconds(seconds);
             var dispatcher = Dispatcher.CurrentDispatcher;
+            var receivedFrames = 0;
             browser.Start();
             input.MotionReceived += frame =>
             {
+                receivedFrames++;
                 engine.UpdateMotion(frame, clock.Elapsed);
                 if (frame.IsZero) liveSink?.AllowPointerAfterCapRest();
             };
@@ -72,6 +82,10 @@ internal static class Program
                 }
             };
             input.Start();
+            diagnostics.Write(clock.Elapsed,
+                $"started input={(input.IsConnected ? "connected" : "waiting")} " +
+                $"mode={(inject ? "inject" : "dry-run")}", receivedFrames, 0, 0, 0,
+                force: true);
             var timer = new DispatcherTimer(DispatcherPriority.Input, dispatcher)
             {
                 Interval = TimeSpan.FromMilliseconds(16)
@@ -96,10 +110,24 @@ internal static class Program
                             "https://cad.onshape.com", StringComparison.OrdinalIgnoreCase);
                     var pointer = !inject || (onshape && liveSink!.PointerAvailable(window));
                     engine.Tick(now, onshape, pointer);
+                    var status = $"gate={engine.GateState} " +
+                        $"foreground={(browserForeground ? "browser" : "other")} " +
+                        $"site={(onshape ? "verified" : "unverified")} " +
+                        $"pointer={(inject ? liveSink!.BlockReason : PointerBlockReason.None)} " +
+                        $"restRequired={engine.RequiresRest} " +
+                        $"input={(input.IsConnected ? "connected" : "waiting")}";
+                    diagnostics.Write(now, status, receivedFrames,
+                        liveSink?.DragStarts ?? 0, liveSink?.Moves ?? 0,
+                        liveSink?.Wheels ?? 0,
+                        liveSink?.HookCounters ?? default);
                 }
                 catch (Exception ex)
                 {
                     Console.Error.WriteLine("Motion stopped: " + ex.Message);
+                    diagnostics.Write(now, "error=" + ex.GetType().Name,
+                        receivedFrames, liveSink?.DragStarts ?? 0,
+                        liveSink?.Moves ?? 0, liveSink?.Wheels ?? 0,
+                        liveSink?.HookCounters ?? default, force: true);
                     timer.Stop();
                     SafeStop(engine);
                     dispatcher.BeginInvokeShutdown(DispatcherPriority.Normal);
@@ -121,6 +149,10 @@ internal static class Program
             {
                 timer.Stop();
                 SafeStop(engine);
+                diagnostics.Write(clock.Elapsed, "stopped", receivedFrames,
+                    liveSink?.DragStarts ?? 0, liveSink?.Moves ?? 0,
+                    liveSink?.Wheels ?? 0, liveSink?.HookCounters ?? default,
+                    force: true);
             }
             Console.WriteLine("Experiment stopped; injected drag release attempted.");
             return 0;

@@ -12,7 +12,9 @@ public sealed class MotionGestureEngineTests
         var engine = NewEngine(sink);
         engine.UpdateMotion(new MotionFrame(0, 0, 0, 0, 0, 0.8), Ms(0));
         engine.Tick(Ms(0), false, true);
+        Assert.Equal(MotionGateState.TargetUnverified, engine.GateState);
         engine.Tick(Ms(16), true, true);
+        Assert.Equal(MotionGateState.WaitingForRest, engine.GateState);
         Assert.Empty(sink.Events);
         Assert.True(engine.RequiresRest);
 
@@ -37,6 +39,7 @@ public sealed class MotionGestureEngineTests
         Assert.Contains("begin Pan Middle", sink.Events);
 
         engine.Tick(Ms(32), true, false);
+        Assert.Equal(MotionGateState.PointerBlocked, engine.GateState);
         Assert.Contains("release", sink.Events);
         var count = sink.Events.Count;
         engine.Tick(Ms(48), true, true);
@@ -57,6 +60,7 @@ public sealed class MotionGestureEngineTests
         engine.Tick(Ms(0), true, true);
         engine.Tick(Ms(16), true, true);
         engine.Tick(Ms(200), true, true);
+        Assert.Equal(MotionGateState.StaleFrame, engine.GateState);
         Assert.Equal(DragKind.None, engine.Drag);
         Assert.Equal("release", sink.Events.Last());
     }

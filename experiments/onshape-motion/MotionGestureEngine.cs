@@ -10,6 +10,19 @@ public interface IMouseGestureSink
     void ReleaseAll();
 }
 
+public enum MotionGateState
+{
+    NoFrame,
+    TargetUnverified,
+    PointerBlocked,
+    StaleFrame,
+    WaitingForRest,
+    AtRest,
+    Pan,
+    Rotate,
+    ZoomOnly
+}
+
 /// <summary>
 /// Converts normalized cap frames to documented browser mouse gestures.
 /// This cannot express simultaneous pan and rotation or the cap's roll axis.
@@ -28,6 +41,7 @@ public sealed class MotionGestureEngine(IMouseGestureSink sink, MotionOptions op
 
     public DragKind Drag => _drag;
     public bool RequiresRest => _mustSeeRest;
+    public MotionGateState GateState { get; private set; } = MotionGateState.NoFrame;
 
     public void UpdateMotion(MotionFrame frame, TimeSpan now)
     {
@@ -40,6 +54,10 @@ public sealed class MotionGestureEngine(IMouseGestureSink sink, MotionOptions op
         if (!exactOnshapeTab || !pointerAvailable || _frameAt == TimeSpan.MinValue ||
             now < _frameAt || now - _frameAt > MaxFrameAge)
         {
+            GateState = !exactOnshapeTab ? MotionGateState.TargetUnverified :
+                !pointerAvailable ? MotionGateState.PointerBlocked :
+                _frameAt == TimeSpan.MinValue ? MotionGateState.NoFrame :
+                MotionGateState.StaleFrame;
             if (!AtRest(_frame)) _mustSeeRest = true;
             Stop();
             _tickAt = now;
@@ -51,6 +69,8 @@ public sealed class MotionGestureEngine(IMouseGestureSink sink, MotionOptions op
         if (_mustSeeRest)
         {
             if (AtRest(_frame)) _mustSeeRest = false;
+            GateState = _mustSeeRest ? MotionGateState.WaitingForRest :
+                MotionGateState.AtRest;
             Stop();
             _tickAt = now;
             return;
@@ -67,6 +87,9 @@ public sealed class MotionGestureEngine(IMouseGestureSink sink, MotionOptions op
         var panEnergy = Math.Sqrt(tx * tx + tz * tz);
         var rotateEnergy = Math.Sqrt(rx * rx + rz * rz);
         var next = PickDrag(panEnergy, rotateEnergy);
+        GateState = next == DragKind.Pan ? MotionGateState.Pan :
+            next == DragKind.Rotate ? MotionGateState.Rotate :
+            ty != 0 ? MotionGateState.ZoomOnly : MotionGateState.AtRest;
         if (next != _drag)
         {
             if (_dragPressed) sink.ReleaseAll();

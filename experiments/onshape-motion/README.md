@@ -40,7 +40,10 @@ dotnet run --project .\OnshapeMotionExperiment.csproj -- --seconds=20
 Live injection is deliberately disabled unless `--inject` is supplied and the
 operator presses Enter at the console. Coordinate the test, use a disposable
 **Part Studio only**, save other work, and hover the pointer over the model
-viewport. The default armed interval is 45 seconds; the maximum is 60. Press
+viewport during the three-second countdown after Enter. The low-level human
+input guard is installed after that countdown, so focusing Chrome for the test
+does not immediately trip it. The default armed interval is 45 seconds; the
+maximum is 60. Press
 **Esc** or **Ctrl+C** to stop. On normal exit it attempts to release any
 injected mouse button. Focus or tab-signal loss, stale device input, or moving
 the regular mouse also releases a drag. After human mouse or tab-switch input,
@@ -58,3 +61,12 @@ default Onshape mouse preset. Use `--config=path` to test a copy with adjusted
 signs or speeds. Other Onshape mouse-control presets may require different
 button choices. `--inject` should only be used in a coordinated local test;
 it is not an end-user feature.
+
+Every run writes a small diagnostic file at
+`%LOCALAPPDATA%\OpenSPMouse\diagnostics\onshape-motion-last-run.log`. It records
+only gate states and counts: verified browser target, pointer/human-input block,
+stale cap input, rest-to-rearm, drag starts, moves, wheel events, physical mouse
+movement/click/wheel, browser-switch key presses, and the injected-event flag.
+It never
+records URLs, document identifiers, page titles, cursor coordinates, or raw HID
+reports. The file is replaced on each run.
