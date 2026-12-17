@@ -27,6 +27,10 @@ internal static class LcdPreviewRenderer
             var context = profile.Contexts.FirstOrDefault(item =>
                 string.Equals(item.Id, contextId, StringComparison.OrdinalIgnoreCase));
             var contextLabel = context?.Name;
+            if (contextLabel is null && string.IsNullOrEmpty(contextId) &&
+                string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
+                    StringComparison.OrdinalIgnoreCase))
+                contextLabel = "Part Studio";
             if (contextLabel is null && contextId == "fusion.sketch") contextLabel = "Sketch";
             if (contextLabel is null && (contextId == "fusion.design" ||
                 contextId?.StartsWith("fusion.tab.", StringComparison.Ordinal) == true ||
