@@ -24,7 +24,7 @@ Find setup, CAD verification, architecture, and contributor guides in the
 
 For a first run:
 
-1. Download and run the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.16). It includes the .NET runtime and stock profiles, even if a CAD program is not installed. Preview.16 installation is awaiting a physical check.
+1. Download and run the published [preview.16 Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.16). It includes the .NET runtime and stock profiles, even if a CAD program is not installed. Its installed-device check is still pending.
 2. Connect the SpacePilot Pro and complete the guided LCD setup during installation. The installer explains that it configures **only** the display interface (`MI_00`); motion and buttons remain on Windows HID (`MI_01`).
 3. Open OpenSPMouse and check that **Input** and **LCD** both show **Connected**. The physical LCD should open on **LCD APPS**; choose Function Keys to see the current profile.
 
@@ -41,7 +41,8 @@ add-in files. It warns when those files are missing. If they are installed, it
 warns about a disconnected add-in only while Fusion is running. The combined
 core/Fusion bundle is for local testing and is not a GitHub release.
 
-Both preview release links currently require access to the private repositories.
+Release links follow each repository's visibility. The Fusion add-in repository
+is currently private and requires access.
 
 ## Build and run
 

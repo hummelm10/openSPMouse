@@ -17,9 +17,10 @@ ignored `captures/raw/` or `local-data/`, never in commits.
 The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives
 in the separate private `openSPMouse-fusion` repository, checked out at ignored
 `fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking
-exception. Core and Fusion have separate private installers; combined builds
-are local-only. No public release of the add-in is planned until Autodesk API
-distribution terms are resolved.
+exception. Core and Fusion have separate prerelease installers; the Fusion
+repository remains private, and combined builds are local-only. No public
+release of the add-in is planned until Autodesk API distribution terms are
+resolved.
 
 ## Application routing
 
@@ -33,10 +34,10 @@ the CAD application's context when that integration provides one.
 Onshape is experimental. Its unpacked browser extension and native host send
 only verified tab identity and a user-saved Part Studio, Assembly, or Drawing
 page; the current installer does not set up the extension. An opt-in keyboard
-fallback in source can move one supported axis at a time, without roll. A
-separate private research repository contains an offline same-user motion pipe
-receiver and TLS mock. The core's matching pipe sender is dormant unless
-explicitly launched with `--research-onshape-native-ipc`. Neither pipe end
+fallback included in preview.16 can move one supported axis at a time, without
+roll. A separate private research repository contains an offline same-user
+motion pipe receiver and TLS mock. The core's matching pipe sender is dormant
+unless explicitly launched with `--research-onshape-native-ipc`. Neither pipe end
 implements Onshape's browser protocol or ships as a navigation service. See the
 [Onshape feasibility](onshape-feasibility.md) and
 [native research plan](onshape-native-bridge-plan.md).
