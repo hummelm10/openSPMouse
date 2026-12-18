@@ -5,7 +5,15 @@
 
 OpenSPMouse is an independently developed Windows companion for the SpacePilot Pro (USB `046D:C629`). It targets Windows 10 and 11 x64 and uses Windows HID for six-axis and button input. Its LCD transport uses WinUSB on the device's separate `MI_00` interface; no custom kernel driver is required.
 
-The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 display preview. Its LCD applets include the function-key page, a picture slideshow using user-selected images, and a moving digital clock. It has native navigation bridges for SolidCraft and MitCad. The Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
+The desktop app provides global and foreground-application profiles, axis
+sensitivity and direction controls, short- and long-press button actions,
+keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a
+live 320×240 display preview. Its LCD applets include the function-key page, a
+picture slideshow using user-selected images, and a moving digital clock.
+
+SolidCraft and MitCad use native navigation bridges. The Autodesk Fusion
+add-in is maintained in a separate private repository and is excluded from
+this repository's history.
 
 The stable 1.0 target is six-axis navigation in Fusion, MitCad, and SolidCraft, plus the core profiles and LCD features. Onshape remains an experimental shortcut integration; its current browser setup is not included in the installer and full six-axis navigation is still research.
 
@@ -14,11 +22,24 @@ Find setup, CAD verification, architecture, and contributor guides in the
 
 ## Install the preview
 
-Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.15). It includes the .NET runtime and stock profiles, even when a CAD program is not installed. A fresh install offers Windows sign-in and direct-to-tray choices, both off by default; upgrades keep saved choices. During a normal interactive install, it explains and runs the LCD setup step for **only** the SpacePilot Pro display interface (`MI_00`); motion and buttons stay on Windows HID (`MI_01`). The [separate-installer test checklist](docs/installer-test-checklist.md) covers the clean-install test, and the [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
+For a first run:
+
+1. Download and run the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.15). It includes the .NET runtime and stock profiles, even if a CAD program is not installed.
+2. Connect the SpacePilot Pro and complete the guided LCD setup during installation. The installer explains that it configures **only** the display interface (`MI_00`); motion and buttons remain on Windows HID (`MI_01`).
+3. Open OpenSPMouse and check that **Input** and **LCD** both show **Connected**. The physical LCD should open on **LCD APPS**; choose Function Keys to see the current profile.
+
+A fresh install offers Windows sign-in and direct-to-tray choices, both off by
+default. Upgrades keep saved choices. See the [separate-installer test
+checklist](docs/installer-test-checklist.md) for clean-install checks and the
+[user guide](docs/user-guide.md) for profiles, applets, and screenshots.
 
 Windows 10 x64 compatibility remains a target, but a physical Windows 10 test is still pending. [Microsoft's current .NET 10 support list](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions) limits Windows 10 support to LTSC and Enterprise editions.
 
-For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5) from its private repository. The core installer has Fusion mappings but no add-in files. It warns when those files are missing; if they are installed, it warns about a disconnected add-in only while Fusion is running. The combined core/Fusion bundle is for local testing and is not a GitHub release.
+For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5)
+from its private repository. The core installer has Fusion mappings but no
+add-in files. It warns when those files are missing. If they are installed, it
+warns about a disconnected add-in only while Fusion is running. The combined
+core/Fusion bundle is for local testing and is not a GitHub release.
 
 Both preview release links currently require access to the private repositories.
 
@@ -31,9 +52,22 @@ dotnet test OpenSPMouse.slnx -c Release
 dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
 ```
 
-To build the Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1 -Version 0.1.0-preview.15`, replacing the example version with the intended release version. It bundles the .NET runtime and the exact-device inbox WinUSB setup helper. The [installer plan](docs/installer-plan.md) tracks its verification gates and the signed-driver fallback if inbox selection fails on supported systems. This core-only installer includes the editable Fusion profile and reports missing files or a running but disconnected add-in.
+To build the Windows app installer, install [Inno Setup 6.3 or
+newer](https://jrsoftware.org/isdl.php) and run
+`.\packaging\build-installer.ps1 -Version 0.1.0-preview.15`, replacing the
+example version with the intended release version. It bundles the .NET runtime
+and the exact-device inbox WinUSB setup helper.
 
-HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the automatic WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
+The [installer plan](docs/installer-plan.md) tracks verification gates and the
+signed-driver fallback if inbox selection fails on supported systems. This
+core-only installer includes the editable Fusion profile and reports missing
+files or a running but disconnected add-in.
+
+HID input works with the existing Windows HID binding on `MI_01`. To enable
+the LCD when running from source, follow [the automatic WinUSB setup and
+rollback instructions](docs/winusb-setup.md). Bind **only**
+`USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using
+OpenSPMouse so both programs do not act on the same input.
 
 For legacy-software warnings, profiles, application pages, LCD applets, and screenshots, see the [user guide](docs/user-guide.md).
 
