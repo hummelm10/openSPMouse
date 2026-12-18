@@ -79,9 +79,11 @@ directs API integration questions to its Partner Development team. The
    [Onshape inquiry draft](onshape-integration-inquiry.md) asks for a sanctioned
    continuous camera path and distribution guidance. An opt-in pointer-free
    keyboard fallback is now implemented in source after preview.15, with a
-   graphics-focus guard and one bounded axis at a time. Its automated tests
-   passed, but physical usability is unverified; it cannot satisfy the full
-   six-axis requirement.
+   graphics-focus guard and one bounded axis at a time. Automated tests and
+   an initial physical Part Studio/Assembly check passed: pan, yaw, pitch, and
+   zoom worked without moving the ordinary pointer. Roll stays inactive, and
+   the focus guard stopped motion in other windows and text fields. It still
+   cannot satisfy the full six-axis requirement or claim sustained navigation.
 4. **Validate before claiming support.** Test all axes, mixed motion, rest,
    buttons, Onshape document and tab changes, two browser windows, Chrome and
    Edge, browser restart, device reconnect, and sustained navigation. Check
@@ -91,10 +93,12 @@ directs API integration questions to its Partner Development team. The
    and API conditions before distributing any motion integration.
 
 The user asked to finish Onshape before the stable 1.0 release. Its
-six-axis gate is open: the source build currently provides browser-aware
-button shortcuts, not a working motion adapter. A live browser and physical
-SpacePilot Pro test must demonstrate stable, duplicate-free motion through a
-permitted integration path before Onshape can be called complete.
+six-axis gate is open: preview.15 supplies browser-aware button shortcuts,
+and the newer source has a limited, opt-in keyboard fallback. A physical
+SpacePilot Pro check found that fallback usable for pan, yaw, pitch, and zoom,
+but it has no roll or simultaneous six-axis control. A permitted continuous
+camera path, sustained use, and the remaining release checks are required
+before Onshape can be called complete.
 
 The website profile model and editable [Onshape starter shortcuts](../src/OpenSPMouse.Core/Profiles/OnshapeDefaults.cs)
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)
