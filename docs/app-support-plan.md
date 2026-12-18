@@ -1,6 +1,6 @@
 # Application support plan
 
-The development order is **Autodesk Fusion → LCD applets → MitCad → SolidCraft → Onshape research**. The first four implementations are in place. Their remaining physical checks stay open for the final release pass, as requested; an untested action is not recorded as passed. A profile and its LCD function page are developed together. Generic keyboard and mouse profiles remain available for other applications; six-axis navigation needs a named adapter.
+The development order is **Autodesk Fusion → LCD applets → MitCad → SolidCraft → Onshape research → FreeCAD**. The first four implementations are in place. Their remaining physical checks stay open for the final release pass, as requested; an untested action is not recorded as passed. FreeCAD is the next named application to develop. A profile and its LCD function page are developed together. Generic keyboard and mouse profiles remain available for other applications; six-axis navigation needs a named adapter.
 
 ## Completion gate for each application
 
@@ -57,7 +57,7 @@ The bezel-driven Function Page / Picture Viewer / Clock chooser and on-device Se
 
 Stable 1.0 needs the Fusion, MitCad, and SolidCraft application gates, the LCD applets, and the core button/profile/import/LCD tests. Core and Fusion have separate prerelease installers. A combined installer is for local testing only and is not a GitHub release. Verify the installed versions and source commits as a pair. The Global page has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. Windows 10 x64 compatibility remains a target, but a physical-device pass is pending because no Windows 10 PC is available. Microsoft's [.NET 10 support list](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions) currently limits Windows 10 support to LTSC and Enterprise editions; the eventual support claim must reflect that limit and the test results.
 
-Onshape is the next application under development. Preview.15 includes editable
+Onshape remains an experimental integration. Preview.15 includes editable
 Part Studio, Assembly, and Drawing button/LCD pages; its browser identity
 extension and native host remain unpacked development tools outside the
 installer. In a disposable Onshape document on Windows 11, saved page choices
@@ -84,6 +84,22 @@ Onshape is experimental and does not block stable 1.0 for the three named CAD
 applications. Do not claim Onshape six-axis support until a permitted adapter
 passes its physical and distribution checks. An optional shortcut-only browser
 setup has its own installer and extension-store checks.
+
+## 4. FreeCAD — next application
+
+**Assessment: feasible, not yet implemented.** FreeCAD 1.1.3 is installed on the Windows 11 test machine at `C:\Program Files\FreeCAD 1.1\bin\freecad.exe`. Its [Python GUI camera API](https://freecad.github.io/SourceDoc/d3/df7/classGui_1_1View3DInventorPy.html) exposes camera orientation, fitted and standard views, redraw, and camera nodes. FreeCAD's [GUI command API](https://www.freecad.org/dev/academy/guides/commands/) can launch named tools, while a small [GUI add-on](https://www.freecad.org/dev/academy/guides/install/) can observe the active workbench and edit state. Camera updates must run on [FreeCAD's Qt GUI thread](https://www.freecad.org/dev/academy/guides/qt/). The existing OpenSPMouse profile/context resolver and LCD renderer can use those signals without a new device driver or display architecture.
+
+**Input ownership is the first live question.** FreeCAD has its own Windows 3D-mouse path. Its [Windows Raw Input source](https://github.com/FreeCAD/FreeCAD/blob/main/src/Gui/3Dconnexion/GuiNativeEventWin32.cpp) recognizes multi-axis HID devices and lists SpacePilot Pro `046D:C629`, but labels that model's status unknown. FreeCAD also has a legacy SpaceMouse support preference. Test the installed version with the current `MI_01` HID and `MI_00` WinUSB bindings, with 3DxWare absent. Record whether FreeCAD already moves the view or handles keys, which preference selects that path, and whether OpenSPMouse would duplicate motion or buttons. Do not treat the source listing as a successful physical test.
+
+**Implementation path:**
+
+1. Verify FreeCAD's native motion and buttons first, one physical axis and button at a time. Provide an explicit Native/OpenSPMouse ownership choice if both paths are useful. In Native mode, FreeCAD owns motion and any keys it handles; OpenSPMouse must not issue duplicate actions. The eventual stock `freecad.exe` shortcut profile should load even when the add-on is absent or FreeCAD is not installed.
+2. For full OpenSPMouse axis controls, mode buttons, view commands, and tool feedback, build an original GPL Python add-on using FreeCAD's user add-on layout and a narrow local bridge. Keep motion bounded and drop stale frames; queue camera and command calls onto the GUI thread. Validate and acknowledge named commands, clear motion on focus loss or disconnect, and avoid sending any camera updates while Native mode owns the device. Do not copy FreeCAD or 3Dconnexion source or artwork into the repository.
+3. Match the foreground `freecad.exe` exactly. Report the active workbench and a verified Sketcher edit state to editable LCD pages. Start with Part Design and Sketcher, then add Part, Assembly, and other installed workbenches only after their command IDs and context signals are checked against the live app. Seed both tap and hold actions with original icons and preserve user edits through profile migration.
+4. Offer the add-on as an optional, clearly explained install step when FreeCAD is present; install it in the user's FreeCAD add-on location rather than replacing FreeCAD files. Show a clear missing-add-on or disconnected status when Bridge mode is selected. Uninstall only OpenSPMouse's own add-on files.
+5. Test all six axes, rest, speed/inversion/mode controls, tap and hold keys, standard views and 90° rolls, workbench and Sketcher transitions, foreground handoff, reconnects, and sustained responsiveness on a disposable FreeCAD document. Check the installed 1.1.3 build first, then a [current FreeCAD release](https://www.freecad.org/downloads/) separately. Record FreeCAD and Windows versions; Windows 10 physical testing remains open until a machine is available.
+
+FreeCAD development is next. Its completion gate is the same as the other named applications above; it does not change the current stable 1.0 acceptance scope of Fusion, MitCad, and SolidCraft.
 
 ## Contributor integration guide
 

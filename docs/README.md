@@ -11,6 +11,7 @@ is Fusion, MitCad, and SolidCraft; Onshape remains experimental.
 | Configure profiles and the LCD | [User guide](user-guide.md) |
 | Set up and verify a CAD application | [Fusion](fusion-verification.md), [MitCad](mitcad-verification.md), [SolidCraft](solidcraft-verification.md) |
 | Understand the experimental browser integration | [Onshape integration path](onshape-feasibility.md), [verification status](onshape-verification.md) |
+| See the next CAD integration | [FreeCAD assessment and work plan](app-support-plan.md#4-freecad--next-application) |
 | Add another application integration | [Adapter development guide](adapter-development.md) |
 | Understand the device and architecture | [Architecture and provenance](architecture.md), [hardware protocol](hardware-protocol.md) |
 | Review release readiness | [Application support plan](app-support-plan.md), [installer plan](installer-plan.md), [installer test checklist](installer-test-checklist.md) |
