@@ -10,7 +10,7 @@ On that same Windows 11 PC, a preview.9 to preview.11 upgrade preserved the work
 
 Preview.13 was upgraded over preview.12 with both launch choices and the working LCD preserved. During a live consented uninstall, its **Removing the SpacePilot Pro LCD binding (MI_00)** window stayed visible until completion. After unplug/reconnect, `MI_00` was unbound, both `MI_01` children remained on Microsoft HID, and the app process, installation folder, uninstall entry, profile, per-user Run entry, and driver-state folder were absent. A clean preview.13 reinstall restored the LCD before Finish, launched directly to the tray, saved both launch choices, and left exactly one new `before-inbox` snapshot. The user confirmed Input/LCD Connected and the physical LCD page. An actual Windows sign-in launch, Windows 10, and a second USB port remain untested.
 
-Preview.14 is a private prerelease built from `f088e22`. It adds an in-app version and About view with offline license notices, starts the LCD on its app chooser, and prevents cap startup readings from dismissing that chooser or Settings. Its smaller clock shifts and rendered-frame bounds test address clipping in preview.13. The local 340-test suite, GitHub Windows build, and installer build passed. A live preview.13-to-preview.14 upgrade, physical LCD check, and Windows sign-in retest remain pending.
+Preview.14 is a private prerelease built from `f088e22`. It adds an in-app version and About view with offline license notices, starts the LCD on its app chooser, and prevents cap startup readings from dismissing that chooser or Settings. Its smaller clock shifts and rendered-frame bounds test address clipping in preview.13. The local 340-test suite, GitHub Windows build, and installer build passed. The user installed preview.14 over preview.13 and reported the in-place upgrade worked. A separate physical LCD check and Windows sign-in retest remain pending.
 
 On the Windows 11 development PC, the standalone core uninstaller removed the app, saved profile file, and exact `MI_00` WinUSB package after the user chose those options. Both `MI_01` children stayed on Microsoft `input.inf`. A normal interactive reinstall from the unbound display state completed without PowerShell typing; the user selected Interface 0 in bundled Zadig, then confirmed both app connection statuses and the physical LCD page. A subsequent core upgrade preserved the saved profile file byte-for-byte. The standalone Fusion add-in installer placed its files in Fusion's AddIns folder without creating a duplicate in the other standard location. This is a one-PC Windows 11 check, not clean Windows 10 or unsigned-download validation.
 
@@ -83,6 +83,52 @@ Do not include the optional step in a release until live tab switching,
 shortcuts, motion ownership, and distribution checks pass. Keep any later
 undocumented browser-motion adapter isolated until its protocol and release
 terms have been reviewed.
+
+### Optional installer contract
+
+The eventual Onshape option must be a browser setup step, not a prerequisite
+for the SpacePilot HID or LCD setup. The core installer should keep its default
+profiles and all three Onshape shortcut pages even when the option is skipped
+or no supported browser is installed. The Onshape page in the desktop app must
+say that its shortcuts require the separate browser bridge and that six-axis
+navigation is unavailable until a supported camera adapter is shipped.
+
+1. After the browser-store package has a stable ID, build a self-contained
+   native host with the core release. Put its executable, its configuration,
+   and its manifest under the app's install directory. Generate
+   `allowed_origins` and the host's own allowlist from **only** the published
+   extension ID for each browser. Use exact `chrome-extension://<id>/` entries;
+   no wildcard or unpacked-development ID belongs in a release installer.
+2. Offer a clearly named **Set up Onshape browser support** choice. If the
+   user selects it, register the host under that user's Chrome or Edge
+   `NativeMessagingHosts` key only for browsers with a tested extension path.
+   The manifest must point to the installed host and use `type: "stdio"`.
+   Never overwrite an existing registration with a different manifest path;
+   report the conflict and leave it untouched. Record which exact values this
+   installer created so upgrades can replace them and uninstall can remove
+   only those values.
+3. Open the matching browser-store listing and explain that the user must
+   enable the extension in the browser profile they use for Onshape. No
+   PowerShell entry, unpacked-extension step, manual JSON edit, or CRX file
+   selection belongs in this end-user flow. If the browser is absent, defer its
+   setup without creating that browser's registration. If it is closed, leave
+   the host ready and provide a **Finish browser setup** action for later.
+   Do not infer that a registration alone proves the extension is installed.
+4. After the user opens a document, confirm a fresh active signal from the
+   extension and show the Onshape page. With no fresh signal, show a waiting or
+   missing-bridge status and leave the browser's other pages on Global. Keep
+   host registration detection distinct from live extension connectivity.
+5. On upgrade, preserve the user's browser choice and replace only the host
+   files and registrations owned by this installation. On uninstall, stop the
+   host, remove its files and owned registrations, and explain that Chrome or
+   Edge manages the extension separately. Never remove a browser profile,
+   another extension, a manually registered host, or the core HID/LCD binding
+   as part of the optional Onshape cleanup.
+
+Before release, test a clean install, upgrade, uninstall, missing browser,
+missing extension, disabled extension, multiple browser profiles, and a
+pre-existing conflicting host registration. The current unpacked prototype
+and per-user source registration do not satisfy this installer contract.
 
 Sources: [Chrome extension distribution](https://developer.chrome.com/docs/extensions/how-to/distribute),
 [Windows extension install options](https://developer.chrome.com/docs/extensions/how-to/distribute/install-extensions),
