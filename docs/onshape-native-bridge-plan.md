@@ -1,6 +1,6 @@
 # Onshape native navigation research plan
 
-**Status:** Research only. A separate private Onshape research repository contains an offline motion-ingress and loopback TLS mock scaffold at `80b813d`; its 12 tests pass. It does not connect to Onshape, implement the browser protocol, install a certificate, or ship in OpenSPMouse. No compatible service, protocol capture, or release exists. The user chose to leave the [vendor inquiry](onshape-integration-inquiry.md) unsent.
+**Status:** Research only. A separate private Onshape research repository contains an offline motion-ingress parser, same-user pipe receiver, foreground gate, and loopback TLS mock at `a39a1a0`; its 17 tests and Windows CI pass. It does not connect to Onshape, implement the browser protocol, install a certificate, or ship in OpenSPMouse. No compatible service, protocol capture, or release exists. The user chose to leave the [vendor inquiry](onshape-integration-inquiry.md) unsent.
 
 ## Why this path exists
 
