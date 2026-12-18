@@ -77,9 +77,11 @@ directs API integration questions to its Partner Development team. The
    terms before distribution. The [native bridge plan](onshape-native-bridge-plan.md)
    records the architecture and safety gates. The unsent
    [Onshape inquiry draft](onshape-integration-inquiry.md) asks for a sanctioned
-   continuous camera path and distribution guidance. A pointer-free keyboard
-   adapter remains a possible limited fallback, but must be opt-in and tested
-   separately; it cannot satisfy the full six-axis requirement.
+   continuous camera path and distribution guidance. An opt-in pointer-free
+   keyboard fallback is now implemented in source after preview.15, with a
+   graphics-focus guard and one bounded axis at a time. Its automated tests
+   passed, but physical usability is unverified; it cannot satisfy the full
+   six-axis requirement.
 4. **Validate before claiming support.** Test all axes, mixed motion, rest,
    buttons, Onshape document and tab changes, two browser windows, Chrome and
    Edge, browser restart, device reconnect, and sustained navigation. Check
