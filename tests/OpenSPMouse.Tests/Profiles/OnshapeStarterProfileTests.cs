@@ -54,6 +54,27 @@ public sealed class OnshapeStarterProfileTests
     }
 
     [Fact]
+    public void SavedBrowserPageOverridesManualPageAndUnlabeledTabsFallBackToIt()
+    {
+        var document = new ProfileDocument();
+        var onshape = document.ForForegroundTarget("chrome.exe", OnshapeDefaults.Origin);
+        Assert.True(document.SelectOnshapeContext(onshape, OnshapeDefaults.DrawingContextId));
+
+        Assert.Equal(string.Empty,
+            document.ActiveContextFor(onshape, null, "part-studio"));
+        Assert.Equal(OnshapeDefaults.AssemblyContextId,
+            document.ActiveContextFor(onshape, null, "assembly"));
+        Assert.Equal(OnshapeDefaults.DrawingContextId,
+            document.ActiveContextFor(onshape, null, "drawing"));
+        Assert.Equal(OnshapeDefaults.DrawingContextId,
+            document.ActiveContextFor(onshape, null, null));
+        Assert.Equal(OnshapeDefaults.DrawingContextId,
+            document.ActiveContextFor(onshape, null, "unknown"));
+        Assert.Equal("fusion.sketch", document.ActiveContextFor(
+            document.ForExecutable("Fusion360.exe"), "fusion.sketch", "assembly"));
+    }
+
+    [Fact]
     public void SchemaEighteenAddsMissingOnshapePagesWithoutReplacingPersonalBindings()
     {
         var path = Path.Combine(Path.GetTempPath(), "openspmouse-onshape-pages-" + Guid.NewGuid() + ".json");

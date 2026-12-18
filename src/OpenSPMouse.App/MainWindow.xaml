@@ -146,7 +146,7 @@
                                            Foreground="#61758A"/>
                             </StackPanel>
                             <TextBlock x:Name="OnshapePageHelp" Visibility="Collapsed"
-                                       Text="Onshape does not report whether a document tab is a Part Studio, Assembly, or Drawing. Choose its page here; the choice also controls the live LCD and numbered keys, and is saved with this profile."
+                                       Text="For automatic page switching, label each Onshape document tab once from the browser extension icon. This selector sets the fallback page for unlabeled tabs and also controls the editor preview."
                                        Foreground="#526B84" TextWrapping="Wrap" Margin="0,-5,0,13"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,12"><TextBlock Text="Physical button" Width="110" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="ButtonKeyCombo" Width="115" SelectionChanged="ButtonKeyCombo_SelectionChanged"/>

@@ -30,9 +30,9 @@ public partial class MainWindow
         {
             OnshapeSetupNoticeTitle.Text = "Onshape shortcuts active · experimental";
             OnshapeSetupNoticeText.Text =
-                "The focused Onshape document is connected. Select its Part Studio, " +
-                "Assembly, or Drawing page manually in Buttons. Six-axis cap navigation " +
-                "is not available yet.";
+                "The focused Onshape document is connected. Label each tab once from " +
+                "the browser extension icon to follow its page; unlabeled tabs use " +
+                "the page selected in Buttons. Six-axis cap navigation is unavailable.";
         }
         else if (HasOnshapeNativeHostRegistration())
         {

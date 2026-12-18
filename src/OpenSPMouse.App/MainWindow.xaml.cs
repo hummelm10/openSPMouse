@@ -65,6 +65,7 @@ public partial class MainWindow : Window
     private ProfileDefinition? _lastExternalPreviewProfile;
     private string? _activeExecutable;
     private string? _activeWebOrigin;
+    private string? _activeBrowserPage;
     private string _activeContext = string.Empty;
     private string _lastExternalPreviewContext = string.Empty;
     private string _editingContextId = string.Empty;
@@ -146,7 +147,8 @@ public partial class MainWindow : Window
         });
         _integrations.ActiveContextChanged += context => Dispatcher.BeginInvoke(() =>
         {
-            var selectedContext = _profiles.ActiveContextFor(_activeProfile, context);
+            var selectedContext = _profiles.ActiveContextFor(_activeProfile, context,
+                _activeBrowserPage);
             if (!string.Equals(_activeContext, selectedContext, StringComparison.Ordinal))
             {
                 ReleasePressedButtons();
@@ -325,6 +327,7 @@ public partial class MainWindow : Window
         _integrations.SetActiveProcess(null);
         _activeExecutable = null;
         _activeWebOrigin = null;
+        _activeBrowserPage = null;
         _activeProfile = _profiles.GlobalProfile;
         _activeContext = string.Empty;
         if (!_editorPreviewPinned) FollowLastActiveProfileForPreview();
@@ -720,19 +723,33 @@ public partial class MainWindow : Window
         }
         catch { return; }
         var webOrigin = _browserTabs.VerifiedOrigin(hwnd, executable);
+        var browserPage = webOrigin is null ? null :
+            _browserTabs.VerifiedPage(hwnd, executable);
         var targetProfile = _profiles.ForForegroundTarget(executable, webOrigin);
         if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(webOrigin, _activeWebOrigin, StringComparison.OrdinalIgnoreCase) &&
             ReferenceEquals(targetProfile, _activeProfile))
         {
-            var manualContext = _profiles.ActiveContextFor(targetProfile, _integrations.ActiveContext);
-            if (!string.Equals(_activeContext, manualContext, StringComparison.Ordinal))
+            var browserPageChanged = !string.Equals(_activeBrowserPage, browserPage,
+                StringComparison.Ordinal);
+            _activeBrowserPage = browserPage;
+            var selectedContext = _profiles.ActiveContextFor(targetProfile,
+                _integrations.ActiveContext, browserPage);
+            if (!string.Equals(_activeContext, selectedContext, StringComparison.Ordinal))
             {
                 ReleasePressedButtons();
-                _activeContext = manualContext;
-                _lastExternalPreviewContext = manualContext;
+                _activeContext = selectedContext;
+                _lastExternalPreviewContext = selectedContext;
                 UpdateRuntimeContextStatus();
+                ShowIntegrationStatus(_integrations.Status);
+                UpdateOnshapeSetupNotice();
                 RequestDisplayRefresh();
+            }
+            else if (browserPageChanged)
+            {
+                UpdateRuntimeContextStatus();
+                ShowIntegrationStatus(_integrations.Status);
+                UpdateOnshapeSetupNotice();
             }
             if (_editorPreviewMode)
             {
@@ -744,6 +761,7 @@ public partial class MainWindow : Window
         ReleasePressedButtons();
         _activeExecutable = executable;
         _activeWebOrigin = webOrigin;
+        _activeBrowserPage = browserPage;
         _activeProfile = targetProfile;
         _editorPreviewMode = false;
         NoteApplicationAppletActivity();
@@ -756,7 +774,7 @@ public partial class MainWindow : Window
         _integrations.SetMitCadNavigationMode(_activeProfile.MitCadNavigationMode);
         _integrations.SetActiveProcess(fileName);
         _activeContext = _profiles.ActiveContextFor(_activeProfile,
-            _integrations.ActiveContext);
+            _integrations.ActiveContext, _activeBrowserPage);
         _lastExternalPreviewProfile = _activeProfile;
         _lastExternalPreviewContext = _activeContext;
         UpdateRuntimeContextStatus();
@@ -773,7 +791,8 @@ public partial class MainWindow : Window
             : string.Equals(_activeProfile.WebOrigin, OnshapeDefaults.Origin,
                 StringComparison.OrdinalIgnoreCase)
                 ? "Onshape · " + OnshapePageName(_activeProfile, _activeContext) +
-                  " (manual page; shortcuts only; six-axis navigation unavailable)"
+                  (_activeBrowserPage is null ? " (manual page" : " (saved browser page") +
+                  "; shortcuts only; six-axis navigation unavailable)"
                 : _activeProfile.Name + " website shortcut profile";
 
     private void UpdateRuntimeContextStatus()
@@ -782,7 +801,8 @@ public partial class MainWindow : Window
                 StringComparison.OrdinalIgnoreCase))
         {
             RuntimeContextStatus.Text = "Active: " +
-                OnshapePageName(_activeProfile, _activeContext) + " (manual)";
+                OnshapePageName(_activeProfile, _activeContext) +
+                (_activeBrowserPage is null ? " (manual)" : " (saved browser page)");
             return;
         }
         var contextName = _activeProfile.Contexts.FirstOrDefault(item =>

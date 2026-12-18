@@ -81,14 +81,24 @@ public sealed class ProfileDocument
         (profile.IsGlobal ? null : GlobalProfile.Buttons.FirstOrDefault(b => b.Key == key));
 
     /// <summary>
-    /// Onshape's current browser signal identifies the site, not its element type.
-    /// A user-selected page takes precedence there; desktop CAD apps keep their
-    /// integration-provided context.
+    /// Onshape can use a page type explicitly saved for a browser document
+    /// element. An unlabeled element falls back to the manually selected page.
+    /// Desktop CAD apps keep their integration-provided context.
     /// </summary>
     public string ActiveContextFor(ProfileDefinition profile, string? detectedContext) =>
+        ActiveContextFor(profile, detectedContext, null);
+
+    public string ActiveContextFor(ProfileDefinition profile, string? detectedContext,
+        string? browserPage) =>
         string.Equals(profile.WebOrigin, OnshapeDefaults.Origin,
             StringComparison.OrdinalIgnoreCase)
-            ? profile.ManualContextId ?? string.Empty
+            ? browserPage switch
+            {
+                "part-studio" => string.Empty,
+                "assembly" => OnshapeDefaults.AssemblyContextId,
+                "drawing" => OnshapeDefaults.DrawingContextId,
+                _ => profile.ManualContextId ?? string.Empty
+            }
             : detectedContext ?? string.Empty;
 
     public bool SelectOnshapeContext(ProfileDefinition profile, string? contextId)
