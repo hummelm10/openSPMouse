@@ -143,6 +143,15 @@ chrome.runtime.onMessage.addListener(message => {
   if (message?.type === "keyboardFocusChanged" && keyboardMotionEnabled)
     reportAfterTabChange();
 });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" &&
+      changes[KEYBOARD_MOTION_KEY]?.newValue !== true &&
+      Object.hasOwn(changes, KEYBOARD_MOTION_KEY)) {
+    ++keyboardPreferenceVersion;
+    keyboardMotionEnabled = false;
+    reportAfterTabChange();
+  }
+});
 chrome.runtime.onStartup.addListener(connectHost);
 chrome.runtime.onInstalled.addListener(connectHost);
 connectHost();

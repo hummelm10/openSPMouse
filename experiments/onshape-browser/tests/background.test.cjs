@@ -66,6 +66,7 @@ async function harness(options = {}) {
       WINDOW_ID_NONE: -1
     },
     storage: {
+      onChanged: event(),
       local: {
         get(key) {
           if (key === 'onshapeKeyboardMotionEnabled' && options.deferPreference)
@@ -73,8 +74,10 @@ async function harness(options = {}) {
           return Promise.resolve({ [key]: savedPages.get(key) });
         },
         async set(values) {
-          for (const [key, value] of Object.entries(values))
+          for (const [key, value] of Object.entries(values)) {
             savedPages.set(key, value);
+            chrome.storage.onChanged.fire({ [key]: { newValue: value } }, 'local');
+          }
         },
         async remove(key) { savedPages.delete(key); }
       }
@@ -283,6 +286,25 @@ test('stale startup preference cannot re-enable motion after popup disables it',
   assert.equal('keyboardReady' in app.messages[0], false);
 });
 
+test('storage disable revokes motion even when popup cannot message background', async () => {
+  const app = await harness();
+  app.chrome.runtime.onMessage.fire({ type: 'keyboardMotionChanged', enabled: true });
+  await new Promise(resolve => setImmediate(resolve));
+  app.messages.length = 0;
+  app.setSavedPage(documentUrl, 'assembly');
+  app.setKeyboardReady(true);
+  await app.report();
+  assert.equal(app.messages[0].keyboardReady, true);
+  app.messages.length = 0;
+  await app.chrome.storage.local.set({ onshapeKeyboardMotionEnabled: false });
+  assert.deepEqual(app.messages[0],
+    { version: 2, active: false, browserWindowId: 0 });
+  await new Promise(resolve => setImmediate(resolve));
+  app.messages.length = 0;
+  await app.report();
+  assert.equal('keyboardReady' in app.messages[0], false);
+});
+
 test('focus script arms only after a graphics click and disarms for text or browser focus', async () => {
   const focusSource = fs.readFileSync(path.join(__dirname, '..', 'extension',
     'focus.js'), 'utf8');
@@ -440,6 +462,9 @@ test('popup saves and clears one element page without sending its URL', async ()
     'popup.js'), 'utf8');
   const stored = new Map();
   const messages = [];
+  let failEnableMessage = false;
+  let failDisableMessage = false;
+  let failDisableStore = false;
   const elements = new Map();
   for (const id of ['page', 'save', 'status', 'keyboardMotion']) {
     const listeners = new Map();
@@ -454,11 +479,20 @@ test('popup saves and clears one element page without sending its URL', async ()
     storage: { local: {
       get: async key => ({ [key]: stored.get(key) }),
       set: async values => {
-        for (const [key, value] of Object.entries(values)) stored.set(key, value);
+        for (const [key, value] of Object.entries(values)) {
+          if (key === 'onshapeKeyboardMotionEnabled' && value === false &&
+              failDisableStore) throw new Error('storage write failed');
+          stored.set(key, value);
+        }
       },
       remove: async key => { stored.delete(key); }
     } },
-    runtime: { sendMessage: async message => { messages.push(message); } }
+    runtime: { sendMessage: async message => {
+      messages.push(message);
+      if (message.type === 'keyboardMotionChanged' &&
+          (message.enabled ? failEnableMessage : failDisableMessage))
+        throw new Error('background unavailable');
+    } }
   };
   const context = vm.createContext({
     chrome, URL,
@@ -494,4 +528,32 @@ test('popup saves and clears one element page without sending its URL', async ()
   assert.equal(stored.get('onshapeKeyboardMotionEnabled'), false);
   assert.equal(stored.size, 1);
   assert.equal(messages.length, 4);
+
+  failEnableMessage = true;
+  keyboardMotion.checked = true;
+  await keyboardMotion.fire('change');
+  assert.equal(stored.get('onshapeKeyboardMotionEnabled'), false,
+    'failed enable must roll back persisted permission');
+  assert.equal(keyboardMotion.checked, false);
+  failEnableMessage = false;
+  keyboardMotion.checked = true;
+  await keyboardMotion.fire('change');
+  assert.equal(stored.get('onshapeKeyboardMotionEnabled'), true);
+
+  failDisableMessage = true;
+  keyboardMotion.checked = false;
+  await keyboardMotion.fire('change');
+  assert.equal(stored.get('onshapeKeyboardMotionEnabled'), false,
+    'failed disable message must still clear persisted permission');
+  assert.equal(keyboardMotion.checked, false);
+
+  failDisableMessage = false;
+  keyboardMotion.checked = true;
+  await keyboardMotion.fire('change');
+  failDisableStore = true;
+  keyboardMotion.checked = false;
+  await keyboardMotion.fire('change');
+  assert.equal(stored.has('onshapeKeyboardMotionEnabled'), false,
+    'failed false write falls back to removing persisted permission');
+  assert.equal(keyboardMotion.checked, false);
 });
