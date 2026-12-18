@@ -14,9 +14,9 @@ document ID, or page content is forwarded to the desktop app.
 | Onshape document versus inactive tab | Passed: a focused Part Studio produced an active signal; switching focus cleared it. The dashboard is excluded by the URL filter in automated tests. |
 | Two Chrome windows | Passed: the physical LCD and desktop profile followed Onshape → Global → Onshape across the two windows. The browser identity is tied to the focused window, not to `chrome.exe` alone. |
 | Switching delay | The first two-heartbeat version felt slow. A short confirmation after tab/window changes made the LCD switch noticeably quicker in a live retest. |
-| Numbered shortcut keys | Passed for numbered key 1 tap (Create Sketch) and key 5 hold (Shortcut toolbar), once each with matching LCD labels. Other tap/hold pairs remain unverified. |
+| Numbered shortcut keys | In the December 18 preview.14 retest, Part Studio taps 1–5 started Create Sketch, Extrude, Revolve, Fillet, and Search tools once each. Holds 1–5 performed Undo, Redo, Copy, Paste, and Shortcut toolbar once each. The LCD labels/icons matched. Assembly key 1, 2, and 5 tap/hold pairs worked, as did key 4 hold. Key 3 tap/hold and key 4 tap remain inconclusive with only one object in the test assembly. |
 | Dedicated base views | The user tested the configured view keys, including tap and hold, in the disposable Part Studio and reported that they work. The 90° roll keys are explicitly unassigned because [Onshape's published shortcuts](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm) do not provide the same camera roll. |
-| Part Studio, Assembly, Drawing context | No automatic element-type detection. Source schema 19 supplies editable manual pages for all three types; live switching and action checks are pending. |
+| Part Studio, Assembly, Drawing context | Preview.14 supplies editable manual pages for all three types. Selecting and saving Assembly keeps that page selected across Onshape tabs; it does not detect the tab type. Per-element saved page selection is under source development and has not passed a live check. |
 | Mouse-gesture motion experiment | Failed as a usable integration on Windows 11: a disposable Part Studio moved inconsistently, the ordinary pointer drifted, and the user observed an apparent click. The final 25-second diagnostic run recorded 459 cap frames, six synthetic drags, 50 pointer moves, and five wheel sends; those counts do not establish smooth camera navigation. Live injection is now disabled in source. |
 | Six-axis Onshape motion | Not implemented. The site profile supplies button shortcuts only; the mouse-gesture experiment cannot provide continuous roll or simultaneous pan and rotation. |
 
@@ -56,10 +56,11 @@ remain partial evidence; they do not establish complete navigation.
 3. **Buttons and contexts:** test all five numbered tap/hold pairs, dedicated
    view keys and their holds, and any assigned mode keys against the active LCD
    labels/icons. Check Part Studio, Assembly, Drawing, and sketch editing
-   separately. The current source build uses a saved manual context selector;
-   verify that it changes both the live LCD and numbered keys, and test the
-   unknown-context fallback. Only two numbered actions and the configured
-   base view shortcuts have passed so far.
+   separately. Preview.14 uses a saved manual context selector; verify that it
+   changes both the live LCD and numbered keys, and test the unknown-context
+   fallback. Part Studio's ten numbered actions, Assembly keys 1, 2, and 5
+   tap/hold plus key 4 hold, and the configured base view shortcuts have passed
+   so far.
 4. **Recovery and endurance:** restart the browser, extension, native host,
    desktop app, and USB device independently. Confirm each recovers without
    stale input or duplicate motion; leave a disposable document active for at
