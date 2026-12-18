@@ -91,8 +91,8 @@ selects Bottom, Back, and Left. The five numbered physical keys report
 distinct held HID IDs 18–22, which run their corresponding held mappings; base
 view keys use a 500 ms software hold.
 
-The core-only installer includes these Fusion mappings but no private add-in
-files. Install the matching private Fusion add-in to enable six-axis navigation
+The core-only installer includes these Fusion mappings but no add-in files.
+Install the matching separate Fusion add-in to enable six-axis navigation
 and tool commands.
 
 When the Fusion profile is selected or Fusion is in front, a banner
@@ -100,7 +100,7 @@ distinguishes missing add-in files, an incomplete standard-folder copy, and
 files present but disconnected. A custom add-in location can work even when no
 files appear in the standard folders; a live connection clears the banner.
 
-The private Fusion add-in reports an active sketch. Then function keys 13–17
+The Fusion add-in reports an active sketch. Then function keys 13–17
 tap for Line (`L`), Rectangle (`R`), Circle (`C`), Dimension (`D`), and Project
 (`P`). You can edit mappings separately on every Fusion tab or Sketch page.
 

@@ -46,7 +46,7 @@ The installer does not stage the source-only INF, a locally exported driver, or 
 ## 1.0 release-candidate gate
 
 Use `1.0.0-rc.1` for the acceptance build and reserve `1.0.0` for a build that
-passes the gates. Build the core and private Fusion installers separately from
+passes the gates. Build the core and Fusion installers separately from
 recorded source commits; a combined personal installer remains local-only.
 Repeat the deferred Fusion and SolidCraft physical checks, then test the exact
 downloaded installer assets, clean installation and rollback on Windows 10 and

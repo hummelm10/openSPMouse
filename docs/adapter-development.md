@@ -103,7 +103,7 @@ shell command or an arbitrary script path.
 SolidCraft illustrates two channels: a device-app bridge for motion and an
 authenticated control channel for tools and context. MitCad uses its documented
 MCP CLI over stdio and an explicit Native/MCP ownership choice. Fusion uses a
-separate private add-in that applies camera updates and acknowledges tool
+separate add-in that applies camera updates and acknowledges tool
 requests over a loopback bridge. These are examples of adapter shapes, not a
 universal CAD protocol. See the [application plan](app-support-plan.md) and
 the [Fusion](fusion-verification.md), [MitCad](mitcad-verification.md), and
@@ -127,5 +127,5 @@ the [Fusion](fusion-verification.md), [MitCad](mitcad-verification.md), and
 Only original code and artwork may enter this repository. Do not copy vendor
 drivers, SDK code, binaries, or vendor profile defaults. The core is
 GPL-3.0-only. A separately distributed add-in hosted by proprietary software
-needs its own license and distribution review; the private Fusion add-in has a
+needs its own license and distribution review; the separate Fusion add-in has a
 narrow linking exception and must stay out of the core repository.

@@ -10,7 +10,7 @@ Onshape may connect to a compatible service without the OpenSPMouse Chrome exten
 
 ## Isolation and implementation boundary
 
-- Keep any compatible local service and installer in a separate **private** `openSPMouse-onshape` repository. The core repository keeps its independent HID input, profiles, and browser identity extension. A personal build could combine the two checked-out commits, as with the private Fusion add-in.
+- Keep any compatible local service and installer in a separate **private** `openSPMouse-onshape` repository. The core repository keeps its independent HID input, profiles, and browser identity extension. A personal build could combine the two checked-out commits, as with the separate Fusion add-in.
 - Write a protocol observation record and implementation specification before coding. Implement original code from that specification. Do not copy vendor SDK, driver, browser client, third-party bridge source, artwork, certificates, or captured private data into either repository.
 - Use a versioned local IPC boundary from the core to the service for normalized motion and active-target state. The service must not read the HID device directly or compete with the core. An Onshape disconnect must not stop Fusion, MitCad, SolidCraft, or the LCD applets.
 - Keep the service off by default until a disposable-document test validates the exact installed browser and Onshape version. The extension alone and preview.15 do not provide cap navigation; preview.16's limited keyboard fallback does not provide full six-axis motion.

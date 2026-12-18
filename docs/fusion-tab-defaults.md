@@ -1,6 +1,6 @@
 # Fusion Design starter pages
 
-The private Fusion add-in reports the active Design toolbar tab as
+The Fusion add-in reports the active Design toolbar tab as
 `fusion.tab.<lowercase toolbar ID>`. While a sketch is being edited, it reports
 `fusion.sketch` first. OpenSPMouse stores those contexts in the Autodesk Fusion
 profile. The following defaults came from a local capture of Fusion's public

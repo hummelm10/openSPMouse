@@ -12,8 +12,8 @@ live 320×240 display preview. Its LCD applets include the function-key page, a
 picture slideshow using user-selected images, and a moving digital clock.
 
 SolidCraft and MitCad use native navigation bridges. The Autodesk Fusion
-add-in is maintained in a separate private repository and is excluded from
-this repository's history.
+add-in is maintained in a separate repository and is excluded from this
+repository's history.
 
 The stable 1.0 target is six-axis navigation in Fusion, MitCad, and SolidCraft, plus the core profiles and LCD features. Onshape remains an experimental shortcut integration; its current browser setup is not included in the installer and full six-axis navigation is still research.
 
@@ -35,14 +35,14 @@ checklist](docs/installer-test-checklist.md) for clean-install checks and the
 
 Windows 10 x64 compatibility remains a target, but a physical Windows 10 test is still pending. [Microsoft's current .NET 10 support list](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions) limits Windows 10 support to LTSC and Enterprise editions.
 
-For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5)
-from its private repository. The core installer has Fusion mappings but no
+For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.6)
+from its repository. The core installer has Fusion mappings but no
 add-in files. It warns when those files are missing. If they are installed, it
 warns about a disconnected add-in only while Fusion is running. The combined
 core/Fusion bundle is for local testing and is not a GitHub release.
 
-Release links follow each repository's visibility. The Fusion add-in repository
-is currently private and requires access.
+Release links follow each repository's visibility. If a release page is not
+accessible, check whether you have access to that repository.
 
 ## Build and run
 
@@ -78,7 +78,7 @@ For legacy-software warnings, profiles, application pages, LCD applets, and scre
 | --- | --- | --- |
 | SolidCraft | Device-app motion bridge on `127.0.0.1:8765` and authenticated local tool/context channel | Enable **Navigate with the 3D mouse** and **Navigate with a device app** under 3D mouse settings, plus **Assistant → Agents through MCP → Let AI agents connect** for tools and pages. Apply the SolidCraft settings. See [SolidCraft setup and verification](docs/solidcraft-verification.md). |
 | MitCad | `mitcad-cli.exe mcp --connect` bridge by default; optional native device mode | Turn off MitCad's own 3D mouse input when using the starter MCP Bridge profile, so each movement and button runs once. Native mode gives MitCad sole control of motion and buttons; OpenSPMouse mappings are inactive and its LCD page is informational. Turn MitCad's device input back on for that mode. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
-| Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the separate Fusion add-in from its private release. The core app retains its Fusion profile when the add-in is absent. |
+| Autodesk Fusion | Separate loopback add-in on `127.0.0.1:39030` | Install the separate Fusion add-in release. The core app retains its Fusion profile when the add-in is absent. |
 | Onshape (experimental) | Verified active-document signal from an optional Chrome/Edge extension and native host | The installer includes editable Part Studio, Assembly, and Drawing shortcut pages and an off-by-default, limited keyboard cap fallback for Part Studio and Assembly. The [browser bridge source](experiments/onshape-browser/README.md) must still be installed manually; it is not set up by the installer. The fallback has no roll or simultaneous axes. Full six-axis Onshape navigation is still a [research task](docs/onshape-feasibility.md). |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 

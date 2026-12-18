@@ -15,18 +15,17 @@ for this device. Local raw captures and a user's 3DxWare XML files belong under
 ignored `captures/raw/` or `local-data/`, never in commits.
 
 The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives
-in the separate private `openSPMouse-fusion` repository, checked out at ignored
+in the separate `openSPMouse-fusion` repository, checked out at ignored
 `fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking
-exception. Core and Fusion have separate prerelease installers; the Fusion
-repository remains private, and combined builds are local-only. No public
-release of the add-in is planned until Autodesk API distribution terms are
-resolved.
+exception. Core and Fusion have separate prerelease installers; combined builds
+are local-only. No public release of the add-in is planned until Autodesk API
+distribution terms are resolved.
 
 ## Application routing
 
 Application integrations are explicit. SolidCraft uses its device-app
 navigation bridge; MitCad uses its local `mcp --connect` interface; Autodesk
-Fusion uses the original private add-in. Generic profiles provide button
+Fusion uses the original separate add-in. Generic profiles provide button
 shortcuts, not universal six-axis CAD navigation. The foreground executable or
 verified browser tab selects the active profile. A per-app page can then follow
 the CAD application's context when that integration provides one.

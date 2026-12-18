@@ -1,6 +1,6 @@
 # Separate installer test checklist
 
-Use the two separate GitHub prereleases: the published [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.16) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5) from its private repository. The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. Preview.15 was upgraded over preview.14 on the Windows 11 development PC with the saved profile and LCD connection intact. Preview.16 has not yet been installed or physically checked. This checklist covers follow-up clean-install checks; Windows 10 remains untested.
+Use the two separate GitHub prereleases: the published [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.16) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.6). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. Preview.15 was upgraded over preview.14 on the Windows 11 development PC with the saved profile and LCD connection intact. Preview.16 has not yet been installed or physically checked. This checklist covers follow-up clean-install checks; Windows 10 remains untested.
 
 ## Before installing
 
@@ -19,7 +19,7 @@ Use the two separate GitHub prereleases: the published [OpenSPMouse core install
 
 ## Install and check Fusion separately
 
-1. Download the Fusion-only EXE from the private Fusion repository's prerelease and install it while Fusion is closed.
+1. Download the Fusion-only EXE from its separate prerelease and install it while Fusion is closed.
 2. With its files complete and Fusion still closed, the missing/disconnected banner should be absent. Open Fusion with a design. While Fusion is starting, the banner may briefly say **add-in not connected**; it should disappear after its auto-started add-in connects.
 3. Check smooth cap pan/zoom/rotation, one dedicated view key, a numbered tap and hold action, and a Design tab or Sketch LCD page change. Close Fusion. The disconnected banner should disappear; it should return only if Fusion is running and the add-in fails to connect.
 
