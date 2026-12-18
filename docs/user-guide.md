@@ -247,9 +247,10 @@ opens its window so the controls remain available.
 
 Closing the desktop window hides OpenSPMouse in the tray and leaves its LCD
 page running. Choosing **Exit** from the tray ends the app and draws a subdued
-**Stopped** frame with the project mark on the LCD. If the display is
-disconnected or its final USB write fails, the previous image may remain until
-the next connection or power cycle.
+**Stopped** frame on the LCD. The current source build adds the project mark,
+shown below; preview.15 still has the earlier text-only frame. If the display
+is disconnected or its final USB write fails, the previous image may remain
+until the next connection or power cycle.
 
 ![OpenSPMouse project mark above the Stopped message on the LCD after Exit](images/stopped.png)
 
