@@ -17,6 +17,7 @@ shortcuts could provide a pointer-free limited-navigation prototype. They do
 not supply camera roll, proportional speed, or simultaneous six-axis motion.
 
 The existing browser navigation path uses a local 3Dconnexion service:
+[3Dconnexion lists `3DxNLServer` as a driver component](https://3dconnexion.com/uk/support/faq/which-components-are-included-in-the-driver/).
 [3Dconnexion's Onshape troubleshooting guide](https://3dconnexion.com/cl/support/faq/no-navigation-in-onshape/)
 names `3DxNLServer` and `127.51.68.120:8181`, and its
 [certificate note](https://3dconnexion.com/uk/support/faq/certification-practice-statement/)
@@ -58,9 +59,11 @@ directs API integration questions to its Partner Development team. The
    passed; several other Drawing actions need a more conclusive drawing.
    The prototype extension now lets a user save a page type for each Onshape
    document element. The element IDs stay in browser storage, and only the
-   selected page name reaches OpenSPMouse. This saved-page handoff passed
-   automated tests but still needs a live reload and tab-switch test. The
-   installed preview.14 has only a manual page choice.
+   selected page name reaches OpenSPMouse. The saved-page handoff passed
+   automated tests and live switching across Part Studio, Assembly, and
+   Drawing, another Chrome window, an extension reload, and desktop restart.
+   The private preview.15 core installer has these changes, while the extension
+   and native host are still manually installed experiments.
 3. **Prototype six-axis navigation separately — rejected for live use.** A
    source-only experiment translated cap motion into Onshape's [documented
    mouse navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm)
@@ -69,8 +72,10 @@ directs API integration questions to its Partner Development team. The
    cannot provide simultaneous pan and rotation or continuous roll. Live
    injection is disabled, and the experiment is excluded from installers. The
    existing 3Dconnexion local-service protocol is a research lead, not an
-   approved extension point. Do not capture or implement that internal
-   protocol without an authorization and terms review. The unsent
+   approved extension point. Keep any protocol research and original service
+   implementation isolated in a private repository and review the applicable
+   terms before distribution. The [native bridge plan](onshape-native-bridge-plan.md)
+   records the architecture and safety gates. The unsent
    [Onshape inquiry draft](onshape-integration-inquiry.md) asks for a sanctioned
    continuous camera path and distribution guidance. A pointer-free keyboard
    adapter remains a possible limited fallback, but must be opt-in and tested
