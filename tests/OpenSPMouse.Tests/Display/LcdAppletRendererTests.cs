@@ -135,6 +135,48 @@ public sealed class LcdAppletRendererTests
     }
 
     [Fact]
+    public void StoppedFrameKeepsBrandMarkAndStatusInsideTheDisplay()
+    {
+        RunOnSta(() =>
+        {
+            var frame = LcdAppletRenderer.RenderStopped().Rgb565;
+            var amberMarkPixels = 0;
+            var tealMarkPixels = 0;
+            var cyanStatusPixels = 0;
+
+            for (var y = 0; y < SpacePilotProDisplay.Height; y++)
+            for (var x = 0; x < SpacePilotProDisplay.Width; x++)
+            {
+                var offset = (y * SpacePilotProDisplay.Width + x) * 2;
+                var pixel = frame[offset] | frame[offset + 1] << 8;
+                var red = ((pixel >> 11) & 0x1f) * 255 / 31;
+                var green = ((pixel >> 5) & 0x3f) * 255 / 63;
+                var blue = (pixel & 0x1f) * 255 / 31;
+
+                if (x is >= 112 and <= 208 && y is >= 15 and <= 97)
+                {
+                    if (red > green + 30 && green > blue + 25 && red > 80)
+                        amberMarkPixels++;
+                    if (green > red + 30 && green > blue + 20 && green > 50)
+                        tealMarkPixels++;
+                }
+                if (x is >= 90 and <= 230 && y is >= 160 and <= 197 &&
+                    blue > red + 25 && green > red + 15)
+                    cyanStatusPixels++;
+
+                // The exit message stays away from the LCD's outer edge.
+                if (x < 8 || x >= SpacePilotProDisplay.Width - 8 ||
+                    y < 8 || y >= SpacePilotProDisplay.Height - 8)
+                    Assert.InRange(Math.Max(red, Math.Max(green, blue)), 0, 16);
+            }
+
+            Assert.True(amberMarkPixels > 30, "The project mark lost its amber orbit");
+            Assert.True(tealMarkPixels > 30, "The project mark lost its teal orbit");
+            Assert.True(cyanStatusPixels > 30, "The Stopped status is missing");
+        });
+    }
+
+    [Fact]
     public void OptionalAppletFramesCanBeExportedForVisualInspection()
     {
         var directory = Environment.GetEnvironmentVariable("OPENSPMOUSE_LCD_APPLET_PREVIEW_DIR");

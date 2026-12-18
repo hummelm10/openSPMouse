@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Resource Include="..\..\assets\branding\openspmouse.ico" Link="Assets\openspmouse.ico" />
+    <EmbeddedResource Include="..\..\assets\branding\openspmouse-mark.png" LogicalName="OpenSPMouse.App.Assets.openspmouse-mark.png" />
     <Content Include="Assets\ButtonIcons\*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

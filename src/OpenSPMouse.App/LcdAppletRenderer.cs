@@ -27,6 +27,7 @@ internal static class LcdAppletRenderer
     private static readonly Color Panel = Color.FromRgb(21, 39, 57);
     private static readonly Color Cyan = Color.FromRgb(111, 205, 254);
     private static readonly Color Muted = Color.FromRgb(178, 203, 222);
+    private static readonly Lazy<BitmapSource> StoppedBrandMark = new(LoadBrandMark);
 
     // Every picture and clock content element moves with its page. These small
     // shifts avoid a permanently fixed caption or clock position on the LCD.
@@ -180,13 +181,32 @@ internal static class LcdAppletRenderer
     {
         dc.DrawRectangle(Brush(Color.FromRgb(3, 7, 12)), null,
             new Rect(0, 0, Width, Height));
+        dc.PushOpacity(0.62);
+        dc.DrawImage(StoppedBrandMark.Value, new Rect(119, 15, 82, 82));
+        dc.Pop();
         dc.DrawLine(new Pen(Brush(Color.FromRgb(31, 69, 83)), 1),
-            new Point(64, 140), new Point(256, 140));
-        Text(dc, "OpenSPMouse", 24, 87, 27, Brush(Muted), 272,
+            new Point(64, 151), new Point(256, 151));
+        Text(dc, "OpenSPMouse", 24, 105, 27, Brush(Muted), 272,
             TextAlignment.Center);
-        Text(dc, "Stopped", 60, 151, 18, Brush(Cyan), 200,
+        Text(dc, "Stopped", 60, 163, 18, Brush(Cyan), 200,
             TextAlignment.Center);
     });
+
+    private static BitmapSource LoadBrandMark()
+    {
+        const string resourceName = "OpenSPMouse.App.Assets.openspmouse-mark.png";
+        using var stream = typeof(LcdAppletRenderer).Assembly
+            .GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Missing embedded branding asset: {resourceName}");
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.DecodePixelWidth = 164;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
 
     private static void DrawChoice(DrawingContext dc, LcdAppletPage page,
         LcdAppletPage selected, double top, string label)
