@@ -746,9 +746,9 @@ public partial class MainWindow : Window
             catch { executable = process.ProcessName + ".exe"; }
         }
         catch { return; }
-        var webOrigin = _browserTabs.VerifiedOrigin(hwnd, executable);
-        var browserPage = webOrigin is null ? null :
-            _browserTabs.VerifiedPage(hwnd, executable);
+        var browserTarget = _browserTabs.VerifiedTarget(hwnd, executable);
+        var webOrigin = browserTarget?.Origin;
+        var browserPage = browserTarget?.Page;
         var targetProfile = _profiles.ForForegroundTarget(executable, webOrigin);
         if (string.Equals(executable, _activeExecutable, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(webOrigin, _activeWebOrigin, StringComparison.OrdinalIgnoreCase) &&

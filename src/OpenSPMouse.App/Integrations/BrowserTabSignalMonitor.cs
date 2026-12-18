@@ -35,6 +35,11 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
         _state.VerifiedPage((long)RootWindow(foregroundWindow),
             foregroundExecutable, _clock.Elapsed, maximumAge);
 
+    internal (string Origin, string? Page)? VerifiedTarget(nint foregroundWindow,
+        string? foregroundExecutable, TimeSpan? maximumAge = null) =>
+        _state.VerifiedTarget((long)RootWindow(foregroundWindow),
+            foregroundExecutable, _clock.Elapsed, maximumAge);
+
     private async Task ReceiveLoopAsync()
     {
         while (!_stop.IsCancellationRequested)
@@ -242,6 +247,10 @@ internal sealed class BrowserTabSignalState
     internal string? VerifiedPage(long foregroundWindow, string? foregroundExecutable,
         TimeSpan now, TimeSpan? maximumAge = null)
         => Verified(foregroundWindow, foregroundExecutable, now, maximumAge)?.Page;
+
+    internal (string Origin, string? Page)? VerifiedTarget(long foregroundWindow,
+        string? foregroundExecutable, TimeSpan now, TimeSpan? maximumAge = null)
+        => Verified(foregroundWindow, foregroundExecutable, now, maximumAge);
 
     private (string Origin, string? Page)? Verified(long foregroundWindow,
         string? foregroundExecutable, TimeSpan now, TimeSpan? maximumAge)

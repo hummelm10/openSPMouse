@@ -60,13 +60,18 @@ public sealed class BrowserTabSignalTests
         state.Apply(signal, TimeSpan.FromSeconds(1));
         Assert.Null(state.VerifiedPage(12345, "chrome.exe", TimeSpan.FromSeconds(1)));
         state.Apply(signal, TimeSpan.FromSeconds(2));
+        Assert.Equal(("https://cad.onshape.com", "assembly"),
+            state.VerifiedTarget(12345, "chrome.exe", TimeSpan.FromSeconds(2)));
         Assert.Equal("assembly", state.VerifiedPage(12345, "chrome.exe",
             TimeSpan.FromSeconds(2)));
         Assert.Null(state.VerifiedPage(12345, "msedge.exe", TimeSpan.FromSeconds(2)));
 
         state.Apply(signal with { Page = "drawing" }, TimeSpan.FromSeconds(3));
+        Assert.Null(state.VerifiedTarget(12345, "chrome.exe", TimeSpan.FromSeconds(3)));
         Assert.Null(state.VerifiedPage(12345, "chrome.exe", TimeSpan.FromSeconds(3)));
         state.Apply(signal with { Page = "drawing" }, TimeSpan.FromSeconds(4));
+        Assert.Equal(("https://cad.onshape.com", "drawing"),
+            state.VerifiedTarget(12345, "chrome.exe", TimeSpan.FromSeconds(4)));
         Assert.Equal("drawing", state.VerifiedPage(12345, "chrome.exe",
             TimeSpan.FromSeconds(4)));
         Assert.Null(state.VerifiedPage(12345, "chrome.exe", TimeSpan.FromSeconds(10)));
