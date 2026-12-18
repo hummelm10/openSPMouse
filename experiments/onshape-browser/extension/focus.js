@@ -37,12 +37,19 @@ function notifyIfChanged() {
 }
 
 document.addEventListener("pointerdown", event => {
+  const hitPath = typeof event.composedPath === "function"
+    ? event.composedPath() : [event.target];
   graphicsArmed = [...document.querySelectorAll("canvas")].some(canvas => {
     const bounds = canvas.getBoundingClientRect();
-    return bounds.width >= 200 && bounds.height >= 150 &&
+    return hitPath.includes(canvas) &&
+      bounds.width >= 200 && bounds.height >= 150 &&
       event.clientX >= bounds.left && event.clientX <= bounds.right &&
       event.clientY >= bounds.top && event.clientY <= bounds.bottom;
   });
+  notifyIfChanged();
+}, true);
+document.addEventListener("contextmenu", () => {
+  graphicsArmed = false;
   notifyIfChanged();
 }, true);
 document.addEventListener("focusin", () => {

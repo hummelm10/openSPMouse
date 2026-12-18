@@ -285,7 +285,8 @@ test('focus script arms only after a graphics click and disarms for text or brow
   }
 
   assert.equal(ready(), false);
-  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100,
+    target: canvas, composedPath: () => [canvas, document] });
   assert.equal(ready(), true);
   assert.equal(JSON.stringify(runtimeMessages),
     '[{"type":"keyboardFocusChanged"}]');
@@ -295,7 +296,8 @@ test('focus script arms only after a graphics click and disarms for text or brow
   documentEvents.get('focusin')();
   assert.equal(ready(), false);
   document.activeElement = canvas;
-  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100,
+    target: canvas, composedPath: () => [canvas, document] });
   assert.equal(ready(), true);
   document.activeElement = { tagName: 'DIV', isContentEditable: false,
     closest: () => null,
@@ -304,13 +306,24 @@ test('focus script arms only after a graphics click and disarms for text or brow
   documentEvents.get('focusin')();
   assert.equal(ready(), false, 'shadow DOM editing field suspends motion');
   document.activeElement = canvas;
-  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100,
+    target: canvas, composedPath: () => [canvas, document] });
   assert.equal(ready(), true);
   document.visibilityState = 'hidden';
   documentEvents.get('visibilitychange')();
   assert.equal(ready(), false, 'switching tabs disarms the prior viewport');
   document.visibilityState = 'visible';
-  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100,
+    target: canvas, composedPath: () => [canvas, document] });
+  assert.equal(ready(), true);
+  documentEvents.get('contextmenu')();
+  assert.equal(ready(), false, 'a context menu disarms navigation');
+  const overlay = { tagName: 'DIV' };
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100,
+    target: overlay, composedPath: () => [overlay, document] });
+  assert.equal(ready(), false, 'an overlay inside canvas bounds cannot arm');
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100,
+    target: canvas, composedPath: () => [canvas, document] });
   assert.equal(ready(), true);
   focused = false;
   windowEvents.get('blur')();
@@ -318,7 +331,8 @@ test('focus script arms only after a graphics click and disarms for text or brow
   focused = true;
   windowEvents.get('focus')();
   assert.equal(ready(), false, 'returning from the address bar needs a new graphics click');
-  documentEvents.get('pointerdown')({ clientX: 700, clientY: 100 });
+  documentEvents.get('pointerdown')({ clientX: 700, clientY: 100,
+    target: canvas, composedPath: () => [canvas, document] });
   assert.equal(ready(), false);
   assert.equal(JSON.stringify(runtimeMessages).includes(documentId), false);
 });
