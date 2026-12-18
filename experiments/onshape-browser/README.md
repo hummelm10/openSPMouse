@@ -4,8 +4,11 @@ This prototype reports whether the focused Chrome or Edge tab has an Onshape
 document open at `https://cad.onshape.com`. Its toolbar popup also lets you save
 whether each document element is a Part Studio, Assembly, or Drawing. Returning
 to that element restores its LCD page. The dashboard and unrelated tabs produce
-an inactive signal. It does not read document contents, inject a page script,
-send SpacePilot motion, or control Onshape's camera. It is **not** part of the
+an inactive signal. It does not read document contents, modify Onshape's page
+scripts, or control its camera directly. A new opt-in desktop experiment can turn
+cap motion into Onshape's documented keyboard navigation in a saved Part Studio
+or Assembly. That fallback selects one axis at a time and cannot roll the view
+or provide simultaneous six-axis navigation. It is **not** part of the
 OpenSPMouse installer or a released Onshape integration.
 
 The Manifest V3 extension has `nativeMessaging`, `storage`, and the narrow
@@ -33,17 +36,29 @@ browser process, window ID continuity, origin, and heartbeat age. The internal
 browser-window ID has no public Windows HWND mapping and is only an advisory
 signal; a live test is still required.
 
+The extension also loads a minimal content script on the exact Onshape origin.
+It reports a **boolean only** after the user clicks a large graphics canvas;
+clicking outside the canvas, switching tabs, focusing a text field (including
+inside a shadow root), or focusing browser controls disarms keyboard navigation.
+The script reads no model data, field contents, or URL. The desktop requires a
+confirmed saved Part Studio or Assembly page and a keyboard-ready signal no
+older than two seconds before each pulse. The fallback remains off by default
+in the Onshape profile's Motion tab.
+
 ## IPC contract
 
 The host connects to `OpenSPMouse.BrowserTarget.v2` and writes one
 newline-terminated UTF-8 JSON object per connection, capped at 4 KiB:
 
 ```json
-{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123456,"browserWindowId":42,"browser":"chrome.exe","page":"assembly"}
+{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123456,"browserWindowId":42,"browser":"chrome.exe","page":"assembly","keyboardReady":true}
 ```
 
 The `page` property is omitted when this element has no saved choice, and older
 extension/host builds omit it too. The desktop then uses its manual page. An
+optional `keyboardReady:true` is sent only for a saved Part Studio or Assembly
+after a graphics click; absent or false means motion is suspended. A focus
+change first revokes the old permission before an asynchronous new report.
 inactive report uses `active:false` and `origin:null`, retaining the last
 valid HWND and browser-window ID so the desktop can clear that target. The
 numeric Windows handle and browser name come from Windows, not a page script.
@@ -63,7 +78,10 @@ in Chrome or Edge developer mode, and note its extension ID. After opening a
 disposable Onshape document, use the extension's toolbar button to choose and
 save the page type for each Part Studio, Assembly, or Drawing tab. Choosing
 **Use desktop manual page** clears that tab's saved choice. Reload the extension
-after changing its source files. Copy
+after changing its source files and refresh the Onshape tabs so the focus script
+is injected. Click a model graphics canvas to arm the opt-in keyboard fallback;
+typing in a field, changing tabs, or using the browser address bar disarms it.
+Copy
 `host/host-config.example.json` to `host-config.json` beside the published
 host EXE, replacing the sample ID with that exact ID. Likewise copy
 `host/native-host-manifest.example.json` to a local JSON file and set its

@@ -1,5 +1,5 @@
-// Experimental tab identity and user-saved page type only. No content scripts,
-// page reads, or camera access.
+// Experimental tab identity and user-saved page type. The focus script sends
+// only a keyboard-ready boolean; no page content or camera data is read.
 importScripts("identity.js");
 const HOST_NAME = "com.openspmouse.browser_target";
 const ONSHAPE_ORIGIN = "https://cad.onshape.com";
@@ -37,13 +37,25 @@ async function reportFocusedTab() {
       if (elementKey) {
         const saved = await chrome.storage.local.get(elementKey);
         const page = saved[elementKey];
+        let keyboardReady = false;
+        if (Number.isInteger(tabs[0]?.id) &&
+            (page === "part-studio" || page === "assembly")) {
+          try {
+            const focus = await chrome.tabs.sendMessage(tabs[0].id,
+              { type: "keyboardFocusProbe" });
+            keyboardReady = focus?.keyboardReady === true;
+          } catch {
+            // A page opened before extension reload has no focus script.
+          }
+        }
         // Keep document IDs and queries inside the extension.
         message = {
           version: 2,
           active: true,
           origin: ONSHAPE_ORIGIN,
           browserWindowId: browserWindow.id,
-          ...(OnshapeIdentity.validPage(page) ? { page } : {})
+          ...(OnshapeIdentity.validPage(page) ? { page } : {}),
+          ...(keyboardReady ? { keyboardReady: true } : {})
         };
       }
     }
@@ -119,6 +131,8 @@ chrome.tabs.onRemoved.addListener(reportAfterTabChange);
 chrome.windows.onFocusChanged.addListener(reportAfterTabChange);
 chrome.runtime.onMessage.addListener(message => {
   if (message?.type === "savedPageChanged") reportAfterTabChange();
+  // Revoke a prior keyboard-ready signal before the asynchronous focus probe.
+  if (message?.type === "keyboardFocusChanged") reportAfterTabChange();
 });
 chrome.runtime.onStartup.addListener(connectHost);
 chrome.runtime.onInstalled.addListener(connectHost);

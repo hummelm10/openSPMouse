@@ -30,6 +30,30 @@ public sealed class HostProtocolTests
         Assert.Equal(page, snapshot.Page);
     }
 
+    [Fact]
+    public void KeyboardReadyIsOnlyAcceptedForSaved3dPageAndClearsWithoutChangingPage()
+    {
+        var json = Encoding.UTF8.GetBytes(
+            """{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":23,"page":"assembly","keyboardReady":true}""");
+        Assert.True(HostProtocol.TryParseSnapshot(json, out var snapshot));
+        Assert.True(snapshot.KeyboardReady);
+        var tracker = new BrowserReportTracker();
+        var active = Assert.Single(tracker.Apply(snapshot, 1001, "chrome.exe"));
+        Assert.True(active.KeyboardReady);
+        var suspended = Assert.Single(tracker.Apply(snapshot with { KeyboardReady = false },
+            1001, "chrome.exe"));
+        Assert.True(suspended.Active);
+        Assert.Equal("assembly", suspended.Page);
+        Assert.False(suspended.KeyboardReady);
+
+        Assert.False(HostProtocol.TryParseSnapshot(Encoding.UTF8.GetBytes(
+            """{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":23,"page":"drawing","keyboardReady":true}"""), out _));
+        Assert.False(HostProtocol.TryParseSnapshot(Encoding.UTF8.GetBytes(
+            """{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":23,"keyboardReady":true}"""), out _));
+        Assert.False(HostProtocol.TryParseSnapshot(Encoding.UTF8.GetBytes(
+            """{"version":2,"active":false,"browserWindowId":23,"keyboardReady":true}"""), out _));
+    }
+
     [Theory]
     [InlineData("sketch")]
     [InlineData("assembly;cmd")]

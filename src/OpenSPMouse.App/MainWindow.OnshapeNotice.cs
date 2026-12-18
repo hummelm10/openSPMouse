@@ -28,11 +28,15 @@ public partial class MainWindow
 
         if (activeOnshape)
         {
-            OnshapeSetupNoticeTitle.Text = "Onshape shortcuts active · experimental";
-            OnshapeSetupNoticeText.Text =
-                "The focused Onshape document is connected. Label each tab once from " +
-                "the browser extension icon to follow its page; unlabeled tabs use " +
-                "the page selected in Buttons. Six-axis cap navigation is unavailable.";
+            var keyboard = _activeProfile.OnshapeKeyboardMotionEnabled;
+            OnshapeSetupNoticeTitle.Text = keyboard
+                ? "Onshape keyboard cap navigation · experimental"
+                : "Onshape shortcuts active · experimental";
+            OnshapeSetupNoticeText.Text = keyboard
+                ? "The focused Onshape document is connected. Click its graphics canvas to arm limited keyboard navigation on a saved Part Studio or Assembly page. Editing fields and browser controls suspend it. Roll and simultaneous six-axis motion are unavailable."
+                : "The focused Onshape document is connected. Label each tab once from " +
+                  "the browser extension icon to follow its page; unlabeled tabs use " +
+                  "the page selected in Buttons. Six-axis cap navigation is unavailable.";
         }
         else if (HasOnshapeNativeHostRegistration())
         {

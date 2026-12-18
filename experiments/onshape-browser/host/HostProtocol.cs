@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace OpenSPMouse.OnshapeBrowserHost;
 
 public readonly record struct BrowserSnapshot(bool Active, string? Origin,
-    int BrowserWindowId, string? Page = null);
+    int BrowserWindowId, string? Page = null, bool KeyboardReady = false);
 
 public readonly record struct BrowserTargetReport(
     [property: JsonPropertyName("version")] int Version,
@@ -15,7 +15,9 @@ public readonly record struct BrowserTargetReport(
     [property: JsonPropertyName("browserWindowId")] int BrowserWindowId,
     [property: JsonPropertyName("browser")] string Browser,
     [property: JsonPropertyName("page")]
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Page = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Page = null,
+    [property: JsonPropertyName("keyboardReady")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool KeyboardReady = false);
 
 /// <summary>
 /// Clear a previous browser window before changing target. The extension's
@@ -39,13 +41,15 @@ public sealed class BrowserReportTracker
             !string.Equals(previous.Browser, browser,
                 StringComparison.OrdinalIgnoreCase)))
         {
-            reports.Add(previous with { Active = false, Origin = null, Page = null });
+            reports.Add(previous with { Active = false, Origin = null, Page = null,
+                KeyboardReady = false });
             _last = null;
         }
         if (active)
         {
             var report = new BrowserTargetReport(2, true, snapshot.Origin,
-                foregroundWindow, snapshot.BrowserWindowId, browser!, snapshot.Page);
+                foregroundWindow, snapshot.BrowserWindowId, browser!, snapshot.Page,
+                snapshot.KeyboardReady);
             reports.Add(report);
             _last = report;
         }
@@ -91,7 +95,8 @@ public static class HostProtocol
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object ||
                 root.EnumerateObject().Any(property => property.Name is not
-                    ("version" or "active" or "origin" or "browserWindowId" or "page")) ||
+                    ("version" or "active" or "origin" or "browserWindowId" or
+                     "page" or "keyboardReady")) ||
                 !root.TryGetProperty("version", out var version) ||
                 version.ValueKind != JsonValueKind.Number ||
                 !version.TryGetInt32(out var number) || number != 2 ||
@@ -104,7 +109,8 @@ public static class HostProtocol
                 return false;
             if (active.ValueKind == JsonValueKind.False)
             {
-                if (root.TryGetProperty("page", out _)) return false;
+                if (root.TryGetProperty("page", out _) ||
+                    root.TryGetProperty("keyboardReady", out _)) return false;
                 snapshot = new BrowserSnapshot(false, null, browserWindowId);
                 return true;
             }
@@ -120,7 +126,16 @@ public static class HostProtocol
                     !IsValidPage(pageValue.GetString())) return false;
                 page = pageValue.GetString();
             }
-            snapshot = new BrowserSnapshot(true, OnshapeOrigin, browserWindowId, page);
+            var keyboardReady = false;
+            if (root.TryGetProperty("keyboardReady", out var readyValue))
+            {
+                if (readyValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    return false;
+                keyboardReady = readyValue.GetBoolean();
+                if (keyboardReady && page is not ("part-studio" or "assembly")) return false;
+            }
+            snapshot = new BrowserSnapshot(true, OnshapeOrigin, browserWindowId,
+                page, keyboardReady);
             return true;
         }
         catch (JsonException) { return false; }

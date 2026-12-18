@@ -126,6 +126,16 @@
                                                Foreground="#526B84" TextWrapping="Wrap" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
+                            <Border x:Name="OnshapeKeyboardPanel" Visibility="Collapsed" Background="#F1F6FB"
+                                    BorderBrush="#D6DEE8" BorderThickness="1" CornerRadius="5" Padding="12" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Onshape keyboard navigation · experimental" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,7"/>
+                                    <CheckBox x:Name="OnshapeKeyboardCheck" Content="Enable limited cap navigation in saved Part Studio and Assembly tabs"
+                                              Checked="OnshapeKeyboardChanged" Unchecked="OnshapeKeyboardChanged"/>
+                                    <TextBlock Text="Uses Onshape's documented keyboard controls. The cap selects one of pan, zoom, or tilt/spin at a time. Roll is unavailable. The browser extension must confirm page focus; input fields and the address bar suspend motion."
+                                               Foreground="#526B84" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                </StackPanel>
+                            </Border>
                             <ItemsControl x:Name="AxisList"><ItemsControl.ItemTemplate><DataTemplate><Grid Height="43">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition Width="290"/><ColumnDefinition Width="60"/><ColumnDefinition Width="80"/><ColumnDefinition Width="75"/></Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"/>

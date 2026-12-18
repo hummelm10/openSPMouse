@@ -27,6 +27,7 @@ async function harness() {
   let nextTimerId = 1;
   let windowValue = { id: 42, focused: true };
   let tabUrl = documentUrl;
+  let keyboardReady = false;
   const savedPages = new Map();
   const port = {
     onMessage: event(),
@@ -48,7 +49,11 @@ async function harness() {
       query: async ({ active, windowId }) => {
         assert.equal(active, true);
         assert.equal(windowId, windowValue.id);
-        return [{ url: tabUrl }];
+        return [{ id: 7, url: tabUrl }];
+      },
+      sendMessage: async (_tabId, message) => {
+        assert.equal(message.type, 'keyboardFocusProbe');
+        return { keyboardReady };
       },
       onActivated: event(),
       onUpdated: event(),
@@ -93,6 +98,7 @@ async function harness() {
     context,
     setWindow(value) { windowValue = value; },
     setTabUrl(value) { tabUrl = value; },
+    setKeyboardReady(value) { keyboardReady = value; },
     setSavedPage(url, page) {
       context.candidateUrl = url;
       const key = vm.runInContext('OnshapeIdentity.elementKey(candidateUrl)', context);
@@ -219,6 +225,102 @@ test('saved page follows an element across document versions without leaking IDs
   app.setTabUrl(documentUrl.replace(elementId, 'f'.repeat(24)));
   await app.report();
   assert.equal('page' in app.messages[0], false);
+});
+
+test('focus change revokes keyboard permission before its asynchronous probe', async () => {
+  const app = await harness();
+  app.setSavedPage(documentUrl, 'part-studio');
+  app.setKeyboardReady(true);
+  await app.report();
+  assert.equal(app.messages[0].keyboardReady, true);
+  app.messages.length = 0;
+
+  let resolveFocus;
+  app.chrome.tabs.sendMessage = () => new Promise(resolve => { resolveFocus = resolve; });
+  app.chrome.runtime.onMessage.fire({ type: 'keyboardFocusChanged' });
+  assert.deepEqual(app.messages, [
+    { version: 2, active: false, browserWindowId: 0 }
+  ], 'old keyboard permission is revoked synchronously');
+  await new Promise(resolve => setImmediate(resolve));
+  resolveFocus({ keyboardReady: false });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.messages[1].active, true);
+  assert.equal('keyboardReady' in app.messages[1], false);
+});
+
+test('focus script arms only after a graphics click and disarms for text or browser focus', async () => {
+  const focusSource = fs.readFileSync(path.join(__dirname, '..', 'extension',
+    'focus.js'), 'utf8');
+  const documentEvents = new Map();
+  const windowEvents = new Map();
+  const runtimeMessages = [];
+  let focused = true;
+  const canvas = { tagName: 'CANVAS', isContentEditable: false,
+    closest: () => null,
+    getBoundingClientRect: () => ({ left: 10, right: 610, top: 20,
+      bottom: 420, width: 600, height: 400 }) };
+  const document = {
+    activeElement: canvas,
+    visibilityState: 'visible',
+    hasFocus: () => focused,
+    querySelectorAll: selector => {
+      assert.equal(selector, 'canvas');
+      return [canvas];
+    },
+    addEventListener: (name, callback) => { documentEvents.set(name, callback); }
+  };
+  const window = { addEventListener: (name, callback) => {
+    windowEvents.set(name, callback);
+  } };
+  let probe;
+  const chrome = { runtime: {
+    onMessage: { addListener: callback => { probe = callback; } },
+    sendMessage: async message => { runtimeMessages.push(message); }
+  } };
+  vm.runInNewContext(focusSource, { chrome, document, window });
+  function ready() {
+    let response;
+    probe({ type: 'keyboardFocusProbe' }, null, value => { response = value; });
+    return response.keyboardReady;
+  }
+
+  assert.equal(ready(), false);
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  assert.equal(ready(), true);
+  assert.equal(JSON.stringify(runtimeMessages),
+    '[{"type":"keyboardFocusChanged"}]');
+
+  document.activeElement = { tagName: 'INPUT', isContentEditable: false,
+    closest: () => null };
+  documentEvents.get('focusin')();
+  assert.equal(ready(), false);
+  document.activeElement = canvas;
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  assert.equal(ready(), true);
+  document.activeElement = { tagName: 'DIV', isContentEditable: false,
+    closest: () => null,
+    shadowRoot: { activeElement: { tagName: 'TEXTAREA', isContentEditable: false,
+      closest: () => null } } };
+  documentEvents.get('focusin')();
+  assert.equal(ready(), false, 'shadow DOM editing field suspends motion');
+  document.activeElement = canvas;
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  assert.equal(ready(), true);
+  document.visibilityState = 'hidden';
+  documentEvents.get('visibilitychange')();
+  assert.equal(ready(), false, 'switching tabs disarms the prior viewport');
+  document.visibilityState = 'visible';
+  documentEvents.get('pointerdown')({ clientX: 100, clientY: 100 });
+  assert.equal(ready(), true);
+  focused = false;
+  windowEvents.get('blur')();
+  assert.equal(ready(), false);
+  focused = true;
+  windowEvents.get('focus')();
+  assert.equal(ready(), false, 'returning from the address bar needs a new graphics click');
+  documentEvents.get('pointerdown')({ clientX: 700, clientY: 100 });
+  assert.equal(ready(), false);
+  assert.equal(JSON.stringify(runtimeMessages).includes(documentId), false);
 });
 
 test('unknown stored page is not forwarded and a page change revokes the old target', async () => {

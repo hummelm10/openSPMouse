@@ -953,6 +953,9 @@ public sealed class ProfileDefinition
     public string? ManualContextId { get; set; }
     public MitCadNavigationMode MitCadNavigationMode { get; set; } =
         global::OpenSPMouse.Core.Profiles.MitCadNavigationMode.NativeDevice;
+    /// <summary>Opt-in, limited keyboard navigation for a verified Onshape document.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OnshapeKeyboardMotionEnabled { get; set; }
 
     public static ProfileDefinition CreateGlobal()
     {
@@ -1062,6 +1065,9 @@ public sealed class ProfileDefinition
             throw new InvalidDataException($"Profile '{Name}' has an unknown manual page.");
         if (!Enum.IsDefined<MitCadNavigationMode>(MitCadNavigationMode))
             throw new InvalidDataException($"Profile '{Name}' has an unsupported MitCad navigation mode.");
+        if (OnshapeKeyboardMotionEnabled && !string.Equals(WebOrigin,
+                OnshapeDefaults.Origin, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Profile '{Name}' can enable Onshape keyboard motion only for the Onshape website.");
         Axes.Validate();
     }
 }

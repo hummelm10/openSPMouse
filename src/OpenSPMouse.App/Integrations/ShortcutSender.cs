@@ -6,7 +6,10 @@ namespace OpenSPMouse.App.Integrations;
 public static class ShortcutSender
 {
     private const uint InputKeyboard = 1;
+    private const uint KeyboardExtendedKey = 0x0001;
     private const uint KeyboardKeyUp = 0x0002;
+    private static readonly int[] ModifierKeys =
+        [0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5];
 
     public static bool Send(string chord)
     {
@@ -17,11 +20,22 @@ public static class ShortcutSender
         var events = new Input[keys.Length * 2];
         for (var i = 0; i < keys.Length; i++) events[i] = Create(keys[i], false);
         for (var i = 0; i < keys.Length; i++) events[keys.Length + i] = Create(keys[keys.Length - i - 1], true);
-        return SendInput((uint)events.Length, events, Marshal.SizeOf<Input>()) == events.Length;
+        var sent = SendInput((uint)events.Length, events, Marshal.SizeOf<Input>());
+        if (sent == events.Length) return true;
+        // A partial insertion could leave a synthetic modifier or arrow down.
+        // Release every member of the chord, including the part that failed.
+        var releases = new Input[keys.Length];
+        for (var i = 0; i < keys.Length; i++)
+            releases[i] = Create(keys[keys.Length - i - 1], true);
+        _ = SendInput((uint)releases.Length, releases, Marshal.SizeOf<Input>());
+        return false;
     }
 
     public static bool KeyDown(string keyName) => SendSingle(keyName, false);
     public static bool KeyUp(string keyName) => SendSingle(keyName, true);
+
+    public static bool AnyModifierDown() =>
+        ModifierKeys.Any(key => (GetAsyncKeyState(key) & 0x8000) != 0);
 
     private static bool SendSingle(string keyName, bool up)
     {
@@ -33,8 +47,14 @@ public static class ShortcutSender
     private static Input Create(ushort key, bool up) => new()
     {
         Type = InputKeyboard,
-        Data = new InputData { Keyboard = new KeyboardInput { VirtualKey = key, Flags = up ? KeyboardKeyUp : 0 } }
+        Data = new InputData { Keyboard = new KeyboardInput
+        {
+            VirtualKey = key,
+            Flags = (up ? KeyboardKeyUp : 0) | (IsExtended(key) ? KeyboardExtendedKey : 0)
+        } }
     };
+
+    private static bool IsExtended(ushort key) => key is >= 0x21 and <= 0x28 or 0x2D or 0x2E;
 
     private static ushort ParseVirtualKey(string name)
     {
@@ -60,6 +80,9 @@ public static class ShortcutSender
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, Input[] inputs, int size);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Input { public uint Type; public InputData Data; }

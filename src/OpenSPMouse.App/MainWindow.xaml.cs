@@ -509,6 +509,7 @@ public partial class MainWindow : Window
 
     private void ReleasePressedButtons()
     {
+        _onshapeKeyboardMotion.NextChord(MotionFrame.Zero, false, _buttonClock.Elapsed);
         _longHoldTimer.Stop();
         foreach (var key in _forwardedButtons)
             _integrations.ForwardButton(new ButtonEvent(key, false));
@@ -525,6 +526,7 @@ public partial class MainWindow : Window
         if (IsMeaningfulAppletMotion(motion, _activeProfile.Axes.DeadZone) &&
             _applets.HandleCapMotion(_appletClock.Elapsed))
             RequestDisplayRefresh();
+        UpdateOnshapeKeyboardMotion(applied);
         _integrations.UpdateMotion(applied);
     }
 
@@ -816,7 +818,9 @@ public partial class MainWindow : Window
                 StringComparison.OrdinalIgnoreCase)
                 ? "Onshape · " + OnshapePageName(_activeProfile, _activeContext) +
                   (_activeBrowserPage is null ? " (manual page" : " (saved browser page") +
-                  "; shortcuts only; six-axis navigation unavailable)"
+                  (_activeProfile.OnshapeKeyboardMotionEnabled
+                      ? "; experimental keyboard cap navigation; no roll or simultaneous six-axis)"
+                      : "; shortcuts only; six-axis navigation unavailable)")
                 : _activeProfile.Name + " website shortcut profile";
 
     private void UpdateRuntimeContextStatus()
@@ -905,6 +909,7 @@ public partial class MainWindow : Window
         LoadButtonContext(_editingProfile);
         LoadButton(_editingProfile, _editingButtonKey);
         LoadMitCadMode(_editingProfile);
+        LoadOnshapeKeyboardMode(_editingProfile);
         _loadingEditor = false;
         UpdateFusionAddInNotice();
         UpdateOnshapeSetupNotice();

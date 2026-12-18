@@ -77,6 +77,32 @@ public sealed class BrowserTabSignalTests
         Assert.Null(state.VerifiedPage(12345, "chrome.exe", TimeSpan.FromSeconds(10)));
     }
 
+    [Fact]
+    public void KeyboardMotionRequiresConfirmedSaved3dPageAndFreshFocusBoolean()
+    {
+        const string json =
+            """{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":12345,"browserWindowId":7,"browser":"chrome.exe","page":"part-studio","keyboardReady":true}""";
+        Assert.True(BrowserTabSignal.TryParse(json, out var signal));
+        var state = new BrowserTabSignalState();
+        state.Apply(signal, TimeSpan.FromSeconds(1));
+        Assert.Null(state.VerifiedKeyboardTarget(12345, "chrome.exe", TimeSpan.FromSeconds(1)));
+        state.Apply(signal, TimeSpan.FromSeconds(2));
+        Assert.Equal(("https://cad.onshape.com", "part-studio"),
+            state.VerifiedKeyboardTarget(12345, "chrome.exe", TimeSpan.FromSeconds(2),
+                TimeSpan.FromSeconds(2)));
+        Assert.Null(state.VerifiedKeyboardTarget(12345, "msedge.exe", TimeSpan.FromSeconds(2)));
+        Assert.Null(state.VerifiedKeyboardTarget(12345, "chrome.exe", TimeSpan.FromSeconds(4.1),
+            TimeSpan.FromSeconds(2)));
+
+        state.Apply(signal with { KeyboardReady = false }, TimeSpan.FromSeconds(3));
+        Assert.Equal(("https://cad.onshape.com", "part-studio"),
+            state.VerifiedTarget(12345, "chrome.exe", TimeSpan.FromSeconds(3)));
+        Assert.Null(state.VerifiedKeyboardTarget(12345, "chrome.exe", TimeSpan.FromSeconds(3)));
+        state.Apply(signal with { Active = false, Origin = null, Page = null,
+            KeyboardReady = false }, TimeSpan.FromSeconds(4));
+        Assert.Null(state.VerifiedKeyboardTarget(12345, "chrome.exe", TimeSpan.FromSeconds(4)));
+    }
+
     [Theory]
     [InlineData("""{"version":1,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe"}""")]
     [InlineData("""{"version":2,"active":true,"origin":"http://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe"}""")]
@@ -89,6 +115,9 @@ public sealed class BrowserTabSignalTests
     [InlineData("not json")]
     [InlineData("""{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe","page":"injected"}""")]
     [InlineData("""{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe","documentId":"secret"}""")]
+    [InlineData("""{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe","keyboardReady":true}""")]
+    [InlineData("""{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe","page":"drawing","keyboardReady":true}""")]
+    [InlineData("""{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123,"browserWindowId":7,"browser":"chrome.exe","page":"assembly","keyboardReady":"true"}""")]
     public void RejectsInvalidOrSpoofedSiteSignals(string message)
     {
         Assert.False(BrowserTabSignal.TryParse(message, out _));

@@ -40,6 +40,11 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
         _state.VerifiedTarget((long)RootWindow(foregroundWindow),
             foregroundExecutable, _clock.Elapsed, maximumAge);
 
+    internal (string Origin, string Page)? VerifiedKeyboardTarget(nint foregroundWindow,
+        string? foregroundExecutable, TimeSpan? maximumAge = null) =>
+        _state.VerifiedKeyboardTarget((long)RootWindow(foregroundWindow),
+            foregroundExecutable, _clock.Elapsed, maximumAge);
+
     private async Task ReceiveLoopAsync()
     {
         while (!_stop.IsCancellationRequested)
@@ -142,7 +147,7 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
 
 internal readonly record struct BrowserTabSignal(
     bool Active, string? Origin, long ForegroundWindow, int BrowserWindowId,
-    string Browser, string? Page = null)
+    string Browser, string? Page = null, bool KeyboardReady = false)
 {
     internal static bool IsBrowser(string? browser) =>
         string.Equals(browser, "chrome.exe", StringComparison.OrdinalIgnoreCase) ||
@@ -162,7 +167,7 @@ internal readonly record struct BrowserTabSignal(
             if (root.ValueKind != JsonValueKind.Object ||
                 root.EnumerateObject().Any(property => property.Name is not
                     ("version" or "active" or "origin" or "foregroundWindow" or
-                     "browserWindowId" or "browser" or "page")) ||
+                     "browserWindowId" or "browser" or "page" or "keyboardReady")) ||
                 !root.TryGetProperty("version", out var version) ||
                 !version.TryGetInt32(out var number) || number != 2 ||
                 !root.TryGetProperty("active", out var active) ||
@@ -192,9 +197,22 @@ internal readonly record struct BrowserTabSignal(
                         !IsPage(pageValue.GetString())) return false;
                     page = pageValue.GetString();
                 }
+                var keyboardReady = false;
+                if (root.TryGetProperty("keyboardReady", out var readyValue))
+                {
+                    if (readyValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        return false;
+                    keyboardReady = readyValue.GetBoolean();
+                    if (keyboardReady && page is not ("part-studio" or "assembly"))
+                        return false;
+                }
+                signal = new BrowserTabSignal(true, origin,
+                    foregroundWindow, browserWindowId, browser!, page, keyboardReady);
+                return true;
             }
-            else if (root.TryGetProperty("page", out _)) return false;
-            signal = new BrowserTabSignal(active.GetBoolean(), origin,
+            else if (root.TryGetProperty("page", out _) ||
+                     root.TryGetProperty("keyboardReady", out _)) return false;
+            signal = new BrowserTabSignal(false, origin,
                 foregroundWindow, browserWindowId, browser!, page);
             return true;
         }
@@ -211,7 +229,7 @@ internal sealed class BrowserTabSignalState
     private static readonly TimeSpan ConfirmationInterval = TimeSpan.FromMilliseconds(250);
     private readonly Dictionary<long,
         (string Browser, int BrowserWindowId, string Origin, string? Page,
-            TimeSpan At, bool Confirmed)> _active = [];
+            TimeSpan At, bool Confirmed, bool KeyboardReady)> _active = [];
     private readonly object _gate = new();
 
     internal void Apply(BrowserTabSignal signal, TimeSpan now)
@@ -235,7 +253,7 @@ internal sealed class BrowserTabSignalState
                     (previous.Confirmed || now - previous.At >= ConfirmationInterval);
                 _active[signal.ForegroundWindow] =
                     (signal.Browser, signal.BrowserWindowId, origin,
-                        signal.Page, now, confirmed);
+                        signal.Page, now, confirmed, signal.KeyboardReady);
             }
         }
     }
@@ -250,9 +268,20 @@ internal sealed class BrowserTabSignalState
 
     internal (string Origin, string? Page)? VerifiedTarget(long foregroundWindow,
         string? foregroundExecutable, TimeSpan now, TimeSpan? maximumAge = null)
-        => Verified(foregroundWindow, foregroundExecutable, now, maximumAge);
+    {
+        var verified = Verified(foregroundWindow, foregroundExecutable, now, maximumAge);
+        return verified is { } target ? (target.Origin, target.Page) : null;
+    }
 
-    private (string Origin, string? Page)? Verified(long foregroundWindow,
+    internal (string Origin, string Page)? VerifiedKeyboardTarget(long foregroundWindow,
+        string? foregroundExecutable, TimeSpan now, TimeSpan? maximumAge = null)
+    {
+        var verified = Verified(foregroundWindow, foregroundExecutable, now, maximumAge);
+        return verified is { KeyboardReady: true, Page: "part-studio" or "assembly" } target
+            ? (target.Origin, target.Page!) : null;
+    }
+
+    private (string Origin, string? Page, bool KeyboardReady)? Verified(long foregroundWindow,
         string? foregroundExecutable, TimeSpan now, TimeSpan? maximumAge)
     {
         if (foregroundWindow <= 0 || foregroundExecutable is null) return null;
@@ -264,6 +293,6 @@ internal sealed class BrowserTabSignalState
             return _active.TryGetValue(foregroundWindow, out var entry) &&
                    entry.Confirmed && now >= entry.At && now - entry.At <= ageLimit &&
                    string.Equals(fileName, entry.Browser, StringComparison.OrdinalIgnoreCase)
-                ? (entry.Origin, entry.Page) : null;
+                ? (entry.Origin, entry.Page, entry.KeyboardReady) : null;
     }
 }

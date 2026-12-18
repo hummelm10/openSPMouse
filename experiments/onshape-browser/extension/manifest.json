@@ -8,6 +8,11 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [{
+    "matches": ["https://cad.onshape.com/*"],
+    "js": ["focus.js"],
+    "run_at": "document_idle"
+  }],
   "action": {
     "default_title": "OpenSPMouse Onshape page",
     "default_popup": "popup.html"
