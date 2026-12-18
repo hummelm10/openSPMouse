@@ -43,7 +43,11 @@ inside a shadow root), or focusing browser controls disarms keyboard navigation.
 The script reads no model data, field contents, or URL. The desktop requires a
 confirmed saved Part Studio or Assembly page and a keyboard-ready signal no
 older than two seconds before each pulse. The fallback remains off by default
-in the Onshape profile's Motion tab.
+in the Onshape profile's Motion tab **and** in the extension popup. The popup's
+browser-side switch also defaults to off. While it is off, the extension omits
+`keyboardReady` and ignores focus-change events, so an older installed native
+host continues to receive its original page reports without LCD flashes. Turn
+the popup switch off before returning to an older installed build.
 
 ## IPC contract
 
@@ -81,6 +85,8 @@ save the page type for each Part Studio, Assembly, or Drawing tab. Choosing
 after changing its source files and refresh the Onshape tabs so the focus script
 is injected. Click a model graphics canvas to arm the opt-in keyboard fallback;
 typing in a field, changing tabs, or using the browser address bar disarms it.
+Enable the experimental switch in both the extension popup and the desktop
+Onshape Motion tab only while testing the matching source-built app and host.
 Copy
 `host/host-config.example.json` to `host-config.json` beside the published
 host EXE, replacing the sample ID with that exact ID. Likewise copy

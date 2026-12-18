@@ -5,12 +5,15 @@ const HOST_NAME = "com.openspmouse.browser_target";
 const ONSHAPE_ORIGIN = "https://cad.onshape.com";
 const HEARTBEAT_MS = 1500;
 const RETRY_MS = 5000;
+const KEYBOARD_MOTION_KEY = "onshapeKeyboardMotionEnabled";
 
 let nativePort = null;
 let heartbeat = null;
 let retry = null;
 let confirmation = null;
 let snapshotVersion = 0;
+let keyboardMotionEnabled = false;
+let keyboardPreferenceVersion = 0;
 
 function isOnshapeDocument(url) {
   return OnshapeIdentity.elementKey(url) !== null;
@@ -38,7 +41,7 @@ async function reportFocusedTab() {
         const saved = await chrome.storage.local.get(elementKey);
         const page = saved[elementKey];
         let keyboardReady = false;
-        if (Number.isInteger(tabs[0]?.id) &&
+        if (keyboardMotionEnabled && Number.isInteger(tabs[0]?.id) &&
             (page === "part-studio" || page === "assembly")) {
           try {
             const focus = await chrome.tabs.sendMessage(tabs[0].id,
@@ -131,9 +134,23 @@ chrome.tabs.onRemoved.addListener(reportAfterTabChange);
 chrome.windows.onFocusChanged.addListener(reportAfterTabChange);
 chrome.runtime.onMessage.addListener(message => {
   if (message?.type === "savedPageChanged") reportAfterTabChange();
+  if (message?.type === "keyboardMotionChanged") {
+    ++keyboardPreferenceVersion;
+    keyboardMotionEnabled = message.enabled === true;
+    reportAfterTabChange();
+  }
   // Revoke a prior keyboard-ready signal before the asynchronous focus probe.
-  if (message?.type === "keyboardFocusChanged") reportAfterTabChange();
+  if (message?.type === "keyboardFocusChanged" && keyboardMotionEnabled)
+    reportAfterTabChange();
 });
 chrome.runtime.onStartup.addListener(connectHost);
 chrome.runtime.onInstalled.addListener(connectHost);
 connectHost();
+const loadedPreferenceVersion = keyboardPreferenceVersion;
+void chrome.storage.local.get(KEYBOARD_MOTION_KEY).then(saved => {
+  if (loadedPreferenceVersion === keyboardPreferenceVersion &&
+      saved[KEYBOARD_MOTION_KEY] === true && !keyboardMotionEnabled) {
+    keyboardMotionEnabled = true;
+    reportAfterTabChange();
+  }
+}).catch(() => {});

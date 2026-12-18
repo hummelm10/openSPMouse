@@ -1,6 +1,8 @@
 const pageSelect = document.getElementById("page");
 const saveButton = document.getElementById("save");
+const keyboardMotion = document.getElementById("keyboardMotion");
 const status = document.getElementById("status");
+const KEYBOARD_MOTION_KEY = "onshapeKeyboardMotionEnabled";
 let currentElementKey = null;
 
 async function loadPage() {
@@ -39,4 +41,32 @@ saveButton.addEventListener("click", async () => {
   }
 });
 
+keyboardMotion.addEventListener("change", async () => {
+  const enabled = keyboardMotion.checked === true;
+  keyboardMotion.disabled = true;
+  try {
+    await chrome.storage.local.set({ [KEYBOARD_MOTION_KEY]: enabled });
+    await chrome.runtime.sendMessage({ type: "keyboardMotionChanged", enabled });
+    status.textContent = enabled
+      ? "Experimental keyboard navigation enabled for this browser profile."
+      : "Experimental keyboard navigation disabled.";
+  } catch {
+    keyboardMotion.checked = !enabled;
+    status.textContent = "Could not save keyboard navigation setting.";
+  } finally {
+    keyboardMotion.disabled = false;
+  }
+});
+
+async function loadKeyboardMotion() {
+  try {
+    const saved = await chrome.storage.local.get(KEYBOARD_MOTION_KEY);
+    keyboardMotion.checked = saved[KEYBOARD_MOTION_KEY] === true;
+    keyboardMotion.disabled = false;
+  } catch {
+    status.textContent = "Could not load keyboard navigation setting.";
+  }
+}
+
 void loadPage();
+void loadKeyboardMotion();

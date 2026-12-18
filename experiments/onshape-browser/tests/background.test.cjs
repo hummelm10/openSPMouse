@@ -21,13 +21,14 @@ function event() {
   };
 }
 
-async function harness() {
+async function harness(options = {}) {
   const messages = [];
   const timers = new Map();
   let nextTimerId = 1;
   let windowValue = { id: 42, focused: true };
   let tabUrl = documentUrl;
   let keyboardReady = false;
+  let resolveInitialPreference;
   const savedPages = new Map();
   const port = {
     onMessage: event(),
@@ -66,7 +67,11 @@ async function harness() {
     },
     storage: {
       local: {
-        async get(key) { return { [key]: savedPages.get(key) }; },
+        get(key) {
+          if (key === 'onshapeKeyboardMotionEnabled' && options.deferPreference)
+            return new Promise(resolve => { resolveInitialPreference = resolve; });
+          return Promise.resolve({ [key]: savedPages.get(key) });
+        },
         async set(values) {
           for (const [key, value] of Object.entries(values))
             savedPages.set(key, value);
@@ -99,6 +104,10 @@ async function harness() {
     setWindow(value) { windowValue = value; },
     setTabUrl(value) { tabUrl = value; },
     setKeyboardReady(value) { keyboardReady = value; },
+    resolveInitialPreference(value) {
+      assert.ok(resolveInitialPreference);
+      resolveInitialPreference({ onshapeKeyboardMotionEnabled: value });
+    },
     setSavedPage(url, page) {
       context.candidateUrl = url;
       const key = vm.runInContext('OnshapeIdentity.elementKey(candidateUrl)', context);
@@ -231,6 +240,9 @@ test('focus change revokes keyboard permission before its asynchronous probe', a
   const app = await harness();
   app.setSavedPage(documentUrl, 'part-studio');
   app.setKeyboardReady(true);
+  app.chrome.runtime.onMessage.fire({ type: 'keyboardMotionChanged', enabled: true });
+  await new Promise(resolve => setImmediate(resolve));
+  app.messages.length = 0;
   await app.report();
   assert.equal(app.messages[0].keyboardReady, true);
   app.messages.length = 0;
@@ -246,6 +258,29 @@ test('focus change revokes keyboard permission before its asynchronous probe', a
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(app.messages[1].active, true);
   assert.equal('keyboardReady' in app.messages[1], false);
+});
+
+test('default-off keyboard experiment preserves old host reports and ignores focus events', async () => {
+  const app = await harness();
+  app.setSavedPage(documentUrl, 'part-studio');
+  app.setKeyboardReady(true);
+  await app.report();
+  assert.equal('keyboardReady' in app.messages[0], false);
+  app.messages.length = 0;
+  app.chrome.runtime.onMessage.fire({ type: 'keyboardFocusChanged' });
+  assert.deepEqual(app.messages, [], 'no LCD/profile flash with experiment off');
+});
+
+test('stale startup preference cannot re-enable motion after popup disables it', async () => {
+  const app = await harness({ deferPreference: true });
+  app.chrome.runtime.onMessage.fire({ type: 'keyboardMotionChanged', enabled: false });
+  app.resolveInitialPreference(true);
+  await new Promise(resolve => setImmediate(resolve));
+  app.messages.length = 0;
+  app.setSavedPage(documentUrl, 'assembly');
+  app.setKeyboardReady(true);
+  await app.report();
+  assert.equal('keyboardReady' in app.messages[0], false);
 });
 
 test('focus script arms only after a graphics click and disarms for text or browser focus', async () => {
@@ -406,10 +441,10 @@ test('popup saves and clears one element page without sending its URL', async ()
   const stored = new Map();
   const messages = [];
   const elements = new Map();
-  for (const id of ['page', 'save', 'status']) {
+  for (const id of ['page', 'save', 'status', 'keyboardMotion']) {
     const listeners = new Map();
     elements.set(id, {
-      value: '', disabled: true, textContent: '',
+      value: '', disabled: true, checked: false, textContent: '',
       addEventListener(type, listener) { listeners.set(type, listener); },
       fire(type) { return listeners.get(type)(); }
     });
@@ -434,7 +469,10 @@ test('popup saves and clears one element page without sending its URL', async ()
   await new Promise(resolve => setImmediate(resolve));
   const select = elements.get('page');
   const save = elements.get('save');
+  const keyboardMotion = elements.get('keyboardMotion');
   assert.equal(save.disabled, false);
+  assert.equal(keyboardMotion.disabled, false);
+  assert.equal(keyboardMotion.checked, false);
   select.value = 'drawing';
   await save.fire('click');
   assert.equal(stored.size, 1);
@@ -446,4 +484,14 @@ test('popup saves and clears one element page without sending its URL', async ()
   await save.fire('click');
   assert.equal(stored.size, 0);
   assert.equal(messages.length, 2);
+  keyboardMotion.checked = true;
+  await keyboardMotion.fire('change');
+  assert.equal(stored.get('onshapeKeyboardMotionEnabled'), true);
+  assert.equal(JSON.stringify(messages.at(-1)),
+    '{"type":"keyboardMotionChanged","enabled":true}');
+  keyboardMotion.checked = false;
+  await keyboardMotion.fire('change');
+  assert.equal(stored.get('onshapeKeyboardMotionEnabled'), false);
+  assert.equal(stored.size, 1);
+  assert.equal(messages.length, 4);
 });
