@@ -10,6 +10,8 @@ On that same Windows 11 PC, a preview.9 to preview.11 upgrade preserved the work
 
 Preview.13 was upgraded over preview.12 with both launch choices and the working LCD preserved. During a live consented uninstall, its **Removing the SpacePilot Pro LCD binding (MI_00)** window stayed visible until completion. After unplug/reconnect, `MI_00` was unbound, both `MI_01` children remained on Microsoft HID, and the app process, installation folder, uninstall entry, profile, per-user Run entry, and driver-state folder were absent. A clean preview.13 reinstall restored the LCD before Finish, launched directly to the tray, saved both launch choices, and left exactly one new `before-inbox` snapshot. The user confirmed Input/LCD Connected and the physical LCD page. An actual Windows sign-in launch, Windows 10, and a second USB port remain untested.
 
+Preview.14 is a private prerelease built from `f088e22`. It adds an in-app version and About view with offline license notices, starts the LCD on its app chooser, and prevents cap startup readings from dismissing that chooser or Settings. Its smaller clock shifts and rendered-frame bounds test address clipping in preview.13. The local 340-test suite, GitHub Windows build, and installer build passed. A live preview.13-to-preview.14 upgrade, physical LCD check, and Windows sign-in retest remain pending.
+
 On the Windows 11 development PC, the standalone core uninstaller removed the app, saved profile file, and exact `MI_00` WinUSB package after the user chose those options. Both `MI_01` children stayed on Microsoft `input.inf`. A normal interactive reinstall from the unbound display state completed without PowerShell typing; the user selected Interface 0 in bundled Zadig, then confirmed both app connection statuses and the physical LCD page. A subsequent core upgrade preserved the saved profile file byte-for-byte. The standalone Fusion add-in installer placed its files in Fusion's AddIns folder without creating a duplicate in the other standard location. This is a one-PC Windows 11 check, not clean Windows 10 or unsigned-download validation.
 
 After removing 3DxWare on the Windows 11 development PC, both the present `USB\VID_046D&PID_C629&MI_01` child and its `HID\VID_046D&PID_C629&MI_01` collection use Microsoft `input.inf` (driver version `10.0.26100.10068`). The user physically confirmed all six axes and buttons work in SolidCraft with this inbox HID binding. Windows 10 and clean-machine HID operation remain untested; this result does not close the signed `MI_00` driver or installer gates below.
@@ -56,7 +58,7 @@ stable `1.0.0` can claim that scope.
 
 Keep the original browser identity extension and native host in the core source
 repository. They share the core license and release cadence. The current
-unpacked extension is a development prototype and is not in preview.13's
+unpacked extension is a development prototype and is not in preview.14's
 installer. A later installer can offer an **Install Onshape support** choice,
 place the native host, register its exact per-user Chrome/Edge native-messaging
 manifest, and open the extension's store page for the user's browser profile.
