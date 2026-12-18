@@ -7,6 +7,8 @@ OpenSPMouse is an independently developed Windows companion for the SpacePilot P
 
 The desktop app provides global and foreground-application profiles, axis sensitivity and direction controls, short- and long-press button actions, keyboard and mouse shortcuts, a read-only 3DxWare XML import preview, and a live 320×240 display preview. Its LCD applets include the function-key page, a picture slideshow using user-selected images, and a moving digital clock. It has native navigation bridges for SolidCraft and MitCad. The Autodesk Fusion add-in is maintained in a separate private repository and is excluded from this repository's history.
 
+The stable 1.0 target is six-axis navigation in Fusion, MitCad, and SolidCraft, plus the core profiles and LCD features. Onshape remains an experimental shortcut integration; its current browser setup is not included in the installer and full six-axis navigation is still research.
+
 ## Install the preview
 
 Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.15). It includes the .NET runtime and stock profiles, even when a CAD program is not installed. A fresh install offers Windows sign-in and direct-to-tray choices, both off by default; upgrades keep saved choices. During a normal interactive install, it explains and runs the LCD setup step for **only** the SpacePilot Pro display interface (`MI_00`); motion and buttons stay on Windows HID (`MI_01`). The [separate-installer test checklist](docs/installer-test-checklist.md) covers the clean-install test, and the [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.

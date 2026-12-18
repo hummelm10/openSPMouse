@@ -92,13 +92,13 @@ directs API integration questions to its Partner Development team. The
    [applicable Onshape terms](https://www.onshape.com/en/legal/terms-of-use)
    and API conditions before distributing any motion integration.
 
-The user asked to finish Onshape before the stable 1.0 release. Its
-six-axis gate is open: preview.15 supplies browser-aware button shortcuts,
-and the newer source has a limited, opt-in keyboard fallback. A physical
-SpacePilot Pro check found that fallback usable for pan, yaw, pitch, and zoom,
-but it has no roll or simultaneous six-axis control. A permitted continuous
-camera path, sustained use, and the remaining release checks are required
-before Onshape can be called complete.
+Onshape is experimental and does not block stable 1.0 for Fusion, MitCad, and
+SolidCraft. Its own six-axis gate remains open: preview.15 supplies
+browser-aware button shortcuts, and the newer source has a limited, opt-in
+keyboard fallback. A physical SpacePilot Pro check found that fallback usable
+for pan, yaw, pitch, and zoom, but it has no roll or simultaneous six-axis
+control. A permitted continuous camera path, sustained use, and the remaining
+integration checks are required before Onshape can be called complete.
 
 The website profile model and editable [Onshape starter shortcuts](../src/OpenSPMouse.Core/Profiles/OnshapeDefaults.cs)
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)

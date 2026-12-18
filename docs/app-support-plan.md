@@ -55,7 +55,7 @@ The bezel-driven Function Page / Picture Viewer / Clock chooser and on-device Se
 
 ## Release checks and Onshape development
 
-The personal release needs all three application gates, the LCD applets, and the core button/profile/import/LCD tests. Core and Fusion have separate private prerelease installers; a combined installer is for local testing only and is not a GitHub release. Verify the installed versions and source commits as a pair. The Global page has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
+Stable 1.0 needs the Fusion, MitCad, and SolidCraft application gates, the LCD applets, and the core button/profile/import/LCD tests. Core and Fusion have separate private prerelease installers; a combined installer is for local testing only and is not a GitHub release. Verify the installed versions and source commits as a pair. The Global page has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
 Onshape is the next application under development. Preview.15 includes editable
 Part Studio, Assembly, and Drawing button/LCD pages; its browser identity
@@ -78,10 +78,10 @@ continuous camera setter; using the existing local 3Dconnexion protocol would
 require a separate authorization and terms review. The [integration path](onshape-feasibility.md),
 [verification log](onshape-verification.md), and unsent
 [vendor inquiry draft](onshape-integration-inquiry.md) record the next steps.
-The user's requested stable 1.0 scope includes completed Onshape navigation,
-so the Onshape gate remains open. Do not claim Onshape six-axis support or a
-complete 1.0 release until a permitted adapter passes the physical and
-distribution checks.
+Onshape is experimental and does not block stable 1.0 for the three named CAD
+applications. Do not claim Onshape six-axis support until a permitted adapter
+passes its physical and distribution checks. An optional shortcut-only browser
+setup has its own installer and extension-store checks.
 
 ## Contributor integration guide
 

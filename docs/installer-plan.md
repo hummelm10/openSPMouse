@@ -49,15 +49,15 @@ recorded source commits; a combined personal installer remains local-only.
 Repeat the deferred Fusion and SolidCraft physical checks, then test the exact
 downloaded installer assets, clean installation and rollback on Windows 10 and
 11 x64, a second USB port, and Windows sign-in startup. No Windows 10 physical
-test machine is currently available. The user's requested stable 1.0 scope
-includes Onshape, whose [application gate](onshape-verification.md#onshape-completion-gate-for-10)
-remains open. The current source-only mouse-gesture experiment failed its live
-usability check and has injection disabled. A separate opt-in, pointer-free
-keyboard fallback passed initial Part Studio and Assembly pan, yaw, pitch, and
-zoom checks, but cannot roll or move multiple axes simultaneously. It is not in
-preview.15 or its installer. A permitted continuous-camera adapter, physical
-acceptance, and a tested end-user browser setup must pass before stable `1.0.0`
-can claim full Onshape support.
+test machine is currently available. Stable 1.0 targets Fusion, MitCad, and
+SolidCraft with the core profile and LCD features. Onshape is experimental and
+does not block that release. The source-only mouse-gesture experiment failed its
+live usability check and has injection disabled. A separate opt-in,
+pointer-free keyboard fallback passed initial Part Studio and Assembly pan,
+yaw, pitch, and zoom checks, but cannot roll or move multiple axes
+simultaneously. It is not in preview.15 or its installer. A permitted
+continuous-camera adapter, physical acceptance, and a tested end-user browser
+setup remain prerequisites before claiming full Onshape support.
 
 ## Optional Onshape browser support
 

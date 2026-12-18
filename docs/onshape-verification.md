@@ -45,11 +45,13 @@ drag threshold and act like a click. Relative mouse events also move the real
 Windows pointer, explaining the observed drift. This is an experiment failure,
 not a completed Onshape adapter; it stays out of installers and releases.
 
-## Onshape completion gate for 1.0
+## Onshape completion gate for full support
 
-Record each physical result with the browser version, Windows version, test
-document type, core commit, and extension/native-host commit. The checks above
-remain partial evidence; they do not establish complete navigation.
+These checks are for a future full Onshape integration; they do not block
+stable 1.0 for Fusion, MitCad, and SolidCraft. Record each physical result
+with the browser version, Windows version, test document type, core commit,
+and extension/native-host commit. The checks above remain partial evidence;
+they do not establish complete navigation.
 
 1. **Motion:** in a disposable Part Studio and Assembly, check each of six cap
    axes, mixed axes, dead zone, invert and speed controls, Dominant/Pan-Zoom/
