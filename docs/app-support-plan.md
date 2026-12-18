@@ -53,30 +53,34 @@ The bezel-driven Function Page / Picture Viewer / Clock chooser and on-device Se
 
 **Exit:** the physical device and LCD pass the [SolidCraft verification checklist](solidcraft-verification.md) in a live SolidCraft model, without duplicate movement or button actions.
 
-## Release checks and Onshape research
+## Release checks and Onshape development
 
 The personal release needs all three application gates, the LCD applets, and the core button/profile/import/LCD tests. Core and Fusion have separate private prerelease installers; a combined installer is for local testing only and is not a GitHub release. Verify the installed versions and source commits as a pair. The Global page has five original-icon mouse defaults for unassigned apps. The LCD header shows Dominant axis, Pan/Zoom, and Rotation states; their physical buttons were confirmed as HID 29, 28, and 27. The [installer plan](installer-plan.md) tracks the separate clean-machine WinUSB/signing gate. A Windows 10 physical-device pass remains pending because no Windows 10 PC is available.
 
-Onshape is the next application under development. The source build has a
-browser identity extension and native host, an editable site profile, and
-manual Part Studio, Assembly, and Drawing button/LCD pages. A live Windows 11
-check passed focused-tab identity, two-window LCD switching, two numbered
-shortcuts, and the configured base view shortcuts in a disposable Part Studio.
-The remaining page actions, recovery, and ordinary end-user extension
-installation are unverified. The current unpacked extension and native host
-are development tools, not part of preview.13 or its installer.
+Onshape is the next application under development. Preview.15 includes editable
+Part Studio, Assembly, and Drawing button/LCD pages; its browser identity
+extension and native host remain unpacked development tools outside the
+installer. In a disposable Onshape document on Windows 11, saved page choices
+followed all three tabs and an unrelated Chrome window. Rapid tab changes and
+numbered key 1 started the matching tool once on each page. Part Studio's ten
+numbered actions passed; several Assembly and Drawing actions remain
+inconclusive or untested with the current one-object test document.
 
 The documented-mouse-navigation experiment failed its live usability check:
 motion was inconsistent, the Windows pointer drifted, and an apparent click
-occurred. Its live injection is disabled, and it stays out of releases. The
-reviewed public Onshape interfaces do not offer a continuous camera setter;
-using the existing local 3Dconnexion protocol would require a separate
-authorization and terms review. The [integration path](onshape-feasibility.md),
+occurred. Its live injection is disabled. A separate source-only, opt-in
+keyboard fallback passed initial physical Part Studio and Assembly pan, yaw,
+pitch, and zoom checks without moving the ordinary pointer. It cannot roll or
+combine axes, is off by default, and is not included in preview.15. Focus
+checks stopped it in unrelated windows, the browser address bar, and Onshape's
+Search tools field. The reviewed public Onshape interfaces do not offer a
+continuous camera setter; using the existing local 3Dconnexion protocol would
+require a separate authorization and terms review. The [integration path](onshape-feasibility.md),
 [verification log](onshape-verification.md), and unsent
 [vendor inquiry draft](onshape-integration-inquiry.md) record the next steps.
 The user's requested stable 1.0 scope includes completed Onshape navigation,
 so the Onshape gate remains open. Do not claim Onshape six-axis support or a
-complete 1.0 release until a sanctioned adapter passes the physical and
+complete 1.0 release until a permitted adapter passes the physical and
 distribution checks.
 
 ## Contributor integration guide

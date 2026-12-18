@@ -52,15 +52,18 @@ downloaded installer assets, clean installation and rollback on Windows 10 and
 test machine is currently available. The user's requested stable 1.0 scope
 includes Onshape, whose [application gate](onshape-verification.md#onshape-completion-gate-for-10)
 remains open. The current source-only mouse-gesture experiment failed its live
-usability check and has injection disabled. A permitted continuous-camera
-adapter, physical acceptance, and a tested end-user browser setup must pass before
-stable `1.0.0` can claim that scope.
+usability check and has injection disabled. A separate opt-in, pointer-free
+keyboard fallback passed initial Part Studio and Assembly pan, yaw, pitch, and
+zoom checks, but cannot roll or move multiple axes simultaneously. It is not in
+preview.15 or its installer. A permitted continuous-camera adapter, physical
+acceptance, and a tested end-user browser setup must pass before stable `1.0.0`
+can claim full Onshape support.
 
 ## Optional Onshape browser support
 
 Keep the original browser identity extension and native host in the core source
 repository. They share the core license and release cadence. The current
-unpacked extension is a development prototype and is not in preview.14's
+unpacked extension is a development prototype and is not in preview.15's
 installer. A later installer can offer an **Install Onshape support** choice,
 place the native host, register its exact per-user Chrome/Edge native-messaging
 manifest, and open the extension's store page for the user's browser profile.

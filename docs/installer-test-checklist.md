@@ -1,6 +1,6 @@
 # Separate installer test checklist
 
-Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.14) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. This checklist covers follow-up installer checks on Windows 11; Windows 10 remains untested.
+Use the two private GitHub prereleases separately: the [OpenSPMouse core installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.15) first, then the [Fusion Add-In installer](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5). The Fusion package contains only the add-in. The core package contains the desktop app, stock profiles, and LCD setup. Preview.15 was upgraded over preview.14 on the Windows 11 development PC with the saved profile and LCD connection intact. This checklist covers follow-up clean-install checks; Windows 10 remains untested.
 
 ## Before installing
 
