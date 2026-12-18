@@ -18,8 +18,9 @@ The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives
 in the separate `openSPMouse-fusion` repository, checked out at ignored
 `fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking
 exception. Core and Fusion have separate prerelease installers; combined builds
-are local-only. No public release of the add-in is planned until Autodesk API
-distribution terms are resolved.
+are local-only. The add-in is intended for public distribution as original
+code using documented Fusion API calls and identifiers. Copied Autodesk
+source, artwork, and other vendor materials are excluded.
 
 ## Application routing
 

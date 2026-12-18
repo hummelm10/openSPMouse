@@ -13,7 +13,9 @@ picture slideshow using user-selected images, and a moving digital clock.
 
 SolidCraft and MitCad use native navigation bridges. The Autodesk Fusion
 add-in is maintained in a separate repository and is excluded from this
-repository's history.
+repository's history. It is independently written for public distribution,
+using documented Fusion API calls and identifiers without copied
+Autodesk materials.
 
 The stable 1.0 target is six-axis navigation in Fusion, MitCad, and SolidCraft, plus the core profiles and LCD features. Onshape remains an experimental shortcut integration; its current browser setup is not included in the installer and full six-axis navigation is still research.
 
@@ -40,9 +42,6 @@ from its repository. The core installer has Fusion mappings but no
 add-in files. It warns when those files are missing. If they are installed, it
 warns about a disconnected add-in only while Fusion is running. The combined
 core/Fusion bundle is for local testing and is not a GitHub release.
-
-Release links follow each repository's visibility. If a release page is not
-accessible, check whether you have access to that repository.
 
 ## Build and run
 

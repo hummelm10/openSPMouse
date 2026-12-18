@@ -92,8 +92,8 @@ distinct held HID IDs 18–22, which run their corresponding held mappings; base
 view keys use a 500 ms software hold.
 
 The core-only installer includes these Fusion mappings but no add-in files.
-Install the matching separate Fusion add-in to enable six-axis navigation
-and tool commands.
+Install the separate [Fusion add-in preview.6](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.6)
+to enable six-axis navigation and tool commands.
 
 When the Fusion profile is selected or Fusion is in front, a banner
 distinguishes missing add-in files, an incomplete standard-folder copy, and
@@ -276,8 +276,8 @@ steps](winusb-setup.md#restore-the-display-binding).
 
 Packaged builds check the core GitHub repository's latest stable release after
 startup. If a newer version is available, OpenSPMouse offers its release page
-so you can choose the installer. While the repository is private or
-unavailable, no update prompt appears. The app does not download or install an
+so you can choose the installer. If GitHub release metadata is unavailable,
+no update prompt appears. The app does not download or install an
 update without you.
 
 The current version is shown beside **About** in the window header. **About**
