@@ -9,11 +9,18 @@ The desktop app provides global and foreground-application profiles, axis sensit
 
 The stable 1.0 target is six-axis navigation in Fusion, MitCad, and SolidCraft, plus the core profiles and LCD features. Onshape remains an experimental shortcut integration; its current browser setup is not included in the installer and full six-axis navigation is still research.
 
+Find setup, CAD verification, architecture, and contributor guides in the
+[documentation index](docs/README.md).
+
 ## Install the preview
 
 Download the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.15). It includes the .NET runtime and stock profiles, even when a CAD program is not installed. A fresh install offers Windows sign-in and direct-to-tray choices, both off by default; upgrades keep saved choices. During a normal interactive install, it explains and runs the LCD setup step for **only** the SpacePilot Pro display interface (`MI_00`); motion and buttons stay on Windows HID (`MI_01`). The [separate-installer test checklist](docs/installer-test-checklist.md) covers the clean-install test, and the [user guide](docs/user-guide.md) covers profiles, applets, and screenshots.
 
+Windows 10 x64 compatibility remains a target, but a physical Windows 10 test is still pending. [Microsoft's current .NET 10 support list](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions) limits Windows 10 support to LTSC and Enterprise editions.
+
 For Fusion, close Fusion and install the [separate Fusion add-in preview](https://github.com/hummelm10/openSPMouse-fusion/releases/tag/fusion-v0.1.0-preview.5) from its private repository. The core installer has Fusion mappings but no add-in files. It warns when those files are missing; if they are installed, it warns about a disconnected add-in only while Fusion is running. The combined core/Fusion bundle is for local testing and is not a GitHub release.
+
+Both preview release links currently require access to the private repositories.
 
 ## Build and run
 

@@ -51,7 +51,11 @@ downloaded installer assets, clean installation and rollback on Windows 10 and
 11 x64, a second USB port, and Windows sign-in startup. No Windows 10 physical
 test machine is currently available. Stable 1.0 targets Fusion, MitCad, and
 SolidCraft with the core profile and LCD features. Onshape is experimental and
-does not block that release. The source-only mouse-gesture experiment failed its
+does not block that release. Windows 10 x64 compatibility remains an intended
+goal, but [Microsoft's .NET 10 support list](https://learn.microsoft.com/en-us/dotnet/core/install/windows#supported-versions)
+currently limits Windows 10 support to LTSC and Enterprise editions. The
+release's Windows 10 claim must reflect that platform limit and the physical
+test results. The source-only mouse-gesture experiment failed its
 live usability check and has injection disabled. A separate opt-in,
 pointer-free keyboard fallback passed initial Part Studio and Assembly pan,
 yaw, pitch, and zoom checks, but cannot roll or move multiple axes

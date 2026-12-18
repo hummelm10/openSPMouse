@@ -2,6 +2,8 @@
 
 OpenSPMouse provides six-axis input, programmable buttons, and a 320×240 LCD page for the SpacePilot Pro on Windows 10 or 11 x64. This LCD screenshot shows the stock MitCad Surface page rendered by the app with original tap and hold icons.
 
+For installation and developer topics, see the [documentation index](README.md).
+
 ![MitCad Surface LCD page with five tap actions, five hold actions, and mode indicators](images/mitcad-surface-lcd.png)
 
 ## Install and connect
@@ -43,7 +45,7 @@ The profile offers two navigation modes in **Motion**; its mode banner explains 
 - **OpenSPMouse MCP bridge:** Turn **off** MitCad's own 3D mouse device input in MitCad Preferences. OpenSPMouse then owns cap motion and buttons, including its animated view mappings. The bridge connects through MitCad's local `mitcad-cli.exe mcp --connect` interface. The Sketch page follows MitCad's active sketch; supported design-tab pages follow its ribbon selection.
 - **MitCad native input:** Turn MitCad's own 3D mouse device input **on**. MitCad owns motion and buttons, and OpenSPMouse's button mappings are inactive for that app. Native assignments are configured in MitCad.
 
-Use one mode at a time to avoid duplicate movement or button actions. The mode is saved in the MitCad profile. Dedicated base views and both 90° roll keys animate through MitCad's camera pose stream, with fallback for older MCP capabilities. For connection details, see [application navigation](../README.md#application-navigation); [MitCad verification](mitcad-verification.md) records remaining physical tab, LCD, and sustained-use checks.
+Use one mode at a time to avoid duplicate movement or button actions. The mode is saved in the MitCad profile. Dedicated base views and both 90° roll keys animate through MitCad's camera pose stream, with fallback for older MCP capabilities. For connection details, see [application navigation](../README.md#application-navigation); [MitCad verification](mitcad-verification.md) records the completed Windows 11 checks and outstanding cross-version checks.
 
 ### SolidCraft starter
 
@@ -55,7 +57,7 @@ The starter profile has editable Model, Surface, Assemble, Insert, Inspect, Anno
 
 The core installer includes an Onshape website profile with editable Part Studio, Assembly, and Drawing shortcut pages. The separate browser extension and native host remain development-only and are **not** installed by the core installer. When configured, their active-tab signal distinguishes an Onshape document from another Chrome window without sending document IDs or page contents to the desktop app. In the source extension, click its icon on each Onshape document tab and save **Part Studio**, **Assembly**, or **Drawing** once. The extension keeps that choice in Chrome and sends only the page name to OpenSPMouse, so the LCD and numbered keys follow the tab. An unlabeled tab uses the profile's **Buttons → Mapping page** choice. The main Part Studio page keeps existing personal mappings when new pages are added. The Onshape profile banner shows whether shortcuts are active, waiting for a focused document, or need the browser bridge.
 
-The five Assembly taps are Insert, Fasten mate, Show mates, Snap mode, and Undo; their holds are Search tools, Mate connector, Show mates mode, Shortcut toolbar, and Redo. The Drawing taps are Note, Dimension, Projected view, Previous sheet, and Next sheet; their holds are Diameter dimension, Radial dimension, Update views, First sheet, and Last sheet. The shortcuts come from [Onshape's keyboard-shortcut guide](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm) and [Drawing Dimension help](https://cad.onshape.com/help/Content/Drawing/drawing_-_dimension.htm). The Drawing page disables the dedicated 3D view keys so they do not send Part Studio shortcuts into a drawing. Onshape's shortcuts can be customized in Onshape; update the matching OpenSPMouse action if yours differ. Six-axis Onshape motion is unavailable; the failed mouse-gesture experiment is disabled.
+The five Assembly taps are Insert, Fasten mate, Show mates, Snap mode, and Undo; their holds are Search tools, Mate connector, Show mates mode, Shortcut toolbar, and Redo. The Drawing taps are Note, Dimension, Projected view, Previous sheet, and Next sheet; their holds are Diameter dimension, Radial dimension, Update views, First sheet, and Last sheet. The shortcuts come from [Onshape's keyboard-shortcut guide](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm) and [Drawing Dimension help](https://cad.onshape.com/help/Content/Drawing/drawing_-_dimension.htm). The Drawing page disables the dedicated 3D view keys so they do not send Part Studio shortcuts into a drawing. Onshape's shortcuts can be customized in Onshape; update the matching OpenSPMouse action if yours differ. Preview.15 provides no Onshape cap navigation. A source-only, opt-in keyboard fallback is being tested, but cannot provide roll or simultaneous six-axis motion. The failed mouse-gesture experiment remains disabled.
 
 ## LCD applets
 
@@ -83,8 +85,8 @@ Closing the desktop window hides OpenSPMouse in the tray and leaves its current 
 
 The app stores profiles, LCD applet preferences, brightness, and launch preferences in `%APPDATA%\OpenSPMouse\profiles.json` using a versioned schema. To back up your configuration, close OpenSPMouse and copy that file to a private location outside the source repositories. To restore it, close the app, replace the file with your backup, then reopen OpenSPMouse. Keep a copy of the current file before replacing it.
 
-**Import 3DxWare XML…** reads the legacy file you select and previews converted labels, supported actions, and actions needing manual mapping before conversion. The source XML is not changed, and vendor artwork is not copied. Back up any legacy XML separately; do not put personal XML or vendor images in this repository. For LCD driver rollback, follow the [WinUSB restore steps](winusb-setup.md#restore-the-original-lcd-driver).
+**Import 3DxWare XML…** reads the legacy file you select and previews converted labels, supported actions, and actions needing manual mapping before conversion. The source XML is not changed, and vendor artwork is not copied. Back up any legacy XML separately; do not put personal XML or vendor images in this repository. For LCD driver rollback, follow the [WinUSB restore steps](winusb-setup.md#restore-the-display-binding).
 
-Packaged builds check the public core GitHub repository's latest stable release after startup. If a newer version is available, OpenSPMouse offers its release page so you can choose the installer. A private or unavailable repository produces no update prompt. The app does not download or install an update without you.
+Packaged builds check the core GitHub repository's latest stable release after startup. If a newer version is available, OpenSPMouse offers its release page so you can choose the installer. While the repository is private or unavailable, no update prompt appears. The app does not download or install an update without you.
 
 The current version is shown beside **About** in the window header. **About** links to the core repository and displays the OpenSPMouse license, original artwork dedication, and the notices for bundled .NET/WPF and the optional Zadig/libwdi utility. The installer keeps the full notice files available offline on the **Licenses and notices** tab.

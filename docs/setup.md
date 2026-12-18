@@ -2,7 +2,7 @@
 
 These steps change only the USB display interface of a SpacePilot Pro. Read the entire rollback section before changing a driver binding.
 
-The current [standalone installer](installer-plan.md) is self-contained. Its experimental one-step helper selects Windows' signed inbox WinUSB driver for the exact `MI_00` display child and leaves `MI_01` on HID. It also bundles verified Zadig as an explicit fallback. The automatic bind and rollback still need the [manual installer test](installer-test-checklist.md), including a Windows 10 check.
+The current [standalone installer](installer-plan.md) is self-contained. Its guided helper selects Windows' signed inbox WinUSB driver for the exact `MI_00` display child and leaves `MI_01` on HID. It also bundles verified Zadig as an explicit fallback. Binding and rollback passed on the Windows 11 development PC; clean-machine and Windows 10 checks remain in the [installer test checklist](installer-test-checklist.md).
 
 ## Build and prepare
 
@@ -17,9 +17,8 @@ If `MI_00` already uses WinUSB and the app reports the LCD connected, skip this 
 
 OpenSPMouse itself runs in the signed-in user's desktop session; it should not need elevation. Its device status page should show both input and display as connected. The profile importer only reads a selected XML file and never changes it.
 
-LCD brightness defaults to 100%. Adjust it with the GUI brightness buttons or press the bezel Settings key and use Left/Right on the Brightness row; the setting is saved in `%APPDATA%\OpenSPMouse\profiles.json`.
-
-On the LCD, press Menu to choose Function Keys, Picture Viewer, or Clock. Use Up/Down to choose and OK to open; Back returns to the function page. Set the Picture Viewer folder, slide interval, clock format, and automatic idle delay in the desktop **LCD preview** tab. Clock appears automatically when the idle picture folder has no images.
+For brightness, LCD applets, and profile settings after connection, see the
+[user guide](user-guide.md).
 
 ## Rollback
 
