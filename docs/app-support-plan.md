@@ -68,10 +68,12 @@ inconclusive or untested with the current one-object test document.
 
 The documented-mouse-navigation experiment failed its live usability check:
 motion was inconsistent, the Windows pointer drifted, and an apparent click
-occurred. Its live injection is disabled. A separate source-only, opt-in
-keyboard fallback passed initial physical Part Studio and Assembly pan, yaw,
-pitch, and zoom checks without moving the ordinary pointer. It cannot roll or
-combine axes, is off by default, and is not included in preview.15. Focus
+occurred. Its live injection is disabled. A separate opt-in keyboard fallback
+passed initial physical Part Studio and Assembly pan, yaw, pitch, and zoom
+checks in a source build without moving the ordinary pointer. Preview.16
+includes the fallback, off by default, but its installed path is untested and
+the browser extension and native host still require manual setup. It cannot
+roll or combine axes. Focus
 checks stopped it in unrelated windows, the browser address bar, and Onshape's
 Search tools field. The reviewed public Onshape interfaces do not offer a
 continuous camera setter; using the existing local 3Dconnexion protocol would

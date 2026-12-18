@@ -1,6 +1,6 @@
 # Onshape native navigation research plan
 
-**Status:** Research only. A separate private Onshape research repository contains an offline motion-ingress parser, same-user pipe receiver, foreground gate, and loopback TLS mock at `a39a1a0`; its 17 tests and Windows CI pass. The core source contains a matching pipe sender, dormant unless explicitly launched with `--research-onshape-native-ipc`; its 363-test solution passes locally. Neither component connects to Onshape, implements the browser protocol, installs a certificate, or ships as an Onshape service. No compatible service, protocol capture, or release exists. The user chose to leave the [vendor inquiry](onshape-integration-inquiry.md) unsent.
+**Status:** Research only. A separate private Onshape research repository contains an offline motion-ingress parser, same-user pipe receiver, foreground gate, and loopback TLS mock at `a39a1a0`; its 17 tests and Windows CI pass. The core source contains a matching pipe sender, dormant unless explicitly launched with `--research-onshape-native-ipc`; its 365-test solution passes locally. Neither component connects to Onshape, implements the browser protocol, installs a certificate, or ships as an Onshape service. No compatible service, protocol capture, or release exists. The user chose to leave the [vendor inquiry](onshape-integration-inquiry.md) unsent.
 
 ## Why this path exists
 
@@ -13,7 +13,7 @@ Onshape may connect to a compatible service without the OpenSPMouse Chrome exten
 - Keep any compatible local service and installer in a separate **private** `openSPMouse-onshape` repository. The core repository keeps its independent HID input, profiles, and browser identity extension. A personal build could combine the two checked-out commits, as with the private Fusion add-in.
 - Write a protocol observation record and implementation specification before coding. Implement original code from that specification. Do not copy vendor SDK, driver, browser client, third-party bridge source, artwork, certificates, or captured private data into either repository.
 - Use a versioned local IPC boundary from the core to the service for normalized motion and active-target state. The service must not read the HID device directly or compete with the core. An Onshape disconnect must not stop Fusion, MitCad, SolidCraft, or the LCD applets.
-- Keep the service off by default until a disposable-document test validates the exact installed browser and Onshape version. Never claim the existing experimental extension or preview.15 installer provides cap navigation.
+- Keep the service off by default until a disposable-document test validates the exact installed browser and Onshape version. The extension alone and preview.15 do not provide cap navigation; preview.16's limited keyboard fallback does not provide full six-axis motion.
 
 ## Security and user workflow requirements
 

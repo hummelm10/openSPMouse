@@ -14,6 +14,8 @@ Preview.14 is a private prerelease built from `f088e22`. It adds an in-app versi
 
 Preview.15 adds saved Onshape shortcut pages per browser document element, tighter focus and tab routing, and LCD port-change setup guidance. The extension and native host remain manually installed source experiments and are not part of the core installer. The user installed the downloaded installer over preview.14 on Windows 11; About showed preview.15, Input/LCD stayed Connected, and the saved profile file was unchanged. The installed app followed the three saved Onshape pages and dispatched a matching numbered shortcut once. See the [preview.15 notes](releases/0.1.0-preview.15.md).
 
+Preview.16 adds the project mark to the LCD Stopped frame and includes an off-by-default, limited Onshape keyboard cap fallback. The browser extension and native host still require manual setup; the core installer does not set them up. The source build passed initial Part Studio and Assembly pan, yaw, pitch, and zoom checks, but it has no roll or simultaneous axes. Preview.16 installation and physical Stopped-frame rendering are pending. See the [preview.16 notes](releases/0.1.0-preview.16.md).
+
 On the Windows 11 development PC, the standalone core uninstaller removed the app, saved profile file, and exact `MI_00` WinUSB package after the user chose those options. Both `MI_01` children stayed on Microsoft `input.inf`. A normal interactive reinstall from the unbound display state completed without PowerShell typing; the user selected Interface 0 in bundled Zadig, then confirmed both app connection statuses and the physical LCD page. A subsequent core upgrade preserved the saved profile file byte-for-byte. The standalone Fusion add-in installer placed its files in Fusion's AddIns folder without creating a duplicate in the other standard location. This is a one-PC Windows 11 check, not clean Windows 10 or unsigned-download validation.
 
 After removing 3DxWare on the Windows 11 development PC, both the present `USB\VID_046D&PID_C629&MI_01` child and its `HID\VID_046D&PID_C629&MI_01` collection use Microsoft `input.inf` (driver version `10.0.26100.10068`). The user physically confirmed all six axes and buttons work in SolidCraft with this inbox HID binding. Windows 10 and clean-machine HID operation remain untested; this result does not close the signed `MI_00` driver or installer gates below.
@@ -27,7 +29,7 @@ Microsoft [documents](https://learn.microsoft.com/en-us/windows-hardware/drivers
 Build with the .NET 10 SDK and Inno Setup 6.3 or newer:
 
 ```powershell
-.\packaging\build-installer.ps1 -Version 0.1.0-preview.15
+.\packaging\build-installer.ps1 -Version 0.1.0-preview.16
 ```
 
 Replace the example version with the intended release version. The EXE is written to `artifacts/installer/`. Use `-PublishOnly` to check the self-contained publish when Inno Setup is unavailable. Neither build mode changes a USB driver binding. The script requires an explicit version and checks that the published EXE reports it before packaging.
@@ -59,7 +61,8 @@ test results. The source-only mouse-gesture experiment failed its
 live usability check and has injection disabled. A separate opt-in,
 pointer-free keyboard fallback passed initial Part Studio and Assembly pan,
 yaw, pitch, and zoom checks, but cannot roll or move multiple axes
-simultaneously. It is not in preview.15 or its installer. A permitted
+simultaneously. Preview.16 includes it off by default, but does not install its
+required development extension or native host. A permitted
 continuous-camera adapter, physical acceptance, and a tested end-user browser
 setup remain prerequisites before claiming full Onshape support.
 
@@ -67,7 +70,7 @@ setup remain prerequisites before claiming full Onshape support.
 
 Keep the original browser identity extension and native host in the core source
 repository. They share the core license and release cadence. The current
-unpacked extension is a development prototype and is not in preview.15's
+unpacked extension is a development prototype and is not in preview.16's
 installer. A later installer can offer an **Install Onshape support** choice,
 place the native host, register its exact per-user Chrome/Edge native-messaging
 manifest, and open the extension's store page for the user's browser profile.

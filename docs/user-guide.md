@@ -190,9 +190,12 @@ The Drawing page disables the dedicated 3D view keys so they do not send Part
 Studio shortcuts into a drawing. If you customize shortcuts in Onshape, update
 the matching OpenSPMouse actions.
 
-Preview.15 provides no Onshape cap navigation. A source-only, opt-in keyboard
-fallback is being tested, but cannot provide roll or simultaneous six-axis
-motion. The failed mouse-gesture experiment remains disabled.
+Preview.16 adds an off-by-default, limited keyboard cap fallback for Part
+Studio and Assembly. It requires the manually installed development extension
+and native host, both opt-in switches, and a click on the Onshape graphics
+canvas. It has no roll or simultaneous six-axis motion. The installed
+preview.16 path has not yet been checked on the physical device. The failed
+mouse-gesture experiment remains disabled.
 
 ## LCD applets
 
@@ -247,10 +250,10 @@ opens its window so the controls remain available.
 
 Closing the desktop window hides OpenSPMouse in the tray and leaves its LCD
 page running. Choosing **Exit** from the tray ends the app and draws a subdued
-**Stopped** frame on the LCD. The current source build adds the project mark,
-shown below; preview.15 still has the earlier text-only frame. If the display
-is disconnected or its final USB write fails, the previous image may remain
-until the next connection or power cycle.
+**Stopped** frame on the LCD. Preview.16 adds the project mark shown below;
+the installed preview.16 frame still needs a physical check. Preview.15 had a
+text-only frame. If the display is disconnected or its final USB write fails,
+the previous image may remain until the next connection or power cycle.
 
 ![OpenSPMouse project mark above the Stopped message on the LCD after Exit](images/stopped.png)
 

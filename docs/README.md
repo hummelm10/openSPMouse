@@ -17,6 +17,7 @@ is Fusion, MitCad, and SolidCraft; Onshape remains experimental.
 
 The [LCD applet plan](lcd-applets-plan.md), [Fusion tab defaults](fusion-tab-defaults.md),
 and [Onshape native research plan](onshape-native-bridge-plan.md) contain deeper
-implementation notes. [Preview release notes](releases/0.1.0-preview.15.md)
-record the last published core build. The [Onshape inquiry](onshape-integration-inquiry.md)
+implementation notes. The [preview.16 release notes](releases/0.1.0-preview.16.md)
+describe the next private core prerelease; its installer and physical checks
+are still pending. The [Onshape inquiry](onshape-integration-inquiry.md)
 is a draft and has not been sent.

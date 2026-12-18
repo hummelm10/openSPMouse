@@ -78,7 +78,7 @@ directs API integration questions to its Partner Development team. The
    records the architecture and safety gates. The unsent
    [Onshape inquiry draft](onshape-integration-inquiry.md) asks for a sanctioned
    continuous camera path and distribution guidance. An opt-in pointer-free
-   keyboard fallback is now implemented in source after preview.15, with a
+   keyboard fallback is now included in preview.16, with a
    graphics-focus guard and one bounded axis at a time. Automated tests and
    an initial physical Part Studio/Assembly check passed: pan, yaw, pitch, and
    zoom worked without moving the ordinary pointer. Roll stays inactive, and
@@ -94,11 +94,13 @@ directs API integration questions to its Partner Development team. The
 
 Onshape is experimental and does not block stable 1.0 for Fusion, MitCad, and
 SolidCraft. Its own six-axis gate remains open: preview.15 supplies
-browser-aware button shortcuts, and the newer source has a limited, opt-in
-keyboard fallback. A physical SpacePilot Pro check found that fallback usable
-for pan, yaw, pitch, and zoom, but it has no roll or simultaneous six-axis
-control. A permitted continuous camera path, sustained use, and the remaining
-integration checks are required before Onshape can be called complete.
+browser-aware button shortcuts, and preview.16 adds a limited, off-by-default
+keyboard fallback. The extension and native host still require manual setup,
+and the installed preview.16 path needs testing. A source-build physical
+SpacePilot Pro check found that fallback usable for pan, yaw, pitch, and zoom,
+but it has no roll or simultaneous six-axis control. A permitted continuous
+camera path, sustained use, and the remaining integration checks are required
+before Onshape can be called complete.
 
 The website profile model and editable [Onshape starter shortcuts](../src/OpenSPMouse.Core/Profiles/OnshapeDefaults.cs)
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)

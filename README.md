@@ -24,7 +24,7 @@ Find setup, CAD verification, architecture, and contributor guides in the
 
 For a first run:
 
-1. Download and run the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.15). It includes the .NET runtime and stock profiles, even if a CAD program is not installed.
+1. Download and run the [standalone Windows installer](https://github.com/hummelm10/openSPMouse/releases/tag/v0.1.0-preview.16). It includes the .NET runtime and stock profiles, even if a CAD program is not installed. Preview.16 installation is awaiting a physical check.
 2. Connect the SpacePilot Pro and complete the guided LCD setup during installation. The installer explains that it configures **only** the display interface (`MI_00`); motion and buttons remain on Windows HID (`MI_01`).
 3. Open OpenSPMouse and check that **Input** and **LCD** both show **Connected**. The physical LCD should open on **LCD APPS**; choose Function Keys to see the current profile.
 
@@ -54,7 +54,7 @@ dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
 
 To build the Windows app installer, install [Inno Setup 6.3 or
 newer](https://jrsoftware.org/isdl.php) and run
-`.\packaging\build-installer.ps1 -Version 0.1.0-preview.15`, replacing the
+`.\packaging\build-installer.ps1 -Version 0.1.0-preview.16`, replacing the
 example version with the intended release version. It bundles the .NET runtime
 and the exact-device inbox WinUSB setup helper.
 
@@ -78,7 +78,7 @@ For legacy-software warnings, profiles, application pages, LCD applets, and scre
 | SolidCraft | Device-app motion bridge on `127.0.0.1:8765` and authenticated local tool/context channel | Enable **Navigate with the 3D mouse** and **Navigate with a device app** under 3D mouse settings, plus **Assistant → Agents through MCP → Let AI agents connect** for tools and pages. Apply the SolidCraft settings. See [SolidCraft setup and verification](docs/solidcraft-verification.md). |
 | MitCad | `mitcad-cli.exe mcp --connect` bridge by default; optional native device mode | Turn off MitCad's own 3D mouse input when using the starter MCP Bridge profile, so each movement and button runs once. Native mode gives MitCad sole control of motion and buttons; OpenSPMouse mappings are inactive and its LCD page is informational. Turn MitCad's device input back on for that mode. The CLI is found beside a running MitCad GUI, in standard install folders, or on `PATH`; `OPENSPMOUSE_MITCAD_CLI` can specify it directly. |
 | Autodesk Fusion | Private loopback add-in on `127.0.0.1:39030` | Install the separate Fusion add-in from its private release. The core app retains its Fusion profile when the add-in is absent. |
-| Onshape (experimental shortcuts) | Verified active-document signal from an optional Chrome/Edge extension and native host | The installer includes editable Part Studio, Assembly, and Drawing shortcut pages. The [browser bridge source](experiments/onshape-browser/README.md) is separate and is not installed automatically. Six-axis Onshape navigation is still a [research task](docs/onshape-feasibility.md). |
+| Onshape (experimental) | Verified active-document signal from an optional Chrome/Edge extension and native host | The installer includes editable Part Studio, Assembly, and Drawing shortcut pages and an off-by-default, limited keyboard cap fallback for Part Studio and Assembly. The [browser bridge source](experiments/onshape-browser/README.md) must still be installed manually; it is not set up by the installer. The fallback has no roll or simultaneous axes. Full six-axis Onshape navigation is still a [research task](docs/onshape-feasibility.md). |
 | Other applications | Keyboard/mouse button actions | Add a profile for the application's executable. Native six-axis navigation requires an application-specific adapter. |
 
 The [architecture](docs/architecture.md) and [hardware notes](docs/hardware-protocol.md) document the independent implementation and current verification status. The [adapter development guide](docs/adapter-development.md) explains how to add another application's native navigation and tool pages.
