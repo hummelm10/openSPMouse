@@ -494,7 +494,7 @@ public partial class MainWindow : Window
     private void OnMotion(MotionFrame motion)
     {
         var applied = _activeProfile.Axes.Apply(motion);
-        if ((!applied.IsZero || IsMeaningfulAppletMotion(motion, _activeProfile.Axes.DeadZone)) &&
+        if (IsMeaningfulAppletMotion(motion, _activeProfile.Axes.DeadZone) &&
             _applets.HandleCapMotion(_appletClock.Elapsed))
             RequestDisplayRefresh();
         _integrations.UpdateMotion(applied);

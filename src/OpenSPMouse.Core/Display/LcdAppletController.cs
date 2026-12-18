@@ -163,8 +163,10 @@ public sealed class LcdAppletController
                         ChooserSelection = ToPage(_chooserReturnMode);
                     }
                     Mode = LcdDisplayMode.Chooser;
-                    changed = true;
                 }
+                // A second Menu press is also an explicit redraw request if an
+                // in-flight startup frame briefly covered the chooser on LCD.
+                changed = true;
                 break;
             case LcdBezelKey.Back:
                 var back = Mode == LcdDisplayMode.Chooser
@@ -277,10 +279,15 @@ public sealed class LcdAppletController
         return true;
     }
 
-    /// <summary>Meaningful cap motion restores the function page.</summary>
+    /// <summary>
+    /// Meaningful cap motion restores the function page from a passive applet.
+    /// Keep the chooser and settings visible until a bezel or numbered key
+    /// selects or closes them; startup cap reports must not dismiss a menu.
+    /// </summary>
     public bool HandleCapMotion(TimeSpan now)
     {
         NoteDeviceActivity(now);
+        if (Mode is LcdDisplayMode.Chooser or LcdDisplayMode.Settings) return false;
         _automaticIdleApplet = false;
         if (Mode == LcdDisplayMode.FunctionPage) return false;
         Mode = LcdDisplayMode.FunctionPage;

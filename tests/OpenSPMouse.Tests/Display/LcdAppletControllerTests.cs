@@ -32,6 +32,29 @@ public sealed class LcdAppletControllerTests
     }
 
     [Fact]
+    public void CapMotionDoesNotDismissInteractiveLcdMenus()
+    {
+        var lcd = new LcdAppletController();
+        lcd.ShowStartupChooser();
+        Assert.False(lcd.HandleCapMotion(TimeSpan.FromSeconds(1)));
+        Assert.Equal(LcdDisplayMode.Chooser, lcd.Mode);
+        Assert.True(lcd.HandleBezel(LcdBezelKey.Menu, TimeSpan.FromSeconds(1.5)).NeedsRefresh);
+        Assert.Equal(LcdAppletPage.FunctionPage, lcd.ChooserSelection);
+
+        lcd.HandleBezel(LcdBezelKey.Settings, TimeSpan.FromSeconds(2));
+        Assert.False(lcd.HandleCapMotion(TimeSpan.FromSeconds(3)));
+        Assert.Equal(LcdDisplayMode.Settings, lcd.Mode);
+
+        lcd.HandleBezel(LcdBezelKey.Back, TimeSpan.FromSeconds(4));
+        Assert.Equal(LcdDisplayMode.Chooser, lcd.Mode);
+        lcd.HandleBezel(LcdBezelKey.Down, TimeSpan.FromSeconds(5));
+        lcd.HandleBezel(LcdBezelKey.Ok, TimeSpan.FromSeconds(6));
+        Assert.Equal(LcdDisplayMode.PictureViewer, lcd.Mode);
+        Assert.True(lcd.HandleCapMotion(TimeSpan.FromSeconds(7)));
+        Assert.Equal(LcdDisplayMode.FunctionPage, lcd.Mode);
+    }
+
+    [Fact]
     public void ChooserCyclesAndBackReturnsToItsPreviousPage()
     {
         var lcd = new LcdAppletController();
@@ -241,7 +264,7 @@ public sealed class LcdAppletControllerTests
     }
 
     [Fact]
-    public void BackReturnsFromSettingsButDeviceActionsRestoreFunctionPage()
+    public void BackReturnsFromSettingsAndNumberedKeysRestoreFunctionPage()
     {
         var lcd = new LcdAppletController();
         lcd.ShowApplet(LcdAppletPage.PictureViewer, Zero);
@@ -252,7 +275,9 @@ public sealed class LcdAppletControllerTests
         Assert.True(lcd.HandleNumberedKey(TimeSpan.FromSeconds(4)));
         Assert.Equal(LcdDisplayMode.FunctionPage, lcd.Mode);
         lcd.HandleBezel(LcdBezelKey.Settings, TimeSpan.FromSeconds(5));
-        Assert.True(lcd.HandleCapMotion(TimeSpan.FromSeconds(6)));
+        Assert.False(lcd.HandleCapMotion(TimeSpan.FromSeconds(6)));
+        Assert.Equal(LcdDisplayMode.Settings, lcd.Mode);
+        Assert.True(lcd.HandleNumberedKey(TimeSpan.FromSeconds(7)));
         Assert.Equal(LcdDisplayMode.FunctionPage, lcd.Mode);
     }
 
