@@ -1,6 +1,6 @@
 # Onshape native navigation research plan
 
-**Status:** Research only. No compatible service, protocol capture, or release exists in OpenSPMouse. The user chose to leave the [vendor inquiry](onshape-integration-inquiry.md) unsent.
+**Status:** Research only. A separate private Onshape research repository contains an offline motion-ingress and loopback TLS mock scaffold at `80b813d`; its 12 tests pass. It does not connect to Onshape, implement the browser protocol, install a certificate, or ship in OpenSPMouse. No compatible service, protocol capture, or release exists. The user chose to leave the [vendor inquiry](onshape-integration-inquiry.md) unsent.
 
 ## Why this path exists
 
