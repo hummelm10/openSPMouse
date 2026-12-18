@@ -12,6 +12,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <Copyright>Copyright (c) 2026 OpenSPMouse contributors</Copyright>
     <!-- Only explicitly packaged stable builds check public releases. -->
     <OpenSPMouseUpdateChannel Condition="'$(OpenSPMouseUpdateChannel)' == ''">development</OpenSPMouseUpdateChannel>
   </PropertyGroup>

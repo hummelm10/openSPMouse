@@ -1,0 +1,74 @@
+<Window x:Class="OpenSPMouse.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OpenSPMouse.App"
+        Title="About OpenSPMouse" Icon="Assets/openspmouse.ico"
+        Width="770" Height="640" MinWidth="610" MinHeight="460"
+        WindowStartupLocation="CenterOwner" Background="#F4F6FA">
+    <DockPanel Margin="16">
+        <Button DockPanel.Dock="Bottom" Content="Close" Width="90" HorizontalAlignment="Right"
+                Margin="0,12,0,0" Padding="10,5" IsCancel="True" Click="Close_Click"/>
+        <TabControl>
+            <TabItem Header="About" Padding="12,7">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="15" MaxWidth="680" HorizontalAlignment="Left">
+                        <TextBlock Text="OpenSPMouse" FontSize="25" FontWeight="SemiBold" Foreground="#15253D"/>
+                        <TextBlock Text="{x:Static local:AppBuildInfo.DisplayVersion}" FontSize="14"
+                                   Foreground="#385371" Margin="0,3,0,18"/>
+                        <TextBlock Text="Copyright (c) 2026 OpenSPMouse contributors" Foreground="#61758A" Margin="0,0,0,10"/>
+                        <TextBlock Text="A Windows SpacePilot Pro companion with device input, LCD applets, and application profiles."
+                                   TextWrapping="Wrap" Margin="0,0,0,14"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,17">
+                            <Run Text="Source repository: "/>
+                            <Hyperlink NavigateUri="https://github.com/hummelm10/openSPMouse"
+                                       RequestNavigate="Link_RequestNavigate">github.com/hummelm10/openSPMouse</Hyperlink>
+                        </TextBlock>
+                        <TextBlock Text="Licenses and components" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="#15253D" Margin="0,0,0,9"/>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10">
+                            <Run FontWeight="SemiBold" Text="OpenSPMouse code: "/>
+                            <Run Text="GPL-3.0-only. The full license is on the Licenses and notices tab and in the installed LICENSE file."/>
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10">
+                            <Run FontWeight="SemiBold" Text="Original artwork: "/>
+                            <Hyperlink NavigateUri="https://creativecommons.org/publicdomain/zero/1.0/legalcode.en"
+                                       RequestNavigate="Link_RequestNavigate">CC0-1.0</Hyperlink>
+                            <Run Text=". The app mark and built-in LCD pictograms are original OpenSPMouse artwork."/>
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10">
+                            <Run FontWeight="SemiBold" Text="Microsoft .NET 10 and WPF: "/>
+                            <Run Text="The self-contained installer includes Microsoft runtime files under several licenses. The file-by-file license map and third-party notices are on the Licenses and notices tab."/>
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10">
+                            <Run FontWeight="SemiBold" Text="Zadig 2.9 and libwdi 1.5.1: "/>
+                            <Run Text="The installer includes Zadig as an optional LCD setup fallback. Zadig is GPL-3.0-or-later and libwdi is LGPL-3.0-or-later; the notice and corresponding source archive are installed under lcd-setup."/>
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,10">
+                            <Run FontWeight="SemiBold" Text="Installer: "/>
+                            <Run Text="Built with "/>
+                            <Hyperlink NavigateUri="https://github.com/jrsoftware/issrc/blob/main/license.txt"
+                                       RequestNavigate="Link_RequestNavigate">Inno Setup</Hyperlink>
+                            <Run Text=". Windows supplies the inbox WinUSB driver used for the LCD."/>
+                        </TextBlock>
+                        <TextBlock TextWrapping="Wrap" Foreground="#61758A" Margin="0,8,0,0"
+                                   Text="OpenSPMouse does not ship 3Dconnexion, Logitech, Autodesk, SolidCraft, MitCad, or Onshape code or artwork. The Fusion add-in is a separate installation."/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Licenses and notices" Padding="12,7">
+                <Grid Margin="11">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <ListBox x:Name="NoticeList" DisplayMemberPath="Name"
+                             SelectionChanged="NoticeList_SelectionChanged"/>
+                    <TextBox x:Name="NoticeText" Grid.Column="2" IsReadOnly="True"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto" FontFamily="Consolas"
+                             FontSize="12" Padding="10"/>
+                    <TextBlock x:Name="NoticeLocation" Grid.Row="1" Grid.ColumnSpan="3"
+                               TextWrapping="Wrap" Foreground="#61758A" Margin="0,9,0,0"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

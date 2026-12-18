@@ -28,6 +28,29 @@ if (-not (Test-Path -LiteralPath $publishedExe -PathType Leaf)) {
     throw "The expected application executable was not published: $publishedExe"
 }
 
+# Self-contained publish copies runtime binaries but not their license texts.
+# Keep the Microsoft notices beside the exact build that redistributes them.
+$dotnetRoot = Split-Path -Parent (Get-Command dotnet -CommandType Application).Source
+if (-not (Test-Path -LiteralPath (Join-Path $dotnetRoot 'LICENSE.txt'))) {
+    $dotnetRoot = $env:DOTNET_ROOT
+}
+if (-not $dotnetRoot) {
+    throw 'The .NET installation root containing its license notices was not found.'
+}
+$dotnetLicense = Join-Path $dotnetRoot 'LICENSE.txt'
+$dotnetThirdParty = Join-Path $dotnetRoot 'ThirdPartyNotices.txt'
+foreach ($source in @($dotnetLicense, $dotnetThirdParty)) {
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+        throw "The .NET license notice required for this self-contained build is missing: $source"
+    }
+}
+$licenseDir = Join-Path $publishDir 'licenses'
+New-Item -ItemType Directory -Path $licenseDir -Force | Out-Null
+Copy-Item -LiteralPath $dotnetLicense -Destination (Join-Path $licenseDir 'DotNet-Library-LICENSE.txt') -Force
+Copy-Item -LiteralPath $dotnetThirdParty -Destination (Join-Path $licenseDir 'DotNet-ThirdPartyNotices.txt') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DOTNET-NOTICE.txt') -Destination $licenseDir -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DotNet-MIT-LICENSE.txt') -Destination $licenseDir -Force
+
 if ($PublishOnly) {
     Write-Host "Self-contained application published to $publishDir"
     return

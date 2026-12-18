@@ -1,0 +1,19 @@
+Microsoft .NET 10 and Windows Desktop runtime licensing
+
+OpenSPMouse's self-contained Windows installer includes .NET runtime and WPF
+files. Microsoft documents the Windows file license map at:
+https://github.com/dotnet/core/blob/main/license-information-windows.md
+
+That map identifies these files under the Microsoft .NET Library License:
+coreclr.dll, PresentationNative_cor3.dll, vcruntime140_cor3.dll, and
+wpfgfx_cor3.dll. D3DCompiler_47_cor3.dll uses the Windows SDK License:
+https://learn.microsoft.com/en-us/legal/windows-sdk/license
+Microsoft identifies the other .NET files under the MIT License.
+
+DotNet-Library-LICENSE.txt and DotNet-ThirdPartyNotices.txt are copied from the
+.NET installation used to build this release. DotNet-MIT-LICENSE.txt contains
+the .NET Foundation MIT license text from the official dotnet/runtime project:
+https://github.com/dotnet/runtime/blob/v10.0.16/LICENSE.TXT
+
+These Microsoft terms and third-party notices apply only to their respective
+components. OpenSPMouse's own code remains GPL-3.0-only (see ../LICENSE).
