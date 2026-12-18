@@ -526,7 +526,7 @@ public partial class MainWindow : Window
         if (IsMeaningfulAppletMotion(motion, _activeProfile.Axes.DeadZone) &&
             _applets.HandleCapMotion(_appletClock.Elapsed))
             RequestDisplayRefresh();
-        UpdateOnshapeKeyboardMotion(applied);
+        UpdateOnshapeKeyboardMotion(applied, motion);
         _integrations.UpdateMotion(applied);
     }
 

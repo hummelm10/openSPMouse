@@ -67,4 +67,22 @@ public sealed class OnshapeKeyboardMotionTests
         Assert.Null(nav.NextChord(new MotionFrame(1, 0, 0, 0, 0, 0), false,
             TimeSpan.FromSeconds(1)));
     }
+
+    [Fact]
+    public void DominantRawRollSuppressesCoupledPanUntilAnotherAxisClearlyWins()
+    {
+        var nav = new OnshapeKeyboardMotion();
+        var coupledPan = new MotionFrame(0.35, 0, 0, 0, 0, 0);
+        Assert.Null(nav.NextChord(coupledPan, true, TimeSpan.Zero,
+            new MotionFrame(0.35, 0, 0, 0, 0.65, 0)));
+        Assert.True(nav.NextChord(coupledPan, true, TimeSpan.FromMilliseconds(100),
+            new MotionFrame(0.35, 0, 0, 0, 0.30, 0)) is null,
+            "roll hysteresis should not leak a pan pulse near the crossover");
+        Assert.Equal("Ctrl+Shift+Right", nav.NextChord(coupledPan, true,
+            TimeSpan.FromMilliseconds(110),
+            new MotionFrame(0.6, 0, 0, 0, 0.18, 0)));
+        Assert.Null(nav.NextChord(coupledPan, false, TimeSpan.FromMilliseconds(120)));
+        Assert.Null(nav.NextChord(coupledPan, true, TimeSpan.FromMilliseconds(121),
+            new MotionFrame(0.35, 0, 0, 0, 0.65, 0)));
+    }
 }

@@ -35,7 +35,7 @@ public partial class MainWindow
             : "Onshape keyboard navigation disabled";
     }
 
-    private void UpdateOnshapeKeyboardMotion(MotionFrame frame)
+    private void UpdateOnshapeKeyboardMotion(MotionFrame frame, MotionFrame rawFrame)
     {
         var allowed = _activeProfile.OnshapeKeyboardMotionEnabled &&
             string.Equals(_activeProfile.WebOrigin, OnshapeDefaults.Origin,
@@ -54,7 +54,8 @@ public partial class MainWindow
                     StringComparison.Ordinal) &&
                 string.Equals(target.Page, _activeBrowserPage, StringComparison.Ordinal);
         }
-        var chord = _onshapeKeyboardMotion.NextChord(frame, allowed, _buttonClock.Elapsed);
+        var chord = _onshapeKeyboardMotion.NextChord(frame, allowed,
+            _buttonClock.Elapsed, rawFrame);
         if (chord is null) return;
         if (ShortcutSender.AnyModifierDown())
         {

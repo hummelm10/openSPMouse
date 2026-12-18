@@ -10,11 +10,37 @@ namespace OpenSPMouse.App.Integrations;
 internal sealed class OnshapeKeyboardMotion
 {
     private const double Activation = 0.18;
+    private const double RollStart = 0.12;
+    private const double RollRelease = 0.09;
     private TimeSpan _nextPulse;
+    private bool _rollDominant;
 
-    internal string? NextChord(MotionFrame frame, bool allowed, TimeSpan now)
+    internal string? NextChord(MotionFrame frame, bool allowed, TimeSpan now,
+        MotionFrame? rawFrame = null)
     {
         if (!allowed)
+        {
+            _nextPulse = now;
+            _rollDominant = false;
+            return null;
+        }
+
+        // A physical side tilt also couples into the X pan sensor. Suppress
+        // that pan while raw roll dominates, even if the user's roll control
+        // is disabled or scaled down in the profile. Hysteresis prevents a
+        // near-boundary roll from flickering into pan pulses.
+        var raw = rawFrame ?? frame;
+        var supportedRaw = Math.Max(Math.Max(Math.Abs(raw.Tx), Math.Abs(raw.Ty)),
+            Math.Max(Math.Abs(raw.Tz), Math.Max(Math.Abs(raw.Rx), Math.Abs(raw.Rz))));
+        var roll = Math.Abs(raw.Ry);
+        if (_rollDominant)
+        {
+            if (roll < RollRelease || roll < supportedRaw * 0.55)
+                _rollDominant = false;
+        }
+        else if (roll >= RollStart && roll >= supportedRaw * 0.8)
+            _rollDominant = true;
+        if (_rollDominant)
         {
             _nextPulse = now;
             return null;
