@@ -333,6 +333,7 @@ public partial class MainWindow : Window
         ShowIntegrationStatus(_integrations.Status);
         UpdateMitCadRuntimeNotice();
         UpdateFusionAddInNotice();
+        UpdateOnshapeSetupNotice();
         RequestDisplayRefresh();
     }
 
@@ -516,6 +517,13 @@ public partial class MainWindow : Window
                 ? $"Last pressed: {edge.Key} (function key {physicalKey - 12} held)"
                 : "Last pressed: " + edge.Key;
             if (editingKey is >= 1 and <= 64) ButtonKeyCombo.SelectedItem = editingKey;
+            UpdateForegroundProfile();
+        }
+        else
+        {
+            // A tap can finish between foreground polls. Recheck before its
+            // release dispatch so a shortcut pressed in one app is canceled
+            // if focus moved to another app or browser tab.
             UpdateForegroundProfile();
         }
         // Presses in the editor identify keys for mapping, without executing the
@@ -755,6 +763,7 @@ public partial class MainWindow : Window
         ShowIntegrationStatus(_integrations.Status);
         UpdateMitCadRuntimeNotice();
         UpdateFusionAddInNotice();
+        UpdateOnshapeSetupNotice();
         RequestDisplayRefresh();
     }
 
@@ -854,6 +863,7 @@ public partial class MainWindow : Window
         LoadMitCadMode(_editingProfile);
         _loadingEditor = false;
         UpdateFusionAddInNotice();
+        UpdateOnshapeSetupNotice();
         RequestDisplayRefresh();
     }
 
