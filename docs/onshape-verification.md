@@ -12,14 +12,17 @@ document ID, or page content is forwarded to the desktop app.
 | --- | --- |
 | Chrome extension and native host | Passed: the exact Chrome extension ID was allowlisted in the local host, and the diagnostic pipe received active and inactive version-2 signals. |
 | Onshape document versus inactive tab | Passed: a focused Part Studio produced an active signal; switching focus cleared it. The dashboard is excluded by the URL filter in automated tests. |
-| Two Chrome windows | Passed: the physical LCD and desktop profile followed Onshape → Global → Onshape across the two windows. The browser identity is tied to the focused window, not to `chrome.exe` alone. |
+| Two Chrome windows | Passed in the updated source build at `c874ee4`: the physical LCD followed Onshape Drawing → Global → Drawing promptly when focus moved to an unrelated Chrome window and back. No mapped key leaked into the other window. The browser identity is tied to the focused window, not to `chrome.exe` alone. |
 | Switching delay | The first two-heartbeat version felt slow. A short confirmation after tab/window changes made the LCD switch noticeably quicker in a live retest. |
 | Numbered shortcut keys | In the December 18 preview.14 retest, Part Studio taps 1–5 started Create Sketch, Extrude, Revolve, Fillet, and Search tools once each. Holds 1–5 performed Undo, Redo, Copy, Paste, and Shortcut toolbar once each. The LCD labels/icons matched. Assembly key 1, 2, and 5 tap/hold pairs worked, as did key 4 hold. Key 3 tap/hold and key 4 tap remain inconclusive with only one object in the test assembly. |
 | Dedicated base views | The user tested the configured view keys, including tap and hold, in the disposable Part Studio and reported that they work. The 90° roll keys are explicitly unassigned because [Onshape's published shortcuts](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm) do not provide the same camera roll. |
-| Part Studio, Assembly, Drawing context | Preview.14 supplies editable manual pages for all three types. Selecting and saving Assembly keeps that page selected across Onshape tabs; it does not detect the tab type. The Drawing page appeared and Note started once; the other Drawing actions need a more conclusive test document. Per-element saved page selection is implemented in source and has not passed a live check. |
+| Part Studio, Assembly, Drawing context | Preview.14 supplies editable manual pages for all three types. Selecting and saving Assembly keeps that page selected across Onshape tabs; it does not detect the tab type. Drawing key 1 tap opened Note, key 2 tap opened Dimension, and key 1 hold opened Diameter dimension; the other Drawing actions need a more conclusive test document. In the updated source build at `c874ee4`, the user saved Part Studio, Assembly, and Drawing in the Chrome extension popup. Switching Drawing → Assembly → Part Studio → Drawing restored each physical LCD page without a Global flash or stale page. These are user-saved labels, not automatic element-type detection. |
+| Extension reload | Passed on the updated source build: reloading the unpacked extension while the disposable Drawing tab was open restored the Drawing LCD page within a few seconds, and numbered shortcuts continued to act once. |
+| Desktop app restart | Passed after the atomic page-routing fix at `448f4f6`: restarting the development app restored Input/LCD Connected and the saved Drawing page without a duplicate shortcut action. |
+| Rapid page and key routing | Passed after the same fix: switching Part Studio → Assembly → Drawing several times, then tapping numbered key 1 after each page settled, started Create Sketch, Insert, and Note once respectively. The LCD matched each page; no wrong-page action was observed. |
 | Mouse-gesture motion experiment | Failed as a usable integration on Windows 11: a disposable Part Studio moved inconsistently, the ordinary pointer drifted, and the user observed an apparent click. The final 25-second diagnostic run recorded 459 cap frames, six synthetic drags, 50 pointer moves, and five wheel sends; those counts do not establish smooth camera navigation. Live injection is now disabled in source. |
 | Six-axis Onshape motion | Not implemented. The site profile supplies button shortcuts only; the mouse-gesture experiment cannot provide continuous roll or simultaneous pan and rotation. |
-| Ordinary mouse responsiveness | During December 18 shortcut checks, the MX Master 3S pointer became intermittently jerky with the installed preview.14 app running; the waves stopped while OpenSPMouse was closed. A source build with `--diagnostic-no-display` still felt very laggy, so full-frame WinUSB output is not necessary to reproduce it. The Bolt receiver was then moved from a hub to a motherboard port; a restart and connected-device comparison are pending. The cause is unresolved and remains a release check. |
+| Ordinary mouse responsiveness | During December 18 shortcut checks, the MX Master 3S pointer became intermittently jerky with the installed preview.14 app running; the waves stopped while OpenSPMouse was closed. A source build with `--diagnostic-no-display` still felt very laggy, so full-frame WinUSB output is not necessary to reproduce it. After a restart and moving the SpacePilot from the shared hub to a motherboard port, the mouse seemed smooth with both devices connected. Because both changes occurred together, the cause is unresolved; sustained use remains a release check. During the later source-build page-switch test, the user reported no waves of jerkiness so far. Moving the SpacePilot also required reconfiguring its LCD `MI_00` binding. |
 
 Before offering Onshape support in an installer, test each tap and hold action,
 view shortcut, Chrome/Edge restart, multiple profiles and windows, device
@@ -59,13 +62,17 @@ remain partial evidence; they do not establish complete navigation.
    labels/icons. Check Part Studio, Assembly, Drawing, and sketch editing
    separately. Preview.14 uses a saved manual context selector; verify that it
    changes both the live LCD and numbered keys, and test the unknown-context
-   fallback. Part Studio's ten numbered actions, Assembly keys 1, 2, and 5
-   tap/hold plus key 4 hold, and the configured base view shortcuts have passed
-   so far.
+   fallback. The updated source build restores saved per-element pages across
+   three document tabs and a second Chrome window. Rapid tab changes followed
+   by key 1 also selected the matching tool. Part Studio's ten numbered
+   actions, Assembly keys 1, 2, and 5 tap/hold plus key 4 hold, and the
+   configured base view shortcuts have passed so far.
 4. **Recovery and endurance:** restart the browser, extension, native host,
    desktop app, and USB device independently. Confirm each recovers without
    stale input or duplicate motion; leave a disposable document active for at
-   least a minute of intermittent use. These checks are pending.
+   least a minute of intermittent use. Extension reload and desktop app restart
+   passed for the saved Drawing page. Browser, native-host, and USB restarts
+   remain pending for this integration.
 5. **End-user installation:** install the core and optional native host from a
    clean Windows 10 x64 and Windows 11 x64 state, then install the extension
    from its reviewed browser-store listing in the chosen browser profile.
