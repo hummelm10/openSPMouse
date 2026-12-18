@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     private readonly ProfileDocument _profiles;
     private readonly IntegrationManager _integrations = new();
     private readonly BrowserTabSignalMonitor _browserTabs = new();
+    private readonly bool _diagnosticNoInput = Environment.GetCommandLineArgs()
+        .Skip(1).Contains("--diagnostic-no-input", StringComparer.Ordinal);
     private readonly bool _diagnosticNoDisplay = Environment.GetCommandLineArgs()
         .Skip(1).Contains("--diagnostic-no-display", StringComparer.Ordinal);
     private readonly DispatcherTimer _foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -185,25 +187,36 @@ public partial class MainWindow : Window
             }
         }
         ApplyStartupRegistration();
-        try
+        if (_diagnosticNoInput)
         {
-            _input = new SpacePilotProInput();
-            _input.MotionReceived += OnMotion;
-            _input.ButtonChanged += OnButton;
-            _input.ConnectionChanged += OnInputConnectionChanged;
-            _input.Start();
-            InputStatus.Text = _input.IsConnected ? "Connected" : "Waiting";
+            InputStatus.Text = "Paused (diagnostic)";
+            InputStatus.ToolTip = "SpacePilot Raw Input is paused. Browser detection, " +
+                "integration connections, and the desktop preview remain active.";
         }
-        catch (Exception ex)
+        else
         {
-            InputStatus.Text = "Unavailable";
-            MessageStatus.Text = ex.Message;
+            try
+            {
+                _input = new SpacePilotProInput();
+                _input.MotionReceived += OnMotion;
+                _input.ButtonChanged += OnButton;
+                _input.ConnectionChanged += OnInputConnectionChanged;
+                _input.Start();
+                InputStatus.Text = _input.IsConnected ? "Connected" : "Waiting";
+            }
+            catch (Exception ex)
+            {
+                InputStatus.Text = "Unavailable";
+                MessageStatus.Text = ex.Message;
+            }
         }
         if (_diagnosticNoDisplay)
         {
             DisplayStatus.Text = "Paused (diagnostic)";
             DisplayStatus.ToolTip = "Physical LCD USB output and bezel input are paused. " +
-                "SpacePilot HID input and the desktop preview remain active.";
+                (_diagnosticNoInput ? "SpacePilot HID input is also paused. " :
+                    "SpacePilot HID input remains active. ") +
+                "The desktop preview remains active.";
         }
         else
         {
