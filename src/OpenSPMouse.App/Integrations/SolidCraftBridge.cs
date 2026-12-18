@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -73,7 +74,7 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
             catch (OperationCanceledException) { break; }
             catch (ObjectDisposedException) { break; }
             try { await HandleClientAsync(client, token).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or TimeoutException or ObjectDisposedException) { }
+            catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or TimeoutException or ObjectDisposedException or InvalidDataException or DecoderFallbackException) { }
             finally { client.Dispose(); }
         }
     }
@@ -82,12 +83,14 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
     {
         client.NoDelay = true;
         await using var stream = client.GetStream();
-        using var reader = new StreamReader(stream, new UTF8Encoding(false), leaveOpen: true);
+        var reader = new BoundedLineReader(stream);
         await using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
 
         // SolidCraft speaks first; refuse unrelated local clients.
-        var hello = await reader.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
-        if (hello is null || hello.Length > 4096 || !IsSolidCraftHello(hello)) return;
+        using var helloTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        helloTimeout.CancelAfter(TimeSpan.FromSeconds(3));
+        var hello = await reader.ReadLineAsync(helloTimeout.Token).ConfigureAwait(false);
+        if (hello is null || !IsSolidCraftHello(hello)) return;
         await writer.WriteLineAsync(JsonSerializer.Serialize(new
         {
             t = "hello", server = "OpenSPMouse", device = "3Dconnexion SpacePilot Pro"
@@ -180,9 +183,63 @@ internal sealed class SolidCraftBridge : IAsyncDisposable
         }
     }
 
-    private static async Task DrainInputAsync(StreamReader reader, CancellationToken token)
+    private static async Task DrainInputAsync(BoundedLineReader reader, CancellationToken token)
     {
         while (await reader.ReadLineAsync(token).ConfigureAwait(false) is not null) { }
+    }
+
+    /// <summary>
+    /// Limits each loopback line while reading bytes, before allocating or
+    /// decoding the full message. It keeps bytes after a newline for the next
+    /// read, including when SolidCraft sends multiple lines in one TCP packet.
+    /// </summary>
+    private sealed class BoundedLineReader(Stream stream)
+    {
+        private const int MaximumLineBytes = 4096;
+        private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+        private readonly byte[] _buffer = new byte[1024];
+        private int _start;
+        private int _end;
+        private bool _firstLine = true;
+
+        internal async Task<string?> ReadLineAsync(CancellationToken token)
+        {
+            var line = new ArrayBufferWriter<byte>(256);
+            while (true)
+            {
+                if (_start == _end)
+                {
+                    _start = 0;
+                    _end = await stream.ReadAsync(_buffer, token).ConfigureAwait(false);
+                    if (_end == 0)
+                        return line.WrittenCount == 0 ? null : Decode(line.WrittenSpan);
+                }
+                var pending = _buffer.AsSpan(_start, _end - _start);
+                var newline = pending.IndexOf((byte)'\n');
+                var count = newline < 0 ? pending.Length : newline;
+                if (line.WrittenCount + count > MaximumLineBytes)
+                    throw new InvalidDataException("SolidCraft bridge line exceeds 4096 bytes.");
+                line.Write(pending[..count]);
+                _start += count;
+                if (newline < 0) continue;
+                _start++;
+                return Decode(line.WrittenSpan);
+            }
+        }
+
+        private string Decode(ReadOnlySpan<byte> line)
+        {
+            if (line.Length > 0 && line[^1] == '\r') line = line[..^1];
+            // StreamReader previously consumed an optional UTF-8 BOM on the
+            // first message. Keep that valid handshake behavior.
+            if (_firstLine)
+            {
+                _firstLine = false;
+                if (line.Length >= 3 && line[0] == 0xEF &&
+                    line[1] == 0xBB && line[2] == 0xBF) line = line[3..];
+            }
+            return StrictUtf8.GetString(line);
+        }
     }
 
     public async ValueTask DisposeAsync()

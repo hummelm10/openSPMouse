@@ -43,6 +43,60 @@ public class SolidCraftBridgeTests
     }
 
     [Fact]
+    public async Task OversizedHelloCannotBlockTheNextValidSolidCraftSession()
+    {
+        await using var bridge = new SolidCraftBridge(0);
+        await bridge.StartAsync(CancellationToken.None);
+        using (var rejected = new TcpClient())
+        {
+            await rejected.ConnectAsync(IPAddress.Loopback, bridge.BoundPort);
+            await using var rejectedWriter = new StreamWriter(rejected.GetStream(),
+                new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+            await rejectedWriter.WriteLineAsync(new string('x', 4097));
+        }
+
+        using var valid = new TcpClient();
+        await valid.ConnectAsync(IPAddress.Loopback, bridge.BoundPort);
+        await using var stream = valid.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(false),
+            leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("{\"t\":\"hello\",\"app\":\"solidcraft\"}");
+        await ReadUntilAsync(reader, "hello");
+        await ReadUntilAsync(reader, "motion");
+        Assert.True(bridge.IsConnected);
+    }
+
+    [Fact]
+    public async Task OversizedInputAfterHelloRevokesTheConnectedSession()
+    {
+        await using var bridge = new SolidCraftBridge(0);
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var seenConnected = false;
+        bridge.ConnectionChanged += () =>
+        {
+            if (bridge.IsConnected) seenConnected = true;
+            else if (seenConnected) disconnected.TrySetResult();
+        };
+        await bridge.StartAsync(CancellationToken.None);
+
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, bridge.BoundPort);
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(false),
+            leaveOpen: true) { AutoFlush = true };
+        await writer.WriteLineAsync("{\"t\":\"hello\",\"app\":\"solidcraft\"}");
+        await ReadUntilAsync(reader, "hello");
+        await ReadUntilAsync(reader, "motion");
+        Assert.True(bridge.IsConnected);
+
+        await writer.WriteLineAsync(new string('x', 4097));
+        await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.False(bridge.IsConnected);
+    }
+
+    [Fact]
     public async Task SendsMotionRestAndButtonOverDocumentedProtocol()
     {
         await using var bridge = new SolidCraftBridge(0);
