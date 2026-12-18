@@ -105,7 +105,7 @@ public sealed class SpacePilotProDisplay : IDisposable
             }
         }
 
-        LastError ??= "LCD interface unavailable. Bind WinUSB only to USB\\VID_046D&PID_C629&MI_00.";
+        LastError ??= "SpacePilot Pro LCD unavailable. Connect the device, then choose Set up LCD if this is the first setup or you moved it to another USB port. Setup changes only display interface MI_00; input stays on MI_01.";
         return false;
     }
 

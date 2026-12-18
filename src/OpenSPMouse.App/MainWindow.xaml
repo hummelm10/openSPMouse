@@ -26,7 +26,7 @@
                     <TextBlock Text="Input:" FontWeight="Bold"/><TextBlock x:Name="InputStatus" Text="Starting" Margin="4,0,18,0"/>
                     <TextBlock Text="LCD:" FontWeight="Bold"/><TextBlock x:Name="DisplayStatus" Text="Checking" Margin="4,0,7,0"/>
                     <Button Content="Set up LCD" Click="LcdSetup_Click" Padding="6,1" Margin="0,0,12,0"
-                            ToolTip="Open the LCD setup guide for the SpacePilot Pro display interface">
+                            ToolTip="Configure the SpacePilot Pro LCD on this USB port. Only display interface MI_00 changes; use this again after moving ports.">
                         <Button.Style><Style TargetType="Button">
                             <Setter Property="Visibility" Value="Collapsed"/>
                             <Style.Triggers>

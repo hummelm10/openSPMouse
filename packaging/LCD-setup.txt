@@ -27,9 +27,12 @@ stores. Its matching GPL source and license notice are bundled. Never select
 the composite parent or MI_01.
 
 After either path, OpenSPMouse should show Input: Connected and LCD: Connected,
-and the physical display should show its function-key page. Reconnect the
-device if Windows requests it. Stop old 3DxWare or Logitech LCD software if
-present to prevent duplicate input.
+and the physical display should show its LCD Apps chooser. Reconnect the
+device if Windows requests it. A different USB port may create a new LCD
+device instance. If Input stays Connected but LCD becomes Unavailable after a
+port change, use Set up LCD in the app or the Start-menu shortcut below to
+configure the display on that port. Stop old 3DxWare or Logitech LCD software
+if present to prevent duplicate input.
 
 Uninstalling OpenSPMouse offers to remove only an app-owned LCD binding. For
 the inbox path, the helper removes the exact MI_00 child device node so Windows

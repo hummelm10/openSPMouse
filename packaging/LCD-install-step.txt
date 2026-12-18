@@ -17,5 +17,9 @@ You can finish LCD setup later from Start > OpenSPMouse > Configure
 SpacePilot Pro LCD. If Windows rejects the driver change, Setup will show
 the error and leave the other USB interface alone.
 
+If moving the SpacePilot Pro to another USB port later leaves Input connected
+but LCD unavailable, use Set up LCD in the app or the same Start-menu shortcut
+to configure the display on that port.
+
 For an unattended silent installation, the interactive LCD step is skipped.
 Run Configure SpacePilot Pro LCD afterward when someone can approve it.
