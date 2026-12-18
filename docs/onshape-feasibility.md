@@ -1,6 +1,6 @@
 # Onshape integration path
 
-Onshape is the next application candidate after the current Fusion, LCD applet,
+Onshape is the current integration candidate after the Fusion, LCD applet,
 MitCad, and SolidCraft implementations. SolidCraft's remaining physical checks
 are deferred to the final release pass; they have not been recorded as passed.
 Onshape runs in a browser, so the foreground `chrome.exe` or `msedge.exe` alone
@@ -12,8 +12,9 @@ Onshape [supports 3Dconnexion devices](https://cad.onshape.com/help/Content/Plan
 and [documents keyboard and mouse navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm).
 Its public [element-tab extension messages](https://onshape-public.github.io/docs/app-dev/messages/element-tab/)
 can request camera properties, but the reviewed messages do not expose a setter
-for continuous viewport motion. Shortcut mappings are possible, but mouse or
-keyboard emulation has not been shown to provide simultaneous six-axis motion.
+for continuous viewport motion. Onshape's documented arrow, pan, and zoom
+shortcuts could provide a pointer-free limited-navigation prototype. They do
+not supply camera roll, proportional speed, or simultaneous six-axis motion.
 
 The existing browser navigation path uses a local 3Dconnexion service:
 [3Dconnexion's Onshape troubleshooting guide](https://3dconnexion.com/cl/support/faq/no-navigation-in-onshape/)
@@ -48,12 +49,18 @@ directs API integration questions to its Partner Development team. The
    browser, expires stale reports, and falls back to the ordinary executable
    or Global profile on disconnect. It does not infer the site from a browser
    executable or title alone.
-2. **Add editable shortcuts — implemented in source, partly verified.** The
+2. **Add editable shortcuts — implemented, partly verified.** The
    button/LCD profile has Part Studio, Assembly, and Drawing pages built from
    documented shortcuts. Picture Viewer and Clock remain independent of
-   foreground identity. The initial Part Studio actions passed a disposable
-   document check; the other pages and actions need live checks. The profile
-   does not provide native six-axis navigation.
+   foreground identity. All ten Part Studio numbered actions passed a
+   disposable document check. Assembly is mostly checked; its mate visibility
+   and snap controls need a richer test assembly. The Drawing page and Note
+   passed; several other Drawing actions need a more conclusive drawing.
+   The prototype extension now lets a user save a page type for each Onshape
+   document element. The element IDs stay in browser storage, and only the
+   selected page name reaches OpenSPMouse. This saved-page handoff passed
+   automated tests but still needs a live reload and tab-switch test. The
+   installed preview.14 has only a manual page choice.
 3. **Prototype six-axis navigation separately — rejected for live use.** A
    source-only experiment translated cap motion into Onshape's [documented
    mouse navigation](https://cad.onshape.com/help/Content/View/view_navigation_and_the_view_cube.htm)
@@ -65,7 +72,9 @@ directs API integration questions to its Partner Development team. The
    approved extension point. Do not capture or implement that internal
    protocol without an authorization and terms review. The unsent
    [Onshape inquiry draft](onshape-integration-inquiry.md) asks for a sanctioned
-   continuous camera path and distribution guidance.
+   continuous camera path and distribution guidance. A pointer-free keyboard
+   adapter remains a possible limited fallback, but must be opt-in and tested
+   separately; it cannot satisfy the full six-axis requirement.
 4. **Validate before claiming support.** Test all axes, mixed motion, rest,
    buttons, Onshape document and tab changes, two browser windows, Chrome and
    Edge, browser restart, device reconnect, and sustained navigation. Check
@@ -74,7 +83,7 @@ directs API integration questions to its Partner Development team. The
    [applicable Onshape terms](https://www.onshape.com/en/legal/terms-of-use)
    and API conditions before distributing any motion integration.
 
-The current stable 1.0 scope requested by the user includes Onshape. Its
+The user asked to finish Onshape before the stable 1.0 release. Its
 six-axis gate is open: the source build currently provides browser-aware
 button shortcuts, not a working motion adapter. A live browser and physical
 SpacePilot Pro test must demonstrate stable, duplicate-free motion through a
@@ -84,14 +93,14 @@ The website profile model and editable [Onshape starter shortcuts](../src/OpenSP
 are implemented in source. The [browser identity prototype](../experiments/onshape-browser/README.md)
 and desktop listener passed an initial Chrome 159, two-window physical LCD
 check on Windows 11; see the [verification log](onshape-verification.md).
-The signal does not yet identify whether the selected Onshape element is a Part
-Studio, Assembly, or Drawing. The documented [elements API](https://onshape-public.github.io/docs/api-adv/documents/)
+The browser cannot infer whether an element is a Part Studio, Assembly, or
+Drawing from the currently used public signal. The documented [elements API](https://onshape-public.github.io/docs/api-adv/documents/)
 can return an element type, but a desktop API client would require
 [authentication](https://onshape-public.github.io/docs/auth/) and an explicit
 change to the current no-document-ID browser signal. Do not infer type from
 undocumented page internals. The source build supplies editable Part Studio,
 Assembly, and Drawing shortcut pages from [Onshape's published keyboard
 shortcuts](https://cad.onshape.com/help/Content/Home/keyboard_shortcuts_and_hotkeys.htm).
-The user selects the page in the Buttons editor; this selection drives the
-live LCD and numbered keys and persists in the profile. Automatic routing
-needs a separate opt-in design.
+The user can label each element once in the extension popup; the saved page
+then follows tab switches. The Buttons editor supplies the fallback page for
+unlabeled elements. This is a saved user choice, not automatic type detection.
