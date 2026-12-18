@@ -120,7 +120,7 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
         catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
-    private static nint RootWindow(nint window)
+    internal static nint RootWindow(nint window)
     {
         if (window == 0) return 0;
         var root = GetAncestor(window, 2); // GA_ROOT

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using OpenSPMouse.App.Integrations;
 using OpenSPMouse.Core;
@@ -9,6 +10,12 @@ public partial class MainWindow
 {
     private static readonly TimeSpan OnshapeKeyboardSignalAge = TimeSpan.FromSeconds(2);
     private readonly OnshapeKeyboardMotion _onshapeKeyboardMotion = new();
+    // Research-only switch, never set by the installer or the profile editor.
+    // The browser-facing adapter is not implemented or released yet.
+    private readonly OnshapeMotionPipeClient? _onshapeResearchPipe =
+        Environment.GetCommandLineArgs().Skip(1).Contains(
+            "--research-onshape-native-ipc", StringComparer.Ordinal)
+            ? new OnshapeMotionPipeClient() : null;
 
     private void LoadOnshapeKeyboardMode(ProfileDefinition profile)
     {
@@ -63,5 +70,51 @@ public partial class MainWindow
             return;
         }
         _ = ShortcutSender.Send(chord);
+    }
+
+    private void UpdateOnshapeResearchMotion(MotionFrame frame)
+    {
+        if (_onshapeResearchPipe is null) return;
+        if (TryGetOnshapeResearchTarget(frame, out var target))
+            _onshapeResearchPipe.Publish(target);
+        else _onshapeResearchPipe.Revoke();
+    }
+
+    private void CheckOnshapeResearchOwnership()
+    {
+        if (_onshapeResearchPipe is null) return;
+        if (!TryGetOnshapeResearchTarget(MotionFrame.Zero, out _))
+            _onshapeResearchPipe.Revoke();
+    }
+
+    private bool TryGetOnshapeResearchTarget(MotionFrame frame,
+        out OnshapeMotionTarget target)
+    {
+        target = default;
+        if (_input?.IsConnected != true || _shutdownStarted ||
+            _activeProfile.OnshapeKeyboardMotionEnabled ||
+            !string.Equals(_activeProfile.WebOrigin, OnshapeDefaults.Origin,
+                StringComparison.Ordinal) ||
+            !string.Equals(_activeWebOrigin, OnshapeDefaults.Origin,
+                StringComparison.Ordinal) ||
+            _activeBrowserPage is not ("part-studio" or "assembly") ||
+            _editorPreviewMode || IsActive || _activeExecutable is null)
+            return false;
+
+        var window = GetForegroundWindow();
+        var verified = _browserTabs.VerifiedTarget(window, _activeExecutable,
+            OnshapeKeyboardSignalAge);
+        if (verified is not { } browser ||
+            !string.Equals(browser.Origin, OnshapeDefaults.Origin,
+                StringComparison.Ordinal) ||
+            !string.Equals(browser.Page, _activeBrowserPage,
+                StringComparison.Ordinal)) return false;
+
+        var browserName = Path.GetFileName(_activeExecutable).ToLowerInvariant();
+        var root = BrowserTabSignalMonitor.RootWindow(window);
+        if (!BrowserTabSignal.IsBrowser(browserName) || root <= 0) return false;
+        target = new OnshapeMotionTarget(_activeBrowserPage, browserName,
+            (long)root, frame);
+        return true;
     }
 }

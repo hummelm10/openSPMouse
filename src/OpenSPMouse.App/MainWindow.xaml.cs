@@ -334,6 +334,7 @@ public partial class MainWindow : Window
 
     private void DeactivateForEditor()
     {
+        _onshapeResearchPipe?.Revoke();
         var wasEditorPreview = _editorPreviewMode;
         _editorPreviewMode = true;
         if (!wasEditorPreview) NoteApplicationAppletActivity();
@@ -412,6 +413,8 @@ public partial class MainWindow : Window
             e.Cancel = true;
             if (_shutdownStarted) return;
             _shutdownStarted = true;
+            if (_onshapeResearchPipe is not null)
+                await _onshapeResearchPipe.StopAsync(TimeSpan.FromMilliseconds(200));
             _foregroundTimer.Stop();
             _displayTimer.Stop();
             _longHoldTimer.Stop();
@@ -503,12 +506,14 @@ public partial class MainWindow : Window
     {
         InputStatus.Text = connected ? "Connected" : "Waiting";
         if (connected) return;
+        _onshapeResearchPipe?.Revoke();
         _integrations.UpdateMotion(MotionFrame.Zero);
         ReleasePressedButtons();
     }
 
     private void ReleasePressedButtons()
     {
+        _onshapeResearchPipe?.Revoke();
         _onshapeKeyboardMotion.NextChord(MotionFrame.Zero, false, _buttonClock.Elapsed);
         _longHoldTimer.Stop();
         foreach (var key in _forwardedButtons)
@@ -527,6 +532,7 @@ public partial class MainWindow : Window
             _applets.HandleCapMotion(_appletClock.Elapsed))
             RequestDisplayRefresh();
         UpdateOnshapeKeyboardMotion(applied, motion);
+        UpdateOnshapeResearchMotion(applied);
         _integrations.UpdateMotion(applied);
     }
 
@@ -722,6 +728,7 @@ public partial class MainWindow : Window
         if (_reconnectTicks % 12 == 0) UpdateCompetingSoftwareWarning();
         if (_reconnectTicks % 3 == 0) UpdateFusionAddInNotice();
         UpdateForegroundProfile();
+        CheckOnshapeResearchOwnership();
     }
 
     private void UpdateForegroundProfile()
