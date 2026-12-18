@@ -2,6 +2,8 @@
 
 **Status:** Draft only; not sent.
 
+**To:** onshape-developer-relations@ptc.com
+
 **Subject:** Supported path for an open-source six-axis mouse integration
 
 Hello Onshape Partner Development team,
@@ -25,12 +27,17 @@ developing or distributing such an adapter. I do not intend to copy vendor
 code or artwork.
 
 The current prototype uses a narrow Chrome/Edge extension only to identify
-whether the focused tab is an Onshape document. It sends the canonical site
-origin and local browser-window identity to a per-user native host; it does
-not send document IDs, URLs, model data, or page contents to OpenSPMouse. A
-future end-user version would use the browser's extension store and ask the
-user to install it. Are there Onshape requirements for this extension, native
-host, privacy disclosure, or publication outside the Onshape App Store?
+whether the focused tab is an Onshape document. A user can label a document
+element as a Part Studio, Assembly, or Drawing in the extension; that choice
+stays in browser storage. The extension sends the canonical site origin,
+selected page type, and local browser-window identity to a per-user native
+host. It does not send document IDs, URLs, model data, or page contents to
+OpenSPMouse. Is there a documented, distributable way to identify an Onshape
+element's type automatically without embedding an OAuth client secret in a
+browser extension? A future end-user version would use the browser's extension
+store and ask the user to install it. Are there Onshape requirements for this
+extension, native host, privacy disclosure, or publication outside the
+Onshape App Store?
 
 The goal is an integration that users can install and remove cleanly and that
 stops sending motion as soon as Onshape loses focus. Please let me know the
@@ -45,4 +52,4 @@ OpenSPMouse project maintainer
 - [Onshape element-tab extension messages](https://onshape-public.github.io/docs/app-dev/messages/element-tab/)
 - [Onshape 3Dconnexion support](https://cad.onshape.com/help/Content/Plans/my_account_preferences.htm)
 - [Onshape Terms of Use](https://www.onshape.com/en/legal/terms-of-use)
-- [Onshape App Store FAQ and Partner Development contact](https://cad.onshape.com/help/Content/Home/app_store_faqs.htm)
+- [Onshape app integration FAQ and Partner Development contact](https://www.onshape.com/en/app-integrations/faq)
