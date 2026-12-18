@@ -53,7 +53,7 @@ test machine is currently available. The user's requested stable 1.0 scope
 includes Onshape, whose [application gate](onshape-verification.md#onshape-completion-gate-for-10)
 remains open. The current source-only mouse-gesture experiment failed its live
 usability check and has injection disabled. A permitted continuous-camera
-adapter, physical acceptance, and browser-store distribution must pass before
+adapter, physical acceptance, and a tested end-user browser setup must pass before
 stable `1.0.0` can claim that scope.
 
 ## Optional Onshape browser support

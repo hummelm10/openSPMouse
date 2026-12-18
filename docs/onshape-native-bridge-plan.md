@@ -6,6 +6,8 @@
 
 [3Dconnexion identifies `3DxNLServer` as a Windows driver component](https://3dconnexion.com/uk/support/faq/which-components-are-included-in-the-driver/) and says its driver communicates with browser JavaScript over a [local secure WebSocket](https://3dconnexion.com/uk/support/faq/certification-practice-statement/). [Onshape lists native SpaceMouse navigation](https://3dconnexion.com/us/applications/ptc-onshape/). Independent Linux projects report that a replacement local service can interoperate with the browser client, but their protocol was reverse-engineered and is not an official Onshape interface. That evidence makes an independently written Windows service technically plausible; it does not establish permission or stable compatibility. [Recent 3Dconnexion release notes](https://3dconnexion.com/gr/wp-content/uploads/2026/01/Release_Notes-Windows-20260116.pdf) also describe a WAMP version change.
 
+Onshape may connect to a compatible service without the OpenSPMouse Chrome extension: an [Onshape forum reply](https://forum.onshape.com/discussion/12231/3d-connexion-problems-with-onshape) tells users to start `3DxNLServer` and refresh the browser. This does not prove the service can identify which Onshape tab is foreground. Keep the verified browser signal for LCD pages and action routing, and test whether any native focus property is reliable before considering an extension-free motion install.
+
 ## Isolation and implementation boundary
 
 - Keep any compatible local service and installer in a separate **private** `openSPMouse-onshape` repository. The core repository keeps its independent HID input, profiles, and browser identity extension. A personal build could combine the two checked-out commits, as with the private Fusion add-in.
