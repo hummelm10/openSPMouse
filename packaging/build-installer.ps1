@@ -1,12 +1,15 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$')]
-    [string]$Version = '0.1.0-preview.1',
+    [string]$Version,
     [string]$IsccPath,
     [switch]$PublishOnly
 )
 
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw 'Specify -Version with the intended release version, for example: -Version 0.1.0-preview.15.'
+}
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $project = Join-Path $root 'src\OpenSPMouse.App\OpenSPMouse.App.csproj'
 $publishDir = Join-Path $root 'artifacts\publish\win-x64'
@@ -26,6 +29,11 @@ if ($LASTEXITCODE -ne 0) {
 $publishedExe = Join-Path $publishDir 'OpenSPMouse.App.exe'
 if (-not (Test-Path -LiteralPath $publishedExe -PathType Leaf)) {
     throw "The expected application executable was not published: $publishedExe"
+}
+$productVersion = (Get-Item -LiteralPath $publishedExe).VersionInfo.ProductVersion
+if ($productVersion -ne $Version -and
+    -not $productVersion.StartsWith("$Version+", [StringComparison]::Ordinal)) {
+    throw "Published executable version '$productVersion' does not match requested version '$Version'."
 }
 
 # Self-contained publish copies runtime binaries but not their license texts.

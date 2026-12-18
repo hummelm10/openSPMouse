@@ -25,10 +25,10 @@ Microsoft [documents](https://learn.microsoft.com/en-us/windows-hardware/drivers
 Build with the .NET 10 SDK and Inno Setup 6.3 or newer:
 
 ```powershell
-.\packaging\build-installer.ps1 -Version 0.1.0
+.\packaging\build-installer.ps1 -Version 0.1.0-preview.15
 ```
 
-The EXE is written to `artifacts/installer/`. Use `-PublishOnly` to check the self-contained publish when Inno Setup is unavailable. Neither build mode changes a USB driver binding.
+Replace the example version with the intended release version. The EXE is written to `artifacts/installer/`. Use `-PublishOnly` to check the self-contained publish when Inno Setup is unavailable. Neither build mode changes a USB driver binding. The script requires an explicit version and checks that the published EXE reports it before packaging.
 
 ## Gate for the final installer
 

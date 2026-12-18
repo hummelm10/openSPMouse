@@ -22,7 +22,7 @@ dotnet test OpenSPMouse.slnx -c Release
 dotnet run --project src/OpenSPMouse.App/OpenSPMouse.App.csproj -c Release
 ```
 
-To build the current Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1`. It bundles the .NET runtime and the exact-device inbox WinUSB setup helper. The [installer plan](docs/installer-plan.md) tracks its verification gates and the signed-driver fallback if inbox selection fails on supported systems. This core-only installer includes the editable Fusion profile and reports missing files or a running but disconnected add-in.
+To build the Windows app installer, install [Inno Setup 6.3 or newer](https://jrsoftware.org/isdl.php) and run `.\packaging\build-installer.ps1 -Version 0.1.0-preview.15`, replacing the example version with the intended release version. It bundles the .NET runtime and the exact-device inbox WinUSB setup helper. The [installer plan](docs/installer-plan.md) tracks its verification gates and the signed-driver fallback if inbox selection fails on supported systems. This core-only installer includes the editable Fusion profile and reports missing files or a running but disconnected add-in.
 
 HID input works with the existing Windows HID binding on `MI_01`. To enable the LCD, follow [the automatic WinUSB setup and rollback instructions](docs/winusb-setup.md). Bind **only** `USB\VID_046D&PID_C629&MI_00` to WinUSB. Stop 3DxWare while using OpenSPMouse so both programs do not act on the same input.
 
