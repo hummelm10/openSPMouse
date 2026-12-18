@@ -75,9 +75,9 @@ If the desktop status reads **LCD: Unavailable**, click **Set up LCD** beside it
 
 On a fresh install, the installer offers separate choices for starting OpenSPMouse when you sign in to Windows and starting directly in the system tray without opening a desktop window. Both are off by default. Upgrades or reinstalls that keep your profile preserve the saved choices. You can change either later in **App settings**. Double-click the tray icon to open the window; right-click it and choose **Exit** before uninstalling. The sign-in option writes a per-user Windows startup entry, which the uninstaller removes. If tray creation fails, the app opens its window so the controls remain available.
 
-Closing the desktop window hides OpenSPMouse in the tray and leaves its current LCD page running. Choosing **Exit** from the tray ends the app and draws a subdued **Stopped** frame on the LCD. If the display is disconnected or its final USB write fails, the previous image may remain until the next connection or power cycle.
+Closing the desktop window hides OpenSPMouse in the tray and leaves its current LCD page running. Choosing **Exit** from the tray ends the app and draws a subdued **Stopped** frame with the project mark on the LCD. If the display is disconnected or its final USB write fails, the previous image may remain until the next connection or power cycle.
 
-![Dark OpenSPMouse Stopped frame shown on the LCD after Exit](images/stopped.png)
+![OpenSPMouse project mark above the Stopped message on the LCD after Exit](images/stopped.png)
 
 ## Back up and restore settings
 

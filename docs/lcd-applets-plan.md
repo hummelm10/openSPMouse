@@ -65,7 +65,9 @@ the physical display.
 
 The centered source build was checked on the physical SpacePilot Pro LCD on
 December 17, 2026; the user confirmed the time, date, and outline now look
-centered. Installed preview.13 still has the earlier layout.
+centered. Preview.14 and later include this layout and the smaller periodic
+shifts that keep the clock clear of the display edge. The installed-build
+clock check remains pending.
 
 ## Implementation order and checks
 
