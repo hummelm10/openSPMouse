@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($Version)) {
-    throw 'Specify -Version with the intended release version, for example: -Version 0.1.0-preview.15.'
+    throw 'Specify -Version with the intended release version, for example: -Version 0.1.0-preview.16.'
 }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $project = Join-Path $root 'src\OpenSPMouse.App\OpenSPMouse.App.csproj'
