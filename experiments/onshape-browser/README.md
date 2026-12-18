@@ -1,19 +1,24 @@
 # Experimental Onshape browser identity
 
 This prototype reports whether the focused Chrome or Edge tab has an Onshape
-document open at `https://cad.onshape.com`. The dashboard and unrelated tabs
-produce an inactive signal. It does not read document contents, inject a page
-script, send SpacePilot motion, or control Onshape's camera. It is **not** part
-of the OpenSPMouse installer or a released Onshape integration.
+document open at `https://cad.onshape.com`. Its toolbar popup also lets you save
+whether each document element is a Part Studio, Assembly, or Drawing. Returning
+to that element restores its LCD page. The dashboard and unrelated tabs produce
+an inactive signal. It does not read document contents, inject a page script,
+send SpacePilot motion, or control Onshape's camera. It is **not** part of the
+OpenSPMouse installer or a released Onshape integration.
 
-The Manifest V3 extension has only `nativeMessaging` and the narrow
+The Manifest V3 extension has `nativeMessaging`, `storage`, and the narrow
 `https://cad.onshape.com/*` host permission. It first sends an inactive
 signal on tab/window changes so the previous target is revoked before the
 new asynchronous lookup; it confirms a new active signal after 350 ms and sends a 1.5-second
 heartbeat while connected. The desktop requires two matching reports before
-activating a website profile. Full tab URLs,
-including document IDs and query values, stay inside the extension; it sends
-only the canonical site origin. Other sites produce an inactive signal without
+activating a website profile. Full tab URLs, including document IDs and query
+values, stay inside the extension. The popup stores a page choice under each
+document-element ID in Chrome/Edge local extension storage; the native host
+receives only the canonical site origin and a page enum (`part-studio`,
+`assembly`, or `drawing`). If no page is saved, the desktop's manually selected
+page applies. Other sites produce an inactive signal without
 sending their URLs. Chrome/Edge launches the
 .NET native host through [native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
 The host validates the caller against a local exact extension-origin list,
@@ -34,10 +39,12 @@ The host connects to `OpenSPMouse.BrowserTarget.v2` and writes one
 newline-terminated UTF-8 JSON object per connection, capped at 4 KiB:
 
 ```json
-{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123456,"browserWindowId":42,"browser":"chrome.exe"}
+{"version":2,"active":true,"origin":"https://cad.onshape.com","foregroundWindow":123456,"browserWindowId":42,"browser":"chrome.exe","page":"assembly"}
 ```
 
-An inactive report uses `active:false` and `origin:null`, retaining the last
+The `page` property is omitted when this element has no saved choice, and older
+extension/host builds omit it too. The desktop then uses its manual page. An
+inactive report uses `active:false` and `origin:null`, retaining the last
 valid HWND and browser-window ID so the desktop can clear that target. The
 numeric Windows handle and browser name come from Windows, not a page script.
 The pipe receiver must use a same-user ACL and treat this as a hint that expires
@@ -52,7 +59,11 @@ dotnet publish host/OnshapeBrowserHost.csproj -c Release -r win-x64 --self-conta
 ```
 
 Load `extension/` as an unpacked extension
-in Chrome or Edge developer mode, and note its extension ID. Copy
+in Chrome or Edge developer mode, and note its extension ID. After opening a
+disposable Onshape document, use the extension's toolbar button to choose and
+save the page type for each Part Studio, Assembly, or Drawing tab. Choosing
+**Use desktop manual page** clears that tab's saved choice. Reload the extension
+after changing its source files. Copy
 `host/host-config.example.json` to `host-config.json` beside the published
 host EXE, replacing the sample ID with that exact ID. Likewise copy
 `host/native-host-manifest.example.json` to a local JSON file and set its
@@ -68,7 +79,7 @@ Edge may assign different IDs to the same unpacked extension; allowlist each
 one explicitly. Do not use a wildcard origin. Run
 `dotnet test tests/OnshapeBrowserHost.Tests.csproj` to check host protocol and
 caller validation, then `node --test tests/background.test.cjs` for the
-extension's document filter and focus snapshots. The desktop source contains a
+extension's document filter, page privacy, and focus snapshots. The desktop source contains a
 matching listener. An unpacked Chrome 159 test on Windows 11 confirmed active
 and inactive signals, two-window LCD profile switching, and a faster handoff
 after the 350 ms confirmation. The [verification log](../../docs/onshape-verification.md)

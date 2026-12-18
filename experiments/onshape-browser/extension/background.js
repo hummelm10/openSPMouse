@@ -1,4 +1,6 @@
-// Experimental tab identity only. No content scripts, page reads, or camera access.
+// Experimental tab identity and user-saved page type only. No content scripts,
+// page reads, or camera access.
+importScripts("identity.js");
 const HOST_NAME = "com.openspmouse.browser_target";
 const ONSHAPE_ORIGIN = "https://cad.onshape.com";
 const HEARTBEAT_MS = 1500;
@@ -11,18 +13,7 @@ let confirmation = null;
 let snapshotVersion = 0;
 
 function isOnshapeDocument(url) {
-  if (typeof url !== "string") return false;
-  try {
-    const parsed = new URL(url);
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    const id = value => /^[0-9a-f]{24}$/i.test(value ?? "");
-    return parsed.origin === ONSHAPE_ORIGIN &&
-      parts[0] === "documents" && id(parts[1]) &&
-      ["w", "v", "m"].includes(parts[2]) && id(parts[3]) &&
-      parts[4] === "e" && id(parts[5]);
-  } catch {
-    return false;
-  }
+  return OnshapeIdentity.elementKey(url) !== null;
 }
 
 async function reportFocusedTab() {
@@ -42,13 +33,17 @@ async function reportFocusedTab() {
         windowId: browserWindow.id
       });
       const url = tabs[0]?.url;
-      if (isOnshapeDocument(url)) {
+      const elementKey = OnshapeIdentity.elementKey(url);
+      if (elementKey) {
+        const saved = await chrome.storage.local.get(elementKey);
+        const page = saved[elementKey];
         // Keep document IDs and queries inside the extension.
         message = {
           version: 2,
           active: true,
           origin: ONSHAPE_ORIGIN,
-          browserWindowId: browserWindow.id
+          browserWindowId: browserWindow.id,
+          ...(OnshapeIdentity.validPage(page) ? { page } : {})
         };
       }
     }
@@ -122,6 +117,9 @@ chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
 });
 chrome.tabs.onRemoved.addListener(reportAfterTabChange);
 chrome.windows.onFocusChanged.addListener(reportAfterTabChange);
+chrome.runtime.onMessage.addListener(message => {
+  if (message?.type === "savedPageChanged") reportAfterTabChange();
+});
 chrome.runtime.onStartup.addListener(connectHost);
 chrome.runtime.onInstalled.addListener(connectHost);
 connectHost();

@@ -30,6 +30,11 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
         _state.VerifiedOrigin((long)RootWindow(foregroundWindow),
             foregroundExecutable, _clock.Elapsed, maximumAge);
 
+    internal string? VerifiedPage(nint foregroundWindow, string? foregroundExecutable,
+        TimeSpan? maximumAge = null) =>
+        _state.VerifiedPage((long)RootWindow(foregroundWindow),
+            foregroundExecutable, _clock.Elapsed, maximumAge);
+
     private async Task ReceiveLoopAsync()
     {
         while (!_stop.IsCancellationRequested)
@@ -132,11 +137,14 @@ internal sealed class BrowserTabSignalMonitor : IDisposable
 
 internal readonly record struct BrowserTabSignal(
     bool Active, string? Origin, long ForegroundWindow, int BrowserWindowId,
-    string Browser)
+    string Browser, string? Page = null)
 {
     internal static bool IsBrowser(string? browser) =>
         string.Equals(browser, "chrome.exe", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(browser, "msedge.exe", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsPage(string? page) =>
+        page is "part-studio" or "assembly" or "drawing";
 
     internal static bool TryParse(string json, out BrowserTabSignal signal)
     {
@@ -147,6 +155,9 @@ internal readonly record struct BrowserTabSignal(
                 new JsonDocumentOptions { MaxDepth = 4 });
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object ||
+                root.EnumerateObject().Any(property => property.Name is not
+                    ("version" or "active" or "origin" or "foregroundWindow" or
+                     "browserWindowId" or "browser" or "page")) ||
                 !root.TryGetProperty("version", out var version) ||
                 !version.TryGetInt32(out var number) || number != 2 ||
                 !root.TryGetProperty("active", out var active) ||
@@ -161,6 +172,7 @@ internal readonly record struct BrowserTabSignal(
             var browser = browserValue.GetString();
             if (!IsBrowser(browser)) return false;
             string? origin = null;
+            string? page = null;
             if (active.GetBoolean())
             {
                 if (!root.TryGetProperty("origin", out var originValue) ||
@@ -169,9 +181,16 @@ internal readonly record struct BrowserTabSignal(
                 origin = originValue.GetString();
                 if (!string.Equals(origin, "https://cad.onshape.com",
                     StringComparison.OrdinalIgnoreCase)) return false;
+                if (root.TryGetProperty("page", out var pageValue))
+                {
+                    if (pageValue.ValueKind != JsonValueKind.String ||
+                        !IsPage(pageValue.GetString())) return false;
+                    page = pageValue.GetString();
+                }
             }
+            else if (root.TryGetProperty("page", out _)) return false;
             signal = new BrowserTabSignal(active.GetBoolean(), origin,
-                foregroundWindow, browserWindowId, browser!);
+                foregroundWindow, browserWindowId, browser!, page);
             return true;
         }
         catch (JsonException) { return false; }
@@ -186,7 +205,8 @@ internal sealed class BrowserTabSignalState
     private static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ConfirmationInterval = TimeSpan.FromMilliseconds(250);
     private readonly Dictionary<long,
-        (string Browser, int BrowserWindowId, string Origin, TimeSpan At, bool Confirmed)> _active = [];
+        (string Browser, int BrowserWindowId, string Origin, string? Page,
+            TimeSpan At, bool Confirmed)> _active = [];
     private readonly object _gate = new();
 
     internal void Apply(BrowserTabSignal signal, TimeSpan now)
@@ -205,16 +225,26 @@ internal sealed class BrowserTabSignalState
                     previous.BrowserWindowId == signal.BrowserWindowId &&
                     string.Equals(previous.Browser, signal.Browser, StringComparison.OrdinalIgnoreCase) &&
                     string.Equals(previous.Origin, origin, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(previous.Page, signal.Page, StringComparison.Ordinal) &&
                     now >= previous.At && now - previous.At <= MaxAge &&
                     (previous.Confirmed || now - previous.At >= ConfirmationInterval);
                 _active[signal.ForegroundWindow] =
-                    (signal.Browser, signal.BrowserWindowId, origin, now, confirmed);
+                    (signal.Browser, signal.BrowserWindowId, origin,
+                        signal.Page, now, confirmed);
             }
         }
     }
 
     internal string? VerifiedOrigin(long foregroundWindow, string? foregroundExecutable,
         TimeSpan now, TimeSpan? maximumAge = null)
+        => Verified(foregroundWindow, foregroundExecutable, now, maximumAge)?.Origin;
+
+    internal string? VerifiedPage(long foregroundWindow, string? foregroundExecutable,
+        TimeSpan now, TimeSpan? maximumAge = null)
+        => Verified(foregroundWindow, foregroundExecutable, now, maximumAge)?.Page;
+
+    private (string Origin, string? Page)? Verified(long foregroundWindow,
+        string? foregroundExecutable, TimeSpan now, TimeSpan? maximumAge)
     {
         if (foregroundWindow <= 0 || foregroundExecutable is null) return null;
         var ageLimit = maximumAge is { } requested && requested < MaxAge
@@ -225,6 +255,6 @@ internal sealed class BrowserTabSignalState
             return _active.TryGetValue(foregroundWindow, out var entry) &&
                    entry.Confirmed && now >= entry.At && now - entry.At <= ageLimit &&
                    string.Equals(fileName, entry.Browser, StringComparison.OrdinalIgnoreCase)
-                ? entry.Origin : null;
+                ? (entry.Origin, entry.Page) : null;
     }
 }

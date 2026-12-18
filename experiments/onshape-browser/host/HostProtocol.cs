@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace OpenSPMouse.OnshapeBrowserHost;
 
 public readonly record struct BrowserSnapshot(bool Active, string? Origin,
-    int BrowserWindowId);
+    int BrowserWindowId, string? Page = null);
 
 public readonly record struct BrowserTargetReport(
     [property: JsonPropertyName("version")] int Version,
@@ -13,7 +13,9 @@ public readonly record struct BrowserTargetReport(
     [property: JsonPropertyName("origin")] string? Origin,
     [property: JsonPropertyName("foregroundWindow")] long ForegroundWindow,
     [property: JsonPropertyName("browserWindowId")] int BrowserWindowId,
-    [property: JsonPropertyName("browser")] string Browser);
+    [property: JsonPropertyName("browser")] string Browser,
+    [property: JsonPropertyName("page")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Page = null);
 
 /// <summary>
 /// Clear a previous browser window before changing target. The extension's
@@ -33,16 +35,17 @@ public sealed class BrowserReportTracker
         if (_last is { } previous && (!active ||
             previous.ForegroundWindow != foregroundWindow ||
             previous.BrowserWindowId != snapshot.BrowserWindowId ||
+            previous.Page != snapshot.Page ||
             !string.Equals(previous.Browser, browser,
                 StringComparison.OrdinalIgnoreCase)))
         {
-            reports.Add(previous with { Active = false, Origin = null });
+            reports.Add(previous with { Active = false, Origin = null, Page = null });
             _last = null;
         }
         if (active)
         {
             var report = new BrowserTargetReport(2, true, snapshot.Origin,
-                foregroundWindow, snapshot.BrowserWindowId, browser!);
+                foregroundWindow, snapshot.BrowserWindowId, browser!, snapshot.Page);
             reports.Add(report);
             _last = report;
         }
@@ -56,6 +59,9 @@ public static class HostProtocol
     public const string OnshapeOrigin = "https://cad.onshape.com";
     public const string PipeName = "OpenSPMouse.BrowserTarget.v2";
     public const int MaxMessageBytes = 4096;
+
+    public static bool IsValidPage(string? page) =>
+        page is "part-studio" or "assembly" or "drawing";
 
     public static bool TryNormalizeExtensionOrigin(string? value, out string normalized)
     {
@@ -84,7 +90,8 @@ public static class HostProtocol
             using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 });
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object ||
-                root.TryGetProperty("url", out _) ||
+                root.EnumerateObject().Any(property => property.Name is not
+                    ("version" or "active" or "origin" or "browserWindowId" or "page")) ||
                 !root.TryGetProperty("version", out var version) ||
                 version.ValueKind != JsonValueKind.Number ||
                 !version.TryGetInt32(out var number) || number != 2 ||
@@ -97,6 +104,7 @@ public static class HostProtocol
                 return false;
             if (active.ValueKind == JsonValueKind.False)
             {
+                if (root.TryGetProperty("page", out _)) return false;
                 snapshot = new BrowserSnapshot(false, null, browserWindowId);
                 return true;
             }
@@ -105,7 +113,14 @@ public static class HostProtocol
                 origin.ValueKind != JsonValueKind.String ||
                 !IsExactOnshapeOrigin(origin.GetString()))
                 return false;
-            snapshot = new BrowserSnapshot(true, OnshapeOrigin, browserWindowId);
+            string? page = null;
+            if (root.TryGetProperty("page", out var pageValue))
+            {
+                if (pageValue.ValueKind != JsonValueKind.String ||
+                    !IsValidPage(pageValue.GetString())) return false;
+                page = pageValue.GetString();
+            }
+            snapshot = new BrowserSnapshot(true, OnshapeOrigin, browserWindowId, page);
             return true;
         }
         catch (JsonException) { return false; }

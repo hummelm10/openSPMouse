@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenSPMouse Onshape page</title>
+  <style>
+    body { width: 260px; margin: 16px; font: 14px system-ui, sans-serif; color: #172335; }
+    h1 { margin: 0 0 8px; font-size: 17px; }
+    p { line-height: 1.4; }
+    label, select, button { display: block; width: 100%; box-sizing: border-box; }
+    select, button { margin-top: 8px; padding: 8px; }
+    button { background: #153b5b; color: white; border: 0; border-radius: 4px; cursor: pointer; }
+    #status { min-height: 2em; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>OpenSPMouse page</h1>
+  <p>Save a page for this Onshape document tab. OpenSPMouse will restore its LCD keys when you return.</p>
+  <label for="page">Document tab type</label>
+  <select id="page" disabled>
+    <option value="">Use desktop manual page</option>
+    <option value="part-studio">Part Studio</option>
+    <option value="assembly">Assembly</option>
+    <option value="drawing">Drawing</option>
+  </select>
+  <button id="save" type="button" disabled>Save page</button>
+  <p id="status" role="status"></p>
+  <script src="identity.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

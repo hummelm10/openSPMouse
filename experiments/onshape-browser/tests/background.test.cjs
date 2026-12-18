@@ -6,6 +6,8 @@ const vm = require('node:vm');
 
 const sourcePath = path.join(__dirname, '..', 'extension', 'background.js');
 const source = fs.readFileSync(sourcePath, 'utf8');
+const identitySource = fs.readFileSync(path.join(__dirname, '..', 'extension',
+  'identity.js'), 'utf8');
 const documentId = '0123456789abcdef01234567';
 const workspaceId = 'abcdef0123456789abcdef01';
 const elementId = '1234567890abcdef12345678';
@@ -25,6 +27,7 @@ async function harness() {
   let nextTimerId = 1;
   let windowValue = { id: 42, focused: true };
   let tabUrl = documentUrl;
+  const savedPages = new Map();
   const port = {
     onMessage: event(),
     onDisconnect: event(),
@@ -38,7 +41,8 @@ async function harness() {
         return port;
       },
       onStartup: event(),
-      onInstalled: event()
+      onInstalled: event(),
+      onMessage: event()
     },
     tabs: {
       query: async ({ active, windowId }) => {
@@ -54,11 +58,22 @@ async function harness() {
       getLastFocused: async () => windowValue,
       onFocusChanged: event(),
       WINDOW_ID_NONE: -1
+    },
+    storage: {
+      local: {
+        async get(key) { return { [key]: savedPages.get(key) }; },
+        async set(values) {
+          for (const [key, value] of Object.entries(values))
+            savedPages.set(key, value);
+        },
+        async remove(key) { savedPages.delete(key); }
+      }
     }
   };
   const context = vm.createContext({
     chrome,
     URL,
+    importScripts: () => {},
     setInterval: () => 1,
     clearInterval: () => {},
     setTimeout: (callback, delay) => {
@@ -68,6 +83,7 @@ async function harness() {
     },
     clearTimeout: id => { timers.delete(id); }
   });
+  vm.runInContext(identitySource, context, { filename: 'identity.js' });
   vm.runInContext(source, context, { filename: sourcePath });
   await new Promise(resolve => setImmediate(resolve));
   messages.length = 0;
@@ -77,6 +93,12 @@ async function harness() {
     context,
     setWindow(value) { windowValue = value; },
     setTabUrl(value) { tabUrl = value; },
+    setSavedPage(url, page) {
+      context.candidateUrl = url;
+      const key = vm.runInContext('OnshapeIdentity.elementKey(candidateUrl)', context);
+      if (page) savedPages.set(key, page);
+      else savedPages.delete(key);
+    },
     report() { return vm.runInContext('reportFocusedTab()', context); },
     async changed() {
       chrome.windows.onFocusChanged.fire(42);
@@ -174,6 +196,45 @@ test('active report contains only origin and browser window ID', async () => {
   assert.equal(payload.includes('private=1'), false);
 });
 
+test('saved page follows an element across document versions without leaking IDs', async () => {
+  const app = await harness();
+  app.setSavedPage(documentUrl, 'assembly');
+  await app.report();
+  assert.deepEqual(app.messages, [{
+    version: 2,
+    active: true,
+    origin: 'https://cad.onshape.com',
+    browserWindowId: 42,
+    page: 'assembly'
+  }]);
+  assert.equal(JSON.stringify(app.messages).includes(documentId), false);
+  assert.equal(JSON.stringify(app.messages).includes(elementId), false);
+
+  app.messages.length = 0;
+  app.setTabUrl(documentUrl.replace('/w/', '/v/'));
+  await app.report();
+  assert.equal(app.messages[0].page, 'assembly');
+
+  app.messages.length = 0;
+  app.setTabUrl(documentUrl.replace(elementId, 'f'.repeat(24)));
+  await app.report();
+  assert.equal('page' in app.messages[0], false);
+});
+
+test('unknown stored page is not forwarded and a page change revokes the old target', async () => {
+  const app = await harness();
+  app.setSavedPage(documentUrl, 'injected-command');
+  await app.report();
+  assert.equal('page' in app.messages[0], false);
+  app.messages.length = 0;
+
+  app.setSavedPage(documentUrl, 'drawing');
+  app.chrome.runtime.onMessage.fire({ type: 'savedPageChanged' });
+  assert.deepEqual(app.messages, [{ version: 2, active: false, browserWindowId: 0 }]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.messages[1].page, 'drawing');
+});
+
 test('dashboard, another site, and unfocused window report inactive', async () => {
   const app = await harness();
   app.setTabUrl('https://cad.onshape.com/documents');
@@ -221,4 +282,52 @@ test('reports the focused browser window ID and ignores a stale async lookup', a
       browserWindowId: 91
     }
   ]);
+});
+
+test('popup saves and clears one element page without sending its URL', async () => {
+  const popupSource = fs.readFileSync(path.join(__dirname, '..', 'extension',
+    'popup.js'), 'utf8');
+  const stored = new Map();
+  const messages = [];
+  const elements = new Map();
+  for (const id of ['page', 'save', 'status']) {
+    const listeners = new Map();
+    elements.set(id, {
+      value: '', disabled: true, textContent: '',
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      fire(type) { return listeners.get(type)(); }
+    });
+  }
+  const chrome = {
+    tabs: { query: async () => [{ url: documentUrl }] },
+    storage: { local: {
+      get: async key => ({ [key]: stored.get(key) }),
+      set: async values => {
+        for (const [key, value] of Object.entries(values)) stored.set(key, value);
+      },
+      remove: async key => { stored.delete(key); }
+    } },
+    runtime: { sendMessage: async message => { messages.push(message); } }
+  };
+  const context = vm.createContext({
+    chrome, URL,
+    document: { getElementById: id => elements.get(id) }
+  });
+  vm.runInContext(identitySource, context);
+  vm.runInContext(popupSource, context);
+  await new Promise(resolve => setImmediate(resolve));
+  const select = elements.get('page');
+  const save = elements.get('save');
+  assert.equal(save.disabled, false);
+  select.value = 'drawing';
+  await save.fire('click');
+  assert.equal(stored.size, 1);
+  assert.equal([...stored.values()][0], 'drawing');
+  assert.equal(JSON.stringify(messages), '[{"type":"savedPageChanged"}]');
+  assert.equal(JSON.stringify(messages).includes(documentId), false);
+
+  select.value = '';
+  await save.fire('click');
+  assert.equal(stored.size, 0);
+  assert.equal(messages.length, 2);
 });

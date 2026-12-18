@@ -19,6 +19,29 @@ public sealed class HostProtocolTests
     }
 
     [Theory]
+    [InlineData("part-studio")]
+    [InlineData("assembly")]
+    [InlineData("drawing")]
+    public void AcceptsOnlyNamedSavedPages(string page)
+    {
+        var json = Encoding.UTF8.GetBytes(
+            $$"""{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":23,"page":"{{page}}"}""");
+        Assert.True(HostProtocol.TryParseSnapshot(json, out var snapshot));
+        Assert.Equal(page, snapshot.Page);
+    }
+
+    [Theory]
+    [InlineData("sketch")]
+    [InlineData("assembly;cmd")]
+    [InlineData("")]
+    public void RejectsUnknownSavedPages(string page)
+    {
+        var json = Encoding.UTF8.GetBytes(
+            $$"""{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":23,"page":"{{page}}"}""");
+        Assert.False(HostProtocol.TryParseSnapshot(json, out _));
+    }
+
+    [Theory]
     [InlineData("http://cad.onshape.com")]
     [InlineData("https://cad.onshape.com.evil.example")]
     [InlineData("https://cad.onshape.com:444")]
@@ -59,6 +82,9 @@ public sealed class HostProtocolTests
             Encoding.UTF8.GetBytes("""{"version":2,"active":true,"browserWindowId":23,"url":"https://cad.onshape.com/documents/secret"}"""),
             out _));
         Assert.False(HostProtocol.TryParseSnapshot(
+            Encoding.UTF8.GetBytes("""{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":23,"documentId":"secret"}"""),
+            out _));
+        Assert.False(HostProtocol.TryParseSnapshot(
             Encoding.UTF8.GetBytes("""{"version":2,"active":true,"origin":"https://cad.onshape.com","browserWindowId":0}"""),
             out _));
         Assert.False(HostProtocol.TryParseSnapshot(
@@ -89,6 +115,21 @@ public sealed class HostProtocolTests
         Assert.True(reports[1].Active);
         Assert.Equal(2002, reports[1].ForegroundWindow);
         Assert.Equal(202, reports[1].BrowserWindowId);
+    }
+
+    [Fact]
+    public void PageSwitchClearsPriorReportBeforeNewSavedPage()
+    {
+        var tracker = new BrowserReportTracker();
+        var first = new BrowserSnapshot(true, HostProtocol.OnshapeOrigin, 42, "assembly");
+        var second = first with { Page = "drawing" };
+        tracker.Apply(first, 1001, "chrome.exe");
+        var reports = tracker.Apply(second, 1001, "chrome.exe");
+        Assert.Equal(2, reports.Count);
+        Assert.False(reports[0].Active);
+        Assert.Null(reports[0].Page);
+        Assert.True(reports[1].Active);
+        Assert.Equal("drawing", reports[1].Page);
     }
 
     [Fact]
