@@ -51,6 +51,39 @@ public sealed class LcdAppletRendererTests
     }
 
     [Fact]
+    public void ClockKeepsItsContentInsideTheDisplayAcrossEveryShift()
+    {
+        RunOnSta(() =>
+        {
+            const int safeMargin = 10;
+            const int red = 11, green = 21, blue = 34;
+            var background = (ushort)(((red & 0xF8) << 8) |
+                                      ((green & 0xFC) << 3) | (blue >> 3));
+            var time = new DateTime(2026, 12, 28, 23, 59, 0);
+
+            foreach (var use24Hour in new[] { false, true })
+            foreach (var showDate in new[] { false, true })
+            for (var shift = 0; shift < 5; shift++)
+            {
+                var frame = LcdAppletRenderer.RenderClock(time, use24Hour,
+                    showDate, shift).Rgb565;
+                for (var y = 0; y < SpacePilotProDisplay.Height; y++)
+                for (var x = 0; x < SpacePilotProDisplay.Width; x++)
+                {
+                    if (x >= safeMargin &&
+                        x < SpacePilotProDisplay.Width - safeMargin &&
+                        y >= safeMargin &&
+                        y < SpacePilotProDisplay.Height - safeMargin)
+                        continue;
+                    var offset = (y * SpacePilotProDisplay.Width + x) * 2;
+                    var actual = (ushort)(frame[offset] | frame[offset + 1] << 8);
+                    Assert.Equal(background, actual);
+                }
+            }
+        });
+    }
+
+    [Fact]
     public void SettingsShowsSelectionAndUsesTheSavedImageBrightness()
     {
         RunOnSta(() =>
