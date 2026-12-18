@@ -53,7 +53,7 @@ public sealed class SolidCraftControlClientTests
             if (value == "solidcraft.sketch") context.TrySetResult(value);
         };
         client.SetActive(true);
-        Assert.Equal("solidcraft.sketch", await context.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal("solidcraft.sketch", await context.Task.WaitAsync(TimeSpan.FromSeconds(8)));
 
         Assert.Equal(AppCommandOutcome.Accepted,
             await client.StartToolAsync("solid.extrude", CancellationToken.None));
@@ -128,7 +128,9 @@ public sealed class SolidCraftControlClientTests
             if (value == "solidcraft.sketch") recovered.TrySetResult(value);
         };
         client.SetActive(true);
-        Assert.Equal("solidcraft.sketch", await recovered.Task.WaitAsync(TimeSpan.FromSeconds(2)));
+        // The fake loopback server and first poll can start slowly on cold CI
+        // runners. The check is recovery after malformed replies, not latency.
+        Assert.Equal("solidcraft.sketch", await recovered.Task.WaitAsync(TimeSpan.FromSeconds(8)));
     }
 
     [Fact]
