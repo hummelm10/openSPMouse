@@ -1,12 +1,45 @@
 # Architecture and provenance
 
-OpenSPMouse is an independent implementation for the SpacePilot Pro USB device (`046D:C629`) on Windows 10/11 x64. The device is composite: interface `MI_01` provides HID multi-axis and button reports; interface `MI_00` provides the 320×240 color display and its controls. The user-mode application reads the Windows HID stack and uses the Microsoft WinUSB driver for `MI_00`. No custom kernel driver is distributed.
+OpenSPMouse is an independent implementation for the SpacePilot Pro USB device
+(`046D:C629`) on Windows 10/11 x64. The device is composite: interface `MI_01`
+provides HID multi-axis and button reports; interface `MI_00` provides the
+320×240 color display and its controls. The user-mode application reads the
+Windows HID stack and uses the Microsoft WinUSB driver for `MI_00`. No custom
+kernel driver is distributed.
 
-The implementation must be based on observed device behavior, public platform APIs, and original code. The repository must not contain copies or derivatives of 3Dconnexion or Logitech binaries, source code, SDK headers, profile defaults, images, or icons. Public protocol notes can inform experiments, but independently captured fixtures and tests are the authority for this device. Local raw captures and a user's 3DxWare XML files belong under ignored `captures/raw/` or `local-data/`, never in commits. REA is not required for v1.
+The implementation is based on observed device behavior, public platform APIs,
+and original code. The repository contains no 3Dconnexion or Logitech binary,
+source, SDK header, profile default, image, or icon. Public protocol notes can
+inform experiments; independently captured fixtures and tests are the authority
+for this device. Local raw captures and a user's 3DxWare XML files belong under
+ignored `captures/raw/` or `local-data/`, never in commits.
 
-The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives in the separate private `openSPMouse-fusion` repository, checked out at ignored `fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking exception. Core and Fusion have separate private installers; combined builds are local-only. No public release of the add-in is planned until Autodesk API distribution terms are resolved.
+The GPL-3.0-only core lives in this repository. The Autodesk Fusion add-in lives
+in the separate private `openSPMouse-fusion` repository, checked out at ignored
+`fusion-private/`. The add-in is GPL-3.0-only with a narrow Fusion linking
+exception. Core and Fusion have separate private installers; combined builds
+are local-only. No public release of the add-in is planned until Autodesk API
+distribution terms are resolved.
 
-Application integrations are intentionally explicit. SolidCraft uses its device-app navigation bridge; MitCad uses its local `mcp --connect` interface; Autodesk Fusion uses an original add-in. Generic profiles provide button shortcuts, not universal six-axis CAD navigation.
+## Application routing
+
+Application integrations are explicit. SolidCraft uses its device-app
+navigation bridge; MitCad uses its local `mcp --connect` interface; Autodesk
+Fusion uses the original private add-in. Generic profiles provide button
+shortcuts, not universal six-axis CAD navigation. The foreground executable or
+verified browser tab selects the active profile. A per-app page can then follow
+the CAD application's context when that integration provides one.
+
+Onshape is experimental. Its unpacked browser extension and native host send
+only verified tab identity and a user-saved Part Studio, Assembly, or Drawing
+page; the current installer does not set up the extension. An opt-in keyboard
+fallback in source can move one supported axis at a time, without roll. A
+separate private research repository contains an offline same-user motion pipe
+receiver and TLS mock. The core's matching pipe sender is dormant unless
+explicitly launched with `--research-onshape-native-ipc`. Neither pipe end
+implements Onshape's browser protocol or ships as a navigation service. See the
+[Onshape feasibility](onshape-feasibility.md) and
+[native research plan](onshape-native-bridge-plan.md).
 
 ## LCD display ownership
 
