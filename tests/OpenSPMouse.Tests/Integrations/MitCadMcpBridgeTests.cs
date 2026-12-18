@@ -261,10 +261,13 @@ public sealed class MitCadMcpBridgeTests
 
     private static async Task UntilAsync(Func<bool> ready)
     {
-        var stop = DateTime.UtcNow + TimeSpan.FromSeconds(3);
+        // Cold Windows CI runners can delay the fake process and its first
+        // poll without changing the bridge behavior under test.
+        var stop = Environment.TickCount64 + 8000;
         while (!ready())
         {
-            if (DateTime.UtcNow >= stop) throw new TimeoutException("MitCad fake CLI did not reach the expected state.");
+            if (Environment.TickCount64 >= stop)
+                throw new TimeoutException("MitCad fake CLI did not reach the expected state.");
             await Task.Delay(10);
         }
     }
