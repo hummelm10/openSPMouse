@@ -12,5 +12,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Test solution
         run: dotnet test OpenSPMouse.slnx -c Release
+      - name: Test Onshape browser host
+        run: dotnet test experiments/onshape-browser/tests/OnshapeBrowserHost.Tests.csproj -c Release
+      - name: Test Onshape browser extension
+        run: node --test experiments/onshape-browser/tests/background.test.cjs
+      - name: Test disabled Onshape motion experiment
+        run: dotnet test experiments/onshape-motion/tests/OnshapeMotionExperiment.Tests.csproj -c Release
