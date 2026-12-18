@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     private readonly ProfileDocument _profiles;
     private readonly IntegrationManager _integrations = new();
     private readonly BrowserTabSignalMonitor _browserTabs = new();
+    private readonly bool _diagnosticNoDisplay = Environment.GetCommandLineArgs()
+        .Skip(1).Contains("--diagnostic-no-display", StringComparer.Ordinal);
     private readonly DispatcherTimer _foregroundTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private readonly SemaphoreSlim _displayRefreshGate = new(1, 1);
@@ -197,9 +199,18 @@ public partial class MainWindow : Window
             InputStatus.Text = "Unavailable";
             MessageStatus.Text = ex.Message;
         }
-        _display = new SpacePilotProDisplay();
-        _display.BezelMaskChanged += mask => Dispatcher.BeginInvoke(() => OnBezel(mask));
-        OpenDisplay();
+        if (_diagnosticNoDisplay)
+        {
+            DisplayStatus.Text = "Paused (diagnostic)";
+            DisplayStatus.ToolTip = "Physical LCD USB output and bezel input are paused. " +
+                "SpacePilot HID input and the desktop preview remain active.";
+        }
+        else
+        {
+            _display = new SpacePilotProDisplay();
+            _display.BezelMaskChanged += mask => Dispatcher.BeginInvoke(() => OnBezel(mask));
+            OpenDisplay();
+        }
         UpdateCompetingSoftwareWarning();
         try { await _integrations.StartAsync(); }
         catch (Exception ex) { IntegrationStatus.Text = ex.Message; }
